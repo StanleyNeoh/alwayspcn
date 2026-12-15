@@ -7,7 +7,7 @@ Issues and specs for this repo live as Markdown files in `.scratch/`.
 - One feature per directory: `.scratch/<feature-slug>/`
 - The spec is `.scratch/<feature-slug>/spec.md`.
 - Implementation issues are individual files at `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered from `01`.
-- Record triage state in a `Status:` line near the top of each issue.
+- Record the triage label in a `Triage:` line near the top of each issue; use `Status:` for claim or resolution state.
 - Append comments and conversation history under `## Comments`.
 
 ## Publishing and fetching
