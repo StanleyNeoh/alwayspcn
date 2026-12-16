@@ -65,26 +65,40 @@ def excluded(tags):
     )
 
 
-def directions(tags):
+def directions(tags, pushing=False):
     h = tags.get("highway")
     flags = 0
     for mode, shift, defaults in (("foot", 0, WALK), ("bicycle", 2, RIDE)):
-        if tags.get(mode, "yes" if h in defaults else "no") not in YES:
+        access = tags.get(mode)
+        if shift and access not in YES and tags.get("vehicle", "yes") not in YES:
+            continue
+        if (
+            not (shift and pushing)
+            and tags.get(mode, "yes" if h in defaults else "no") not in YES
+        ):
             continue
         default = (
             tags.get("oneway", "yes" if tags.get("junction") == "roundabout" else "no")
-            if shift
+            if shift and not pushing
             else "no"
         )
         direction = tags.get("oneway:" + mode, default)
         if (
             direction in ("no", "0", "false", "yes", "1", "true")
-            and tags.get(mode + ":forward", "yes") in YES
+            and tags.get(
+                mode + ":forward",
+                tags.get("vehicle:forward", "yes") if shift else "yes",
+            )
+            in YES
         ):
             flags |= 1 << shift
         if (
             direction in ("no", "0", "false", "-1")
-            and tags.get(mode + ":backward", "yes") in YES
+            and tags.get(
+                mode + ":backward",
+                tags.get("vehicle:backward", "yes") if shift else "yes",
+            )
+            in YES
         ):
             flags |= 2 << shift
     return flags
@@ -189,9 +203,7 @@ def extract(path):
             if h == "footway" and t.get("bicycle") in (None, "dismount") and flags & 3:
                 # Walking a bike follows walking direction. Keep stricter bike
                 # direction tags if present, ignoring vehicle-only oneway.
-                push = directions(dict(t, bicycle="yes", oneway="no")) & (
-                    (flags & 3) << 2
-                )
+                push = directions(t, pushing=True) & ((flags & 3) << 2)
                 if push:
                     flags |= push | 32
             name = " ".join((t.get("name", ""), t.get("bridge:name", ""))).lower()
@@ -240,6 +252,8 @@ def extract(path):
                     continue
                 (a, left), (b, right) = a, b
                 modes = flags & left & right
+                if flags & 32:
+                    modes &= 3 | ((modes & 3) << 2)
                 if not modes:
                     continue
                 x, y = points[a]
