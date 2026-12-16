@@ -56,7 +56,7 @@ snapping. In the synthetic 100 m fork test, 85 m shared leaves only 15 m of
 variation, while 75 m shared allows a quarter of the route to change. The
 80% midpoint is provisional pending review on real branched networks.
 
-This search supports small reviewed graphs and fixtures. A queue above 128 pending paths fails explicitly to bound repeated forks. Enumerating
+This search supports small reviewed graphs and fixtures. A multi-leg queue above 128 pending paths fails explicitly to bound repeated forks. Enumerating
 simple paths can take exponential space on dense graphs. Revisit the search
 before extending coverage.
 
@@ -125,4 +125,4 @@ plan. Neither calculation method automatically switches to the other.
 
 Routing data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) · [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). [Launch the trial](../../docs/prototype/README.md) with the reviewed graph digest. GET ./api/graph?version= followed by the digest downloads the machine-readable publication. The planner pins local, cached and opt-in server results to the configured version and disables navigation for this source. The build exposes ALWAYSPCN_PUBLIC_* to the browser. Keep secrets outside that prefix.
 
-For more than 1,024 eligible directed edges, Dijkstra minimizes each ordered leg. For alternatives, retry with the winning edges costing 1.5, 2 and 4 times as much. Rescore candidates with the original preferences before applying tolerance and overlap limits. These extra candidates are heuristic and may omit valid alternatives. See [measurements and limitations](../../docs/research/connected.md).
+For more than 1,024 eligible directed edges, Dijkstra minimizes each ordered leg. Single-leg searches also switch to Dijkstra when enumeration exceeds 128 pending paths. For alternatives, retry with the winning edges costing 1.5, 2 and 4 times as much. Rescore candidates with the original preferences before applying tolerance and overlap limits. These extra candidates are heuristic and may omit valid alternatives. See [measurements and limitations](../../docs/research/connected.md).
