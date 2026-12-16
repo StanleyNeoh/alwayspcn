@@ -88,6 +88,13 @@
     width: 100%;
     overflow-wrap: anywhere;
   }
+  .results button small {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: #43685f;
+    margin-block: 2px 4px;
+  }
   @media (max-width: 720px) {
     .find-place {
       top: calc(var(--edge) + env(safe-area-inset-top) + 64px);

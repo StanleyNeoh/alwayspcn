@@ -19,6 +19,8 @@ Search from the map, select a result and inspect it in an accessible panel or sh
 
 ## Comments
 
+16 December 2026 UTC — A manual Photon search through authenticated code-server returned five hits for Gardens by the Bay. Three read “Gardens by the Bay · 018593”. Results now show feature type and address or locality when available, add coordinates for remaining ties and collapse repeated labels at the same point. A synthetic 320 px Chromium fixture covers selection and horizontal fit without further live requests.
+
 ## Answer
 
 Mapping searches a hand-authored AlwaysPCN prototype list of 16 approximate Singapore landmarks, including Kallang Riverside Park. These pins illustrate areas, not verified entrances. Typing only filters the local list. Select **Search Photon** for occasional manual public landmark queries under the [research gate](../../../docs/research/gate.md). Common coordinates and postcodes trigger a warning. This heuristic cannot identify every private query. No reverse lookup or persistent Photon result store.
