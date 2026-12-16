@@ -328,3 +328,147 @@ test("a retraced leg only advances once direction is established", () => {
     live.update({ ...back, time: 10000, heading: 270 }).metres,
   ).toBeCloseTo(132);
 });
+
+import { recovery } from "./recovery";
+import type { Request as Plan } from "./solve";
+
+test("only a sustained departure replans from GPS with outstanding stops and preferences", async () => {
+  const plan = {
+    ...trip,
+    weights: { pcn: -1 },
+    waypoints: [graph.nodes.b, [103.0018, 1] as [number, number]],
+  };
+  const requests: Plan[] = [];
+  const live = recovery(
+    solve(graph, plan),
+    plan,
+    async (input) => {
+      requests.push(input);
+      return solve(graph, input);
+    },
+    () => {},
+  );
+  const away = { point: graph.nodes.d, accuracy: 5, heading: null };
+  const on = { ...away, point: graph.nodes.b };
+  for (const time of [0, 1000]) await live.update({ ...on, time });
+  for (const time of [2000, 5000]) await live.update({ ...away, time });
+  await live.update({ ...on, time: 6000 });
+  for (const time of [7000, 11000, 11000]) await live.update({ ...away, time });
+  expect(requests).toHaveLength(0);
+  await live.update({ ...away, time: 15000 });
+  expect(requests).toEqual([
+    { ...plan, origin: graph.nodes.d, waypoints: [[103.0018, 1]] },
+  ]);
+});
+
+test("an unsnappable position reports failure once until tracking resumes", async () => {
+  const attempts: number[] = [],
+    states: string[] = [];
+  const live = recovery(
+    solve(graph, trip),
+    trip,
+    async (input) => {
+      attempts.push(input.origin[0]);
+      return solve(graph, input);
+    },
+    (progress) => states.push(progress.status),
+  );
+  const away: Fix = { point: [103, 1.01], time: 0, accuracy: 5, heading: null };
+  for (const time of [0, 4000, 8000, 12000, 16000, 20000])
+    await live.update({ ...away, time });
+  expect(attempts).toHaveLength(1);
+  expect(states.at(-1)).toBe("failed");
+  await live.update({ ...away, point: trip.origin, time: 21000 });
+  for (const time of [22000, 26000, 30000])
+    await live.update({ ...away, time });
+  expect(attempts).toHaveLength(2);
+});
+
+test("a withdrawal interrupts guidance, reroutes on the pinned network and cannot be undone by a stale graph", async () => {
+  const states: string[] = [],
+    replacements: number[] = [];
+  const live = recovery(
+    solve(graph, trip),
+    trip,
+    async (input, pinned) => solve(pinned!, input),
+    (progress, replacement) => {
+      states.push(progress.status);
+      if (replacement) replacements.push(replacement.metres);
+    },
+    graph,
+  );
+  await live.update({
+    point: trip.origin,
+    time: 0,
+    accuracy: 5,
+    heading: null,
+  });
+  const closed = {
+    ...graph,
+    version: "closed",
+    edges: graph.edges
+      .filter((e) => e.from !== "b" || e.to !== "c")
+      .map((e) => ({ ...e, metres: 999 })),
+  };
+  await live.update(closed);
+  expect(states).toContain("closed");
+  expect(replacements).toEqual([800]);
+  await live.update(graph);
+  await live.update({
+    ...closed,
+    version: "second",
+    edges: graph.edges.slice(0, 2),
+  });
+  expect(states.at(-1)).toBe("closed");
+  expect(replacements).toEqual([800]);
+});
+
+test("a closure supersedes an unfinished reroute even when its late result remains eligible", async () => {
+  const delayed = Promise.withResolvers<ReturnType<typeof solve>>();
+  const replacements: number[] = [];
+  let calls = 0;
+  const live = recovery(
+    solve(graph, trip),
+    trip,
+    async (input) => {
+      if (++calls === 1) return delayed.promise;
+      return solve(graph, input);
+    },
+    (_, route) => {
+      if (route) replacements.push(route.metres);
+    },
+  );
+  const away = { point: graph.nodes.d, heading: null, accuracy: 5 };
+  await live.update({ ...away, time: 0 });
+  await live.update({ ...away, time: 4000 });
+  const first = live.update({ ...away, time: 8000 });
+  await live.update({
+    ...graph,
+    version: "closed",
+    edges: graph.edges.slice(2),
+  });
+  delayed.resolve(solve(graph, { ...trip, origin: away.point }));
+  await first;
+  expect(replacements).toEqual([350]);
+});
+
+test("a closure before GPS waits for a usable fix and resumes tracking the detour", async () => {
+  const states: string[] = [];
+  const live = recovery(
+    solve(graph, trip),
+    trip,
+    async (input, pinned) => solve(pinned!, input),
+    (progress) => states.push(progress.status),
+    graph,
+  );
+  await live.update({
+    ...graph,
+    version: "closed",
+    edges: graph.edges.filter((e) => e.to !== "c" || e.from === "d"),
+  });
+  const start = { point: trip.origin, time: 1000, accuracy: 80, heading: null };
+  await live.update(start);
+  expect(states).toEqual(["closed"]);
+  await live.update({ ...start, time: 2000, accuracy: 5 });
+  expect(states.at(-1)).toBe("tracking");
+});

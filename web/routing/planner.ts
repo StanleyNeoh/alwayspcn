@@ -223,7 +223,7 @@ export function planner(
         weights,
         mode: mode.value as Mode,
       };
-      const { graph, cached, routes } = await execute(
+      const { graph, pinned, cached, routes } = await execute(
         read,
         request,
         signal,
@@ -284,24 +284,28 @@ export function planner(
             route,
             request,
             read,
-            (closed) => {
+            (closed, replaced) => {
               stop?.();
               stop = undefined;
               content.replaceChildren(...plan);
-              if (closed) {
+              if (closed || replaced) {
                 reset();
-                result.textContent = "Path closed. Calculate a new route.";
+                result.textContent = closed
+                  ? "Path closed. Calculate a new route."
+                  : "Journey changed. Calculate a new route.";
               } else map.draw(markers, route.geometry);
               syncConsent();
               (start.isConnected ? start : calculate).focus();
             },
+            pinned,
             location,
           );
           content.append(details.cloneNode(true), version.cloneNode(true));
         };
         const privacy = document.createElement("small");
-        privacy.textContent =
-          "Uses location while visible. Progress stays on this device.";
+        privacy.textContent = pinned
+          ? "Uses location while visible. Progress stays on this device."
+          : "Automatic rerouting sends your current location and remaining stops to the server while enabled.";
         selected.replaceChildren(start, privacy, explain(route, map, markers));
         map.draw(markers, route.geometry);
         map.fit(route.geometry);
