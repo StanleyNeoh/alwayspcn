@@ -1,3 +1,4 @@
+import { revalidate } from "./revalidate";
 import { connectedVersion, singaporePlanner } from "./variant";
 import { decodeGraph, type Graph } from "./graph";
 
@@ -49,20 +50,11 @@ async function nationalGraph(
   }
   if (inMemory && !(Date.parse(inMemory.expires) > Date.now())) await clear();
   signal.throwIfAborted();
-  const query = new URLSearchParams({ compress: "gzip" });
-  const local = inMemory;
-  if (local) query.set("known", version);
   progress(
-    local ? "Checking for map updates…" : "Downloading Singapore graph…",
+    inMemory ? "Checking for map updates…" : "Downloading Singapore graph…",
   );
-  const response = await read(query, signal).catch((e) => {
-    signal.throwIfAborted();
-    if (!(e instanceof TypeError)) throw e;
-    return null;
-  });
-  signal.throwIfAborted();
-  if (local && (!response || response.status === 204))
-    return { graph: local, cached: !response };
+  const { response, reuse } = await revalidate(read, signal, true, inMemory);
+  if (reuse) return { graph: reuse, cached: !response };
   if (!response || !response.ok || !response.body) {
     if (response) await clear();
     throw Error("Graph unavailable. Reconnect and calculate again.");

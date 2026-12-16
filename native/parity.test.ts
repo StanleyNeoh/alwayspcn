@@ -1,4 +1,4 @@
-import { test, expect } from "bun:test";
+import { test, expect, setSystemTime } from "bun:test";
 import { library } from "../web/plugins";
 import { catalog, resources } from "../web/catalog";
 for (const platform of ["web", "ios", "android"]) {
@@ -296,4 +296,35 @@ test("a pinned graph revalidates without re-downloading or sending the trip", as
   await run();
   expect((await run())[0].metres).toBe(111);
   expect(calls).toEqual(["compress=gzip", "compress=gzip&known=pinned"]);
+});
+
+test("a graph expiring during revalidation cannot be reused", async () => {
+  const payload = JSON.stringify({
+    schema: "routing.v1",
+    expires: "2099-01-01",
+    nodes: { a: [103, 1], b: [103.001, 1] },
+    edges: [{ from: "a", to: "b", metres: 111, modes: ["walking"] }],
+  });
+  const plan = routing(
+    async (query) => {
+      if (!query.has("known")) return Response.json({ payload, version: "pinned" });
+      setSystemTime(new Date("2099-01-01"));
+      return new Response(null, { status: 204 });
+    },
+    async () => "pinned",
+    undefined,
+    undefined,
+    "pinned",
+  );
+  const run = () =>
+    plan(
+      { origin: [103, 1], destination: [103.001, 1], mode: "walking" },
+      new AbortController().signal,
+    );
+  try {
+    await run();
+    await expect(run()).rejects.toThrow();
+  } finally {
+    setSystemTime();
+  }
 });
