@@ -269,10 +269,17 @@
     cursor: pointer;
     min-height: 44px;
   }
-  .line-trigger {
+  .shortcuts {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    max-width: calc(100% - 100px);
     position: absolute;
     left: var(--edge);
     bottom: calc(72px + env(safe-area-inset-bottom));
+  }
+  .line-trigger {
     padding: 0 15px;
     box-shadow: var(--lift);
     border-radius: 14px;
@@ -374,13 +381,13 @@
   }
 }
 .mapping .line-trigger {
-  max-width: calc(100% - 100px);
+  max-width: 100%;
 }
 .mapping .workspace-panel .places:has(.line-controls) > a {
   min-height: 36px;
 }
 @media (max-width: 840px) {
-  .mapping .line-trigger {
+  .mapping .shortcuts {
     bottom: max(
       calc(80px + env(safe-area-inset-bottom)),
       calc(var(--credit-height, 0px) + 32px)
@@ -388,9 +395,6 @@
   }
 }
 .mapping .map-tool {
-  position: absolute;
-  left: var(--edge);
-  bottom: calc(132px + env(safe-area-inset-bottom));
   background: var(--forest);
   color: white;
   font:

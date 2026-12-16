@@ -13,6 +13,34 @@ from playwright.sync_api import sync_playwright, expect
 
 
 class GuestMap(unittest.TestCase):
+    def test_stale_workspace(self):
+        page = self.page
+        page.add_init_script("window.WebSocket = class {constructor(){window.feed=this}}")
+        page.route(self.url+"api/session", lambda r:r.fulfill(json={"account":{"id":"member","admin":False},"google":True}))
+        saved = {"enabled":["old","pcn-overlay","routing"], "pins":["old","routing","pcn-overlay"],
+                 "preferences":{"pcn-overlay":{"visible":False}, "mapping":{"style":"dark"}}}
+        writes = []
+        def workspace(route):
+            if route.request.method == "PUT":
+                writes.append(route.request.post_data_json)
+            route.fulfill(json=saved)
+        page.route(self.url+"api/workspace",workspace)
+        page.goto(self.url)
+        page.evaluate("""feed.onmessage({data:'{"pcn-overlay":{"available":false}}'})""")
+        style = page.get_by_label("Map style")
+        expect(style).to_have_value("dark")
+        layer = page.get_by_role("button", name="Park connectors", exact=True)
+        expect(layer).to_have_count(0)
+        expect(page.get_by_role("button",name="Plan route")).to_be_visible(timeout=2000)
+        self.assertFalse(writes)
+        with page.expect_response("**/api/workspace"):
+            style.select_option("classic")
+        self.assertEqual(writes[-1]["preferences"]["pcn-overlay"], {"visible":False})
+        page.evaluate("feed.onmessage({data:'{}'})")
+        layer.click()
+        expect(page.get_by_label("Show paths")).not_to_be_checked()
+        expect(style).to_have_value("classic")
+
     @classmethod
     def setUpClass(cls):
         server = subprocess.Popen(
@@ -41,6 +69,13 @@ class GuestMap(unittest.TestCase):
             lambda r: self.unexpected.append(r.url) if r.status >= 400 else None,
         )
         self.page.route("**/*", self.respond)
+        choices = {"enabled":["mapping","pcn-overlay","routing"],"pins":["pcn-overlay","routing"],"preferences":{}}
+        def workspace(route):
+            if route.request.method == "PUT":
+                choices.update(route.request.post_data_json)
+            route.fulfill(json=choices)
+        self.workspace_response = workspace
+        self.page.route(self.url+"api/workspace",workspace)
         self.page.on("pageerror", lambda error: self.unexpected.append(str(error)))
 
     def respond(self, route):
@@ -74,6 +109,34 @@ class GuestMap(unittest.TestCase):
             )
         self.unexpected.append(url)
         route.abort()
+
+    def test_account_workspace(self):
+        page = self.page
+        page.route(self.url+"api/session",lambda r:r.fulfill(json={"account":{"id":"member","admin":False},"google":True}))
+        page.goto(self.url)
+        button = lambda name: page.get_by_role("button", name=name, exact=True)
+        button("Plugins").click()
+        button("Move Routing up").click(timeout=2000)
+        button("Close panel").click()
+        page.get_by_label("Map style").select_option("dark")
+        button("Park connectors").click()
+        page.get_by_label("Opacity").fill("55")
+        with page.expect_response(lambda r: r.url.endswith("api/workspace") and r.request.method=="PUT" and '"visible":false' in r.request.post_data):
+            page.get_by_label("Show paths").uncheck()
+        page = self.browser.new_page(viewport={"width": 390, "height": 800})
+        self.addCleanup(page.close)
+        page.route("**/*", self.respond)
+        page.route(self.url+"api/workspace", self.workspace_response)
+        page.route(self.url+"api/session",lambda r:r.fulfill(json={"account":{"id":"member","admin":False},"google":True}))
+        page.goto(self.url)
+        expect(page.get_by_label("Map style")).to_have_value("dark")
+        rail = page.get_by_role("navigation", name="Shortcuts")
+        expect(rail.get_by_role("button")).to_have_text(["Plan route"])
+        button("Plugins").click()
+        button("Park connectors").click()
+        expect(page.get_by_label("Show paths")).not_to_be_checked()
+        expect(page.get_by_label("Opacity")).to_have_value("55")
+        self.assertEqual([], self.unexpected)
 
     def test_plugin_registry(self):
         # Even a forged admin control cannot mutate settings without a session.
@@ -459,6 +522,9 @@ class GuestMap(unittest.TestCase):
         self.page.route(self.url + "api/pcn?*", lambda r: r.fulfill(json=data))
         self.page.goto(self.url + "#map=1.32154,103.867642,15")
         expect(self.page.get_by_role("link", name="URA cycling")).to_be_in_viewport()
+        route = self.page.get_by_role("button", name="Plan route").bounding_box()
+        layer = self.page.get_by_role("button", name="Park connectors").bounding_box()
+        self.assertLessEqual(route["y"] + route["height"], layer["y"])
         self.page.get_by_role("button", name="Park connectors").click()
         credit = self.page.locator(".credit").bounding_box()
         panel = self.page.get_by_role("dialog").bounding_box()

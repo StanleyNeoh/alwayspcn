@@ -134,33 +134,15 @@ def _build(db, name, definitions, processors, forced, observed):
     if not forced and previous and previous["key"] == key:
         record_check(db, name, previous["version"])
         return False
-    inputs = {k: v["version"] for k, v in parents.items()}
-    if name == "pcn_reviews" and values:
-        inputs["section_reviews"] = _digest(values)
-    version = _digest([key, inputs])
-    data = processors[definition["processor"]](values)
-    if any(type(n) is not int or n < 0 for n in data.values()) or sum(
-        data.values()
-    ) < definition.get("config", {}).get("minimum", 0):
-        raise ValueError(f"Invalid counts for {name}")
-    result = {
-        "accessed": accessed,
-        "version": version,
-        "key": key,
-        "inputs": inputs,
-        "definition": definition,
-        "data": data,
-    }
-    db.execute(
-        "insert into pcn_assessments values (%s,%s,%s) on conflict do nothing",
-        (name, version, Jsonb(result)),
+    result = _materialize(
+        db, name, definition, parents, processors, values, accessed, key
     )
+    version = result["version"]
     db.execute(
         """insert into pcn_current_assessment values (%s,%s)
                 on conflict(dataset) do update set version=excluded.version""",
         (name, version),
     )
-    record_check(db, name, version)
     return True
 
 
@@ -184,3 +166,59 @@ def refresh(
         if all(publication == current(db, parent) for parent, publication in observed):
             return built
         force = ()
+
+
+def _materialize(db, name, definition, parents, processors, values, accessed, key):
+    inputs = {k: v["version"] for k, v in parents.items()}
+    if name == "pcn_reviews" and values:
+        inputs["section_reviews"] = _digest(values)
+    version = _digest([key, inputs])
+    data = processors[definition["processor"]](values)
+    if any(type(n) is not int or n < 0 for n in data.values()) or sum(
+        data.values()
+    ) < definition.get("config", {}).get("minimum", 0):
+        raise ValueError(f"Invalid counts for {name}")
+    result = {
+        "accessed": accessed,
+        "version": version,
+        "key": key,
+        "inputs": inputs,
+        "definition": definition,
+        "data": data,
+    }
+    db.execute(
+        "insert into pcn_assessments values (%s,%s,%s) on conflict do nothing",
+        (name, version, Jsonb(result)),
+    )
+    record_check(db, name, version)
+    return result
+
+
+def backfill(db, version):
+    """Rebuild historical counts without moving any publication pointer."""
+    with db.transaction():
+        row = db.execute(
+            "select metadata from pcn_versions join recoverable_paths using(version) "
+            "where version=%s",
+            (version,),
+        ).fetchone()
+        if not row:
+            raise ValueError("Ineligible backfill version")
+        outputs = {"pcn_paths": row[0]}
+        for name in levels(DEFINITIONS):
+            if name == "pcn_paths":
+                continue
+            definition = DEFINITIONS[name]
+            parents = {k: outputs[k] for k in definition["dependencies"]}
+            values = _project(name, parents)
+            outputs[name] = _materialize(
+                db,
+                name,
+                definition,
+                parents,
+                PROCESSORS,
+                values,
+                row[0]["accessed"],
+                _digest([definition, values, None]),
+            )
+        return outputs["pcn_summary"]

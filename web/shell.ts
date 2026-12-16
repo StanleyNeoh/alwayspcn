@@ -16,8 +16,20 @@ function activate<T>(plugin: DatasetPlugin<T>) {
   );
 }
 
+type Settings = Record<string, unknown>;
+export interface Preferences {
+  read(): Settings;
+  save(value: Settings): void;
+  onRestore(callback: (value: Settings) => void): () => void;
+}
+type Mount<T> = (
+  plugin: T,
+  trigger: HTMLButtonElement,
+  preferences: Preferences,
+) => () => void;
 interface Platform<T> {
-  subscribe(mount: (plugin: T) => () => void): () => void;
+  preferences: Preferences;
+  subscribe(mount: Mount<T>): () => void;
   panel: Panel;
   locate?: () => Promise<GeolocationCoordinates>;
 }
@@ -49,12 +61,35 @@ export function openWorkspace<T>(
   const workspace = plugins.find((plugin) => plugin.id === id);
   if (!workspace) throw new Error(`Unknown workspace: ${id}`);
   const root = document.createElement("div");
+  const shortcuts = document.createElement("nav");
+  shortcuts.className = "shortcuts";
+  shortcuts.ariaLabel = "Shortcuts";
   const mounted = new Map<string, () => void>();
-  let render: ((plugin: T) => () => void) | undefined;
+  let render: Mount<T> | undefined;
+  const buttons = new Map<string, HTMLButtonElement>();
+  const listeners = new Map<string, (value: Settings) => void>();
+  let settings: Record<string, Settings> = {};
+  let save = () => {};
+  function preferences(key: string): Preferences {
+    return {
+      read: () => settings[key] ?? {},
+      save(value) {
+        settings[key] = { ...settings[key], ...value };
+        save();
+      },
+      onRestore(callback) {
+        listeners.set(key, callback);
+        return () => listeners.delete(key);
+      },
+    };
+  }
   function update(enabled: string[]) {
     for (const [key, dispose] of mounted) {
       if (enabled.includes(key)) continue;
       mounted.delete(key);
+      buttons.get(key)?.remove();
+      buttons.delete(key);
+      listeners.delete(key);
       try {
         dispose();
       } catch {
@@ -65,13 +100,20 @@ export function openWorkspace<T>(
       for (const plugin of contributions) {
         if (!enabled.includes(plugin.id) || mounted.has(plugin.id)) continue;
         try {
-          mounted.set(plugin.id, render(activate(plugin)));
+          const trigger = document.createElement("button");
+          mounted.set(
+            plugin.id,
+            render(activate(plugin), trigger, preferences(plugin.id)),
+          );
+          buttons.set(plugin.id, trigger);
+          shortcuts.append(trigger);
         } catch {
           console.warn("Plugin unavailable", plugin.id);
         }
       }
   }
   const platform: Platform<T> = {
+    preferences: preferences(id),
     subscribe(mount) {
       render = mount;
       return () => {
@@ -86,8 +128,26 @@ export function openWorkspace<T>(
   }
   surface.replaceChildren(root);
   const unmount = workspace.mount(root, platform);
+  root.append(shortcuts);
   return {
     update,
+    restore(values: Record<string, Settings>, persist: () => void) {
+      settings = { ...settings, ...values };
+      save = persist;
+      for (const [id, listener] of listeners) listener(settings[id] ?? {});
+      return settings;
+    },
+    arrange(pins: string[], limit: number, overflow: HTMLElement) {
+      const ordered = [...new Set([...pins, ...buttons.keys()])].filter((id) =>
+        buttons.has(id),
+      );
+      for (const [index, id] of ordered.entries()) {
+        const button = buttons.get(id)!;
+        if (index < limit && pins.includes(id)) shortcuts.append(button);
+        else overflow.append(button);
+      }
+      return ordered;
+    },
     panel: platform.panel,
     close() {
       platform.panel.close();
