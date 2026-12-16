@@ -2,7 +2,7 @@ import json
 from datetime import date, timedelta
 from hashlib import sha256
 
-from pipelines.publication import HERE, TRACKS, validate
+from pipelines.publication import HERE, TRACKS, record_check, validate
 
 REVIEW = json.loads((HERE / "lornie.json").read_text())
 
@@ -122,6 +122,7 @@ def publish_graph(db, review=REVIEW, *, attribute_schema="pcn.v1"):
             "on conflict(singleton) do update set version = excluded.version",
             (version,),
         )
+        record_check(db, "routing_graph", version)
         return version
 
 

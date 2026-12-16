@@ -1,4 +1,5 @@
 import { availability, pluginSettings } from "./availability";
+import { admin } from "./admin";
 import { sessions } from "./sessions";
 import { handlers } from "./handlers";
 const build = await Bun.build({
@@ -36,6 +37,8 @@ const server = Bun.serve({
         server.publish("availability", data),
       );
     }
+    if (url.pathname === "/admin" || url.pathname.startsWith("/api/admin/"))
+      return admin(request, sessions);
     if (
       url.pathname === "/api/session" ||
       url.pathname.startsWith("/api/auth/")

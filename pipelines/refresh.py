@@ -6,7 +6,7 @@ from hashlib import sha256
 
 from psycopg.types.json import Jsonb
 
-from pipelines.publication import TRACKS
+from pipelines.publication import TRACKS, record_check
 
 
 def levels(definitions):
@@ -132,6 +132,7 @@ def _build(db, name, definitions, processors, forced, observed):
     key = _digest([definition, values, accessed if synced else None])
     previous = current(db, name)
     if not forced and previous and previous["key"] == key:
+        record_check(db, name, previous["version"])
         return False
     inputs = {k: v["version"] for k, v in parents.items()}
     if name == "pcn_reviews" and values:
@@ -159,6 +160,7 @@ def _build(db, name, definitions, processors, forced, observed):
                 on conflict(dataset) do update set version=excluded.version""",
         (name, version),
     )
+    record_check(db, name, version)
     return True
 
 
