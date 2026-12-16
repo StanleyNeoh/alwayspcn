@@ -1,0 +1,42 @@
+# Publish NParks Tracks
+
+Use the [reviewed sample](../docs/research/catalogue.md) from [NParks Tracks](https://data.gov.sg/datasets/d_306cc1018cb733346681883ee6d73054/view), accessed 16 December 2026 under the [Singapore Open Data Licence 1.0](https://data.gov.sg/open-data-licence). Keep the original GeoJSON bytes. A new download can differ. Review rights, schema and coverage before changing the hash and access date in [the operational definition](tracks.json). This manual local trial accepts only the reviewed file. No provider polling or automated rights verification.
+
+From the repository root, set libpq environment variables for a local PostgreSQL database with PostGIS enabled in public. Set TRACKS_FILE to the absolute GeoJSON path. Tests use isolated schemas and need schema creation privileges.
+
+```sh
+uv venv --python 3.12 /tmp/pcn-publication
+source /tmp/pcn-publication/bin/activate
+uv pip install 'psycopg[binary]==3.3.10' pytest
+psql -v ON_ERROR_STOP=1 -f pipelines/publication.sql
+python -m pytest -q pipelines
+python -m pipelines.publication "$TRACKS_FILE"
+```
+
+Airflow needs the same database environment and source path on the task worker. The following runs the manual DAG locally with isolated orchestration metadata.
+
+```sh
+uv pip install apache-airflow==3.1.8
+export PYTHONPATH="$PWD" AIRFLOW_HOME="$(mktemp -d)"
+export AIRFLOW__CORE__LOAD_EXAMPLES=False AIRFLOW__CORE__DAGS_FOLDER="$PWD/pipelines/dags"
+airflow db migrate
+airflow dags test pcn_paths
+```
+
+After the command exits, query PostgreSQL directly. No Airflow process or Python runtime is required for reads.
+
+```sh
+printf '{' > "$AIRFLOW_HOME/broken.geojson"
+python -m pipelines.publication "$AIRFLOW_HOME/broken.geojson"  # expect checksum rejection
+psql -c "select p->'metadata', jsonb_array_length(p->'features') from pcn_paths(103,1,105,2) p"
+```
+
+## Reader contract
+
+Use `pcn_paths(west,south,east,north[,tolerance])` with validated WGS84 viewport bounds and optional nonnegative simplification tolerance in degrees (default zero). Returns SQL NULL before first publication, then a GeoJSON FeatureCollection with registry metadata. A feature has a clipped line or multiline, source OBJECTID scoped to the version, name, pathType, walking and cycling (Y, N or null for unknown). Show attribution, source link, access date and licence link with the layer. No routing inference.
+
+For this demo, warn at 30 days from source access and withhold features at 90 days. These are local policy choices. Replaying the same file does not renew it. Version identity hashes the sorted definition including the reviewed source digest. Advance the processor identifier and supported version check when changing transformation or validation semantics. The original bytes, metadata and spatial rows are committed with the active pointer. Historical snapshots are retained locally.
+
+## Verification on 16 December 2026
+
+Local execution and Airflow 3.1.8 DAG test run `manual__2026-12-16T05:02:46.303953+00:00` returned version `1c672d4c1fa0432c4d9b70c88fffc7687796bd38ec5eb182a6640a3065fb3778`. Of 15,425 source features, 2,765 were connectors, 357 prohibited cycling and 19 had unknown cycling status. After a checksum rejection with Airflow stopped, both full and simplified reads still returned 2,765 connectors. The synthetic replay test also supplies matching fixture hashes to exercise parser rejection and transaction rollback on malformed geometry.
