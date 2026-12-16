@@ -32,7 +32,8 @@ const baseExamples: typeof examples = [
     ],
   },
 ];
-const riverbank = "6eccad8ee4cebfdf963848b556953a8d2df0d178aa1b4a187a67b723df2ac7e4";
+const riverbank =
+  "6eccad8ee4cebfdf963848b556953a8d2df0d178aa1b4a187a67b723df2ac7e4";
 
 export function connectedExamples(version: string): typeof examples {
   if (version !== riverbank) return baseExamples;
@@ -49,9 +50,8 @@ export function connectedExamples(version: string): typeof examples {
 }
 
 export function trialInfo(version: string) {
-  const warning = version === riverbank
-    ? " Verify cycling access in Sengkang on site."
-    : "";
+  const warning =
+    version === riverbank ? " Verify cycling access in Sengkang on site." : "";
   return `Northeast shared paths · Planning only. Both modes use the same paths. Cycling access is disputed near Serangoon.${warning} Do not use for navigation.`;
 }
 export const trialTip =
