@@ -1,5 +1,6 @@
 import { coverage } from "./coverage";
-import { connectedVersion } from "./variant";
+import { pickTip, snapTip, stopName, coordinates, snappedStops } from "./stops";
+import { connectedVersion, singaporePlanner } from "./variant";
 import { connectedExamples, trialTip, trialInfo } from "./connected";
 import type { Trip } from "./restore";
 import type { Saved } from "../saved";
@@ -22,7 +23,7 @@ export function planner(
   services: import("../shell").BrowserServices = {},
 ) {
   const connected = connectedVersion();
-  const examples = connectedExamples(connected);
+  const singapore = singaporePlanner();
   content.classList.add("planner");
   content.innerHTML = `
     <h2>Plan route</h2>
@@ -39,8 +40,11 @@ export function planner(
     </div>
     <small class="trial-tip">Choose a section or pick two points on one path.</small>
     <div class="endpoints"></div>
-    <button>Add waypoint</button>
-    <button>Use map centre</button>
+    <div class="route-options edits">
+      <button>Add waypoint</button>
+      <button>Use map centre</button>
+      ${singapore ? "<button>Swap</button><button>Clear</button>" : ""}
+    </div>
     <div class="preferences"></div>
     <label>Score tolerance
       <select class="tolerance">
@@ -52,8 +56,10 @@ export function planner(
     <button class="calculate">Calculate route</button>
     <button hidden>Cancel calculation</button>
     <div aria-live="polite"></div>`;
-  const [example, add, center, calculate, cancel] =
+  const [example, add, center, swap, clear] =
     content.querySelectorAll("button");
+  const [calculate, cancel] =
+    content.querySelectorAll<HTMLButtonElement>(":scope > button");
   const mode = content.querySelector("select")!;
   const result = content.querySelector<HTMLElement>("[aria-live]")!;
   const points: (Point | undefined)[] = [undefined, end];
@@ -110,15 +116,9 @@ export function planner(
     const last = points.length - 1;
     points.forEach((point, i) => {
       const button = document.createElement("button");
-      const label = i === 0 ? "Start" : i === last ? "End" : "Waypoint " + i;
+      const label = stopName(i, last);
       button.textContent =
-        i +
-        1 +
-        "  " +
-        label +
-        (point
-          ? "  ·  " + point[1].toFixed(5) + ", " + point[0].toFixed(5)
-          : "");
+        i + 1 + "  " + label + (point ? "  ·  " + coordinates(point) : "");
       button.ariaPressed = "false";
       button.onclick = () => choose(i);
       endpoints.append(button);
@@ -153,7 +153,8 @@ export function planner(
   function reset() {
     controller?.abort();
     result.replaceChildren();
-    add.disabled = !points[0];
+    add.disabled = !points[0] || points.length >= 34;
+    if (singapore) swap.disabled = !points[0] || !points.at(-1);
     saveRoute.disabled = !points[0] || !points.at(-1);
     calculate.disabled = !points[0] || !points.at(-1);
     map.draw(points);
@@ -162,7 +163,7 @@ export function planner(
     if (stop) return;
     if (active === -1) {
       points.splice(-1, 0, point);
-      render(-1);
+      render(points.length >= 34 ? points.length - 1 : -1);
       return;
     }
     points[active] = point;
@@ -182,24 +183,44 @@ export function planner(
     '[aria-label="Trial section"]',
   )!;
   const tip = content.querySelector<HTMLElement>(".trial-tip")!;
-  for (const item of examples) section.add(new Option(item.name));
-  if (connected) content.querySelector("p")!.textContent = trialInfo(connected);
-  const selectExample = () => {
-    example.textContent = "Use " + section.value + " example";
-    tip.textContent = connected
-      ? trialTip
-      : section.value === "Serangoon fork"
-        ? "Set score tolerance to 50% to compare both paths with Neutral and Prefer PCN."
-        : "Choose a section or pick two points on one path.";
-  };
-  section.onchange = selectExample;
-  selectExample();
-  example.onclick = () => {
-    const sample = examples[section.selectedIndex].points;
-    points.splice(0, points.length, ...sample);
-    render(0);
-    map.fit(sample);
-  };
+  if (singapore) {
+    example.remove();
+    section.remove();
+    tip.textContent = snapTip;
+    const intro = content.querySelector("p")!;
+    intro.textContent = pickTip;
+    intro.after(endpoints, content.querySelector(".edits")!);
+    mode.removeAttribute("autofocus");
+    swap.onclick = () => {
+      points.reverse();
+      render(0);
+    };
+    clear.onclick = () => {
+      points.splice(0, points.length, undefined, undefined);
+      render(0, true);
+    };
+  } else {
+    const examples = connectedExamples(connected);
+    for (const item of examples) section.add(new Option(item.name));
+    if (connected)
+      content.querySelector("p")!.textContent = trialInfo(connected);
+    const selectExample = () => {
+      example.textContent = "Use " + section.value + " example";
+      tip.textContent = connected
+        ? trialTip
+        : section.value === "Serangoon fork"
+          ? "Set score tolerance to 50% to compare both paths with Neutral and Prefer PCN."
+          : "Choose a section or pick two points on one path.";
+    };
+    section.onchange = selectExample;
+    selectExample();
+    example.onclick = () => {
+      const sample = examples[section.selectedIndex].points;
+      points.splice(0, points.length, ...sample);
+      render(0);
+      map.fit(sample);
+    };
+  }
   map.select(pick);
   saveRoute.onclick = () =>
     saved.save("Route", "My route", {
@@ -215,6 +236,7 @@ export function planner(
     map.fit(initial.points);
   }
   render(0);
+  if (singapore) endpoints.querySelector("button")!.autofocus = true;
   calculate.onclick = async () => {
     const origin = points[0],
       destination = points.at(-1);
@@ -268,7 +290,11 @@ export function planner(
         " · Accessed ",
         source.accessed,
       );
-      if (source.id === "northeast-shared") {
+      const planningOnly =
+        singapore ||
+        source.id === "singapore" ||
+        source.id === "northeast-shared";
+      if (planningOnly) {
         const download = document.createElement("a");
         download.href = "./api/graph?version=" + graph.version;
         download.textContent = "Download graph";
@@ -333,8 +359,18 @@ export function planner(
           ? "Uses location while visible. Progress stays on this device."
           : "Automatic rerouting sends your current location and remaining stops to the server while enabled.";
         selected.replaceChildren(
-          ...(source.id === "northeast-shared" ? [] : [start, privacy]),
-          explain(route, map, markers),
+          ...(planningOnly ? [] : [start, privacy]),
+          ...(singapore
+            ? snappedStops(
+                [request.origin, ...waypoints, request.destination],
+                markers,
+              ).map((line) => {
+                const row = document.createElement("small");
+                row.textContent = line;
+                return row;
+              })
+            : []),
+          explain(route, map, markers, request.mode === "cycling"),
         );
         map.draw(markers, route.geometry);
         map.fit(route.geometry);
