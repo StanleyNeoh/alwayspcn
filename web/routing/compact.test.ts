@@ -123,3 +123,26 @@ test("a nearby disconnected link cannot bridge a gap and inaccessible links are 
     103.01, 1,
   ]);
 });
+
+test("cycling dismounts affect time and instructions but keep neutral ranking by distance", () => {
+  const network = {
+    ...graph,
+    compact: {
+      xy: [103, 1, 103.002, 1, 103.004, 1],
+      links: [0, 1, 250, 15, 1, 1, 2, 160, 63, 2, 0, 2, 440, 15, 3],
+    },
+  };
+  const request: Request = {
+    origin: [103.004, 1],
+    destination: [103, 1],
+    mode: "cycling",
+  };
+  const ride = solve(network, request);
+  expect(ride.score).toBe(410);
+  expect(ride.segments[0].attributes).toEqual({ pcn: true, dismount: true });
+  expect(ride.segments[1].attributes).toEqual({ pcn: null });
+  expect(ride.minutes).toBe(3);
+  const walk = solve(network, { ...request, mode: "walking" });
+  expect(walk.segments[0].attributes).toEqual({ pcn: true });
+  expect(walk.minutes).toBe(6);
+});

@@ -11,7 +11,7 @@ export function compactNetwork(
   failed: (leg: number, message: string) => Error,
 ) {
   const point = (i: number): Point => [xy[i * 2], xy[i * 2 + 1]];
-  // Bits 0/1 are walking forward/reverse, 2/3 cycling, 4 marked PCN.
+  // Bits 0/1 are walking forward/reverse, 2/3 cycling, 4 marked PCN, 5 dismount.
   const shift = mode === "walking" ? 0 : 2;
   const cuts = new Map<number, { t: number; id: number }[]>();
   let count = xy.length / 2;
@@ -114,6 +114,7 @@ export function compactNetwork(
       original: [String(links[i + reverse]), String(links[i + 1 - reverse])],
       metres: length[piece],
       modes: [mode],
+      dismount: mode === "cycling" && !!(links[i + 3] & 32),
       attributes: links[i + 3] & 16 ? { pcn: true } : undefined,
     };
   }

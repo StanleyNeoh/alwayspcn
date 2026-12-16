@@ -12,7 +12,10 @@ export interface Request {
   waypoints?: Point[];
   destination: Point;
 }
-export type Edge = Graph["edges"][number] & { original: [string, string] };
+export type Edge = Graph["edges"][number] & {
+  original: [string, string];
+  dismount?: boolean;
+};
 
 // Local tangent plane approximation for the bounded Singapore trial.
 export function project([lng, lat]: Point, [x, y]: Point, [u, v]: Point) {
@@ -146,11 +149,19 @@ export function alternatives(
     { node: start, path: [] as Edge[], cost: 0, leg: 1, offset: 0 },
   ];
   function describe(path: Edge[], cost: number) {
-    const segments = path.map((edge) => ({
-      metres: edge.metres,
-      original: edge.original,
-      attributes: attributes(graph, edge),
-    }));
+    let dismountMetres = 0;
+    const segments = path.map((edge) => {
+      const details = attributes(graph, edge);
+      if (edge.dismount) {
+        details.dismount = true;
+        dismountMetres += edge.metres;
+      }
+      return {
+        metres: edge.metres,
+        original: edge.original,
+        attributes: details,
+      };
+    });
     let metres = 0;
     const stopMetres = [0];
     for (const edge of path) {
@@ -168,7 +179,11 @@ export function alternatives(
         (key) =>
           weights[key] !== 0 && !Object.hasOwn(segments[0].attributes, key),
       ),
-      minutes: Math.ceil(metres / (mode === "walking" ? 80 : 250)),
+      minutes: Math.ceil(
+        mode === "walking"
+          ? metres / 80
+          : (metres - dismountMetres) / 250 + dismountMetres / 80,
+      ),
       version: graph.version,
       warning: graph.warning,
     };
