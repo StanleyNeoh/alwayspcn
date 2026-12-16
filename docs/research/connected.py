@@ -6,6 +6,7 @@
 
 import hashlib
 import json
+import math
 import sys
 from collections import defaultdict
 from itertools import pairwise
@@ -137,6 +138,8 @@ for name, records in groups.items():
                                 str(record["ALLOW_CYCLING"]),
                             )
                         )
+    if name == "Tracks":
+        sampled = {(way, oid) for way, oid, _, flag in flagged if flag == "N"}
     if flagged:
         for journey, edges in journeys.items():
             print(
@@ -151,3 +154,70 @@ for name, records in groups.items():
         "unmatched / single / multiple / marked nearby / Tracks cycling uncertainty",
         *[round(x, 1) for x in totals],
     )
+
+# Revisit the original midpoint screen using whole line segments.
+no_cycling = {
+    p["OBJECTID"]: (p["TYPE"], geometry)
+    for p, geometry in groups["Tracks"]
+    if p["ALLOW_CYCLING"] == "N"
+}
+print("Reviewed", len(sampled), "sampled pairs")
+print(
+    "Exact 5 m review: way, ID, sampled, gap m, angle deg, crosses, shared m, nearby m, type"
+)
+tree = sh.STRtree(lines)
+nearby = defaultdict(list)
+
+
+def bearing(segment):
+    (x, y), (u, v) = segment.coords
+    return math.degrees(math.atan2(v - y, u - x))
+
+
+for oid, (kind, geometry) in sorted(no_cycling.items()):
+    candidates = defaultdict(list)
+    for i in tree.query(geometry, predicate="dwithin", distance=5):
+        candidates[ways[i]].append(lines[i])
+        nearby[edge_ids[i]].append((oid, geometry))
+    if not candidates:
+        continue
+    parts = [
+        sh.LineString([a, b])
+        for part in sh.get_parts(geometry)
+        for a, b in pairwise(part.coords)
+        if a != b
+    ]
+    for way, segments in sorted(candidates.items()):
+        gap, angle = min(
+            (line.distance(part), abs((bearing(line) - bearing(part) + 90) % 180 - 90))
+            for line in segments
+            for part in parts
+        )
+        path = sh.line_merge(sh.MultiLineString(segments))
+        print(
+            way,
+            oid,
+            (way, oid) in sampled,
+            round(gap, 2),
+            round(angle, 1),
+            path.crosses(geometry),
+            round(path.intersection(geometry).length, 2),
+            round(path.intersection(geometry.buffer(5, quad_segs=64)).length, 2),
+            kind,
+        )
+
+# Combine buffers before measuring each edge to avoid double counting.
+for distance in (1, 2, 5):
+    coverage = defaultdict(float)
+    for line, edge in zip(lines, edge_ids, strict=True):
+        if edge in nearby:
+            zone = sh.union_all(
+                [g.buffer(distance, quad_segs=64) for _, g in nearby[edge]]
+            )
+            coverage[edge] = line.intersection(zone).length
+    print("Buffered", distance, "m, graph", round(sum(coverage.values()), 2))
+    for journey, edges in journeys.items():
+        ids = sorted({oid for edge in edges for oid, _ in nearby.get(edge, [])})
+        print(
+            *journey, round(sum(coverage[e] for e in edges), 2), "IDs within 5 m", ids
+        )
