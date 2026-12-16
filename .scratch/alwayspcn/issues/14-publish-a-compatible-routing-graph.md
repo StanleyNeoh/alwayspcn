@@ -1,7 +1,7 @@
 # 14: Publish a compatible routing graph
 
 Triage: ready-for-agent
-Status: open
+Status: claimed
 Type: implementation
 Blocked by: 08
 
