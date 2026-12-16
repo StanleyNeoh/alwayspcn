@@ -2,6 +2,19 @@
 
 Use the [reviewed sample](../docs/research/catalogue.md) from [NParks Tracks](https://data.gov.sg/datasets/d_306cc1018cb733346681883ee6d73054/view), accessed 16 December 2026 under the [Singapore Open Data Licence 1.0](https://data.gov.sg/open-data-licence). Keep the original GeoJSON bytes. A new download can differ. Review rights, schema and coverage before changing the hash and access date in [the operational definition](tracks.json). This manual local trial accepts only the reviewed file. No provider polling or automated rights verification.
 
+### Retrieve the reviewed input
+
+From the repository root, run these commands with curl and jq. The temporary download URL is short-lived. The public endpoint can rate-limit requests. On 16 December 2026, an anonymous download returned 25,252,264 bytes matching the reviewed hash. A mismatch means the source has changed. Review a replacement separately before publishing it.
+
+```sh
+export TRACKS_FILE="$(mktemp -d)/tracks.geojson"
+url=$(curl -fsS https://api-open.data.gov.sg/v1/public/api/datasets/d_306cc1018cb733346681883ee6d73054/poll-download | jq -er '.data.url')
+curl -fsSL "$url" -o "$TRACKS_FILE"
+printf '%s  %s\n' "$(jq -r .sha256 pipelines/tracks.json)" "$TRACKS_FILE" | sha256sum -c -
+```
+
+### Run the publisher
+
 From the repository root, set libpq environment variables for a local PostgreSQL database with PostGIS enabled in public. Set TRACKS_FILE to the absolute GeoJSON path. Tests use isolated schemas and need schema creation privileges.
 
 ```sh

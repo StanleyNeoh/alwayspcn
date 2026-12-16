@@ -4,6 +4,10 @@
 
 This is a provisional backlog. Reassess scope and sequencing after the first runnable prototype. No visual design sign-off is implied. Start discovery and provider evaluation independently. Research evidence gates the implementation choices.
 
+## Current checkpoint
+
+[Review the source-to-map demo](../../docs/prototype/README.md) through ticket 09. The owner approved continuing after the guest map review and preferred the cleaner Light default with a visible style selector. Pause here for the next scope decision. The graph publication hold in [05](../../docs/research/gate.md) remains in force.
+
 ## What to review first
 
 - **06 · Open the map** — Try the responsive guest map and inspect desktop and phone previews. Check how it feels to move around and reach controls. The Mapping Plugin must work before Routing exists.
