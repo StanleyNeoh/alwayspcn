@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { solve } from "./solve";
+import { alternatives, solve } from "./solve";
 import type { Graph } from "./graph";
 const graph: Graph = {
   schema: "routing.v1",
@@ -125,4 +125,73 @@ test("an unavailable extension is omitted until compatible evidence returns", ()
   expect(unavailable.omitted).toEqual(["pcn"]);
   expect(unavailable.score).toBe(220);
   expect(solve(choice, request).score).toBe(160);
+});
+
+function link(
+  from: string,
+  to: string,
+  metres: number,
+): Graph["edges"][number] {
+  return { from, to, metres, modes: ["walking"] };
+}
+
+test("20% tolerance includes 120 and excludes 121 for a best score of 100", () => {
+  const network = {
+    ...graph,
+    edges: [
+      link("a", "b", 60),
+      link("b", "c", 60),
+      link("a", "d", 60),
+      link("d", "c", 61),
+      link("a", "c", 100),
+    ],
+  };
+  expect(
+    alternatives(network, { ...trip, tolerance: 20 }).map((r) => r.score),
+  ).toEqual([100, 120]);
+});
+
+test("at zero tolerance keep three ties, skipping an 85% shared detour but accepting 75%", () => {
+  const network: Graph = {
+    ...graph,
+    nodes: { ...graph.nodes, e: [103.001, 1.002], f: [103.001, 1.004] },
+    edges: [
+      link("a", "b", 75),
+      link("b", "d", 10),
+      link("d", "c", 15),
+      link("d", "e", 5),
+      link("e", "c", 10),
+      link("b", "f", 20),
+      link("f", "c", 5),
+      link("a", "c", 100),
+    ],
+  };
+  const { a, b, c, d, f } = network.nodes;
+  expect(
+    alternatives(network, { ...trip, tolerance: 0 }).map((r) => r.geometry),
+  ).toEqual([
+    [a, c],
+    [a, b, d, c],
+    [a, b, f, c],
+  ]);
+});
+
+test("score tolerance allows a much longer rewarded path and stops at three results", () => {
+  const network: Graph = {
+    ...choice,
+    nodes: { ...choice.nodes, e: [103.001, 1.002] },
+    edges: [
+      ...choice.edges,
+      link("a", "c", 210),
+      link("a", "e", 120),
+      link("e", "c", 121),
+    ],
+  };
+  expect(
+    alternatives(network, {
+      ...trip,
+      weights: { pcn: 0.5 },
+      tolerance: 15,
+    }).map((r) => r.metres),
+  ).toEqual([210, 220, 320]);
 });

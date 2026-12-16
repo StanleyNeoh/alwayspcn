@@ -35,3 +35,19 @@ attribute defaults unless a segment overrides them, including explicit
 null for unknown evidence. Omit unavailable attributes without changing
 the session weights. Only PCN has reviewed trial data. A second attribute
 (shelter) and alternative paths appear only in synthetic solver tests.
+
+## Comparing routes
+
+Score tolerance starts at 20% in the planner and is independent of profile
+weights. Zero allows tied optima. The solver considers simple paths in
+ascending score order, breaking ties by discovery order. Keep the first
+optimum and up to two more within the inclusive score limit, regardless of
+distance. A path duplicates a displayed route if they share at least 80% of
+the shorter distance. Count shared node pairs in either direction after
+snapping. In the synthetic 100 m fork test, 85 m shared leaves only 15 m of
+variation, while 75 m shared allows a quarter of the route to change. The
+80% midpoint is provisional pending review on real branched networks.
+
+This search is for the ten-vertex trial and small fixtures. Enumerating
+simple paths can take exponential space on dense graphs. Revisit the search
+before extending coverage.

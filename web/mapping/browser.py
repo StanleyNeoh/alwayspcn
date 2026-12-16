@@ -126,12 +126,12 @@ class GuestMap(unittest.TestCase):
         expect(plan).to_be_visible()
         self.assertEqual([], self.unexpected)
 
-    def graph_fixture(self, pcn=True):
+    def graph_fixture(self, pcn=True, detour=False):
         import hashlib
         import json
 
         calls = []
-        payload = json.dumps({
+        network = {
             "attributes": {"schema":"pcn.v1","pcn":True} if pcn else None,
             "schema": "routing.v1", "expires": "2099-01-01",
             "nodes": {"a": [103.822176,1.340493],"b":[103.827931,1.341192]},
@@ -139,7 +139,14 @@ class GuestMap(unittest.TestCase):
             "source": {"attribution":"Test Tracks","sourceUrl":"https://example.org/",
                        "accessed":"2026-12-16","licence":"Test licence","licenceUrl":"https://example.org/"},
             "warning":"Trial only"
-        })
+        }
+        if detour:
+            network["nodes"]["c"] = [103.825, 1.342]
+            network["edges"].extend([
+                {"from":"a","to":"c","metres":350,"modes":["walking"]},
+                {"from":"c","to":"b","metres":350,"modes":["walking"],"attributes":{"pcn":False}},
+            ])
+        payload = json.dumps(network)
         def download(route):
             calls.append(route.request.url)
             if len(calls)>1:
@@ -193,7 +200,7 @@ class GuestMap(unittest.TestCase):
         self.assertEqual(self.unexpected, [])
 
     def test_plan_without_maplibre(self):
-        self.graph_fixture()
+        self.graph_fixture(detour=True)
         script = subprocess.check_output(
             ["bun", "build", "routing/index.ts", "--loader", ".css:text"]
         )
@@ -221,6 +228,7 @@ class GuestMap(unittest.TestCase):
         expect(slider).to_have_value("1")
         page.evaluate("pick([103.822176,1.340493])")
         page.get_by_text("Use map centre").click()
+        page.get_by_label("Score tolerance").select_option("100", timeout=1500)
         page.get_by_text("Calculate route").click()
         expect(page.get_by_role("main")).to_contain_text("645 m")
         self.assertEqual(page.evaluate("window.path"), [[103.822176,1.340493],[103.827931,1.341192]])
@@ -228,6 +236,10 @@ class GuestMap(unittest.TestCase):
         expect(page.get_by_role("main")).to_contain_text("100% PCN · 0 m unknown")
         page.get_by_text("Highlight PCN").click()
         self.assertEqual(page.evaluate("window.highlight"), [page.evaluate("window.path")])
+        page.get_by_role("button", name="Route 2").click(timeout=1500)
+        expect(page.get_by_role("main")).to_contain_text("50% PCN")
+        self.assertEqual(page.evaluate("window.path[1]"), [103.825, 1.342])
+        expect(slider).to_have_value("1")
         slider.press("Home")
         expect(slider).to_have_value("-1")
         self.assertEqual(page.evaluate("window.path"), [])
