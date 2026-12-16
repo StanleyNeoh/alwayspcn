@@ -73,6 +73,24 @@ class GuestMap(unittest.TestCase):
         self.assertEqual([], self.unexpected)
         expect(self.page.get_by_role("alert")).to_be_empty()
 
+    def test_code_server_proxy(self):
+        prefix = self.url + "proxy/3000/"
+        requests = []
+
+        def proxy(route):
+            path = route.request.url.removeprefix(prefix)
+            requests.append(path)
+            route.fulfill(response=route.fetch(url=self.url + path))
+
+        self.page.route(prefix + "**", proxy)
+        self.page.goto(prefix)
+        self.page.wait_for_load_state("networkidle")
+        for asset in ("guest.js", "guest.css", "tiles.worker.js"):
+            self.assertIn(asset, requests)
+        expect(self.page.get_by_role("button", name="Zoom in")).to_be_visible()
+        self.assertTrue(self.tiles)
+        self.assertEqual([], self.unexpected)
+
     def test_phone_controls(self):
         self.page.set_viewport_size({"width": 320, "height": 568})
         self.page.goto(self.url)

@@ -19,8 +19,10 @@ Launch a runnable responsive map through a registered Mapping Plugin so the owne
 
 ## Comments
 
+The owner reported JavaScript failing through the code-server proxy. Root-relative URLs bypassed the proxy prefix. The browser regression now covers the script, stylesheet and map worker. Verified HTTP 200 for all three and a visible zoom control through an isolated authenticated code-server instance at `/proxy/3000/`.
+
 Owner review pending. Pause here before settling layout or implementing later tickets.
 
 ## Answer
 
-[Launch instructions, walkthrough and live previews](../../../docs/prototype/README.md) cover the guest map on desktop and phone. The initial browser test failed on missing linked credit in an empty workspace. The registered Mapping Plugin now renders Singapore without Routing. Five synthetic browser scenarios and TypeScript checks pass locally. CI runs the fixture checks independently of Airflow. Public tile availability remains variable.
+[Launch instructions, walkthrough and live previews](../../../docs/prototype/README.md) cover the guest map on desktop and phone. The initial browser test failed on missing linked credit in an empty workspace. The registered Mapping Plugin now renders Singapore without Routing. Six synthetic browser scenarios and TypeScript checks pass locally. CI runs the fixture checks independently of Airflow. Public tile availability remains variable.

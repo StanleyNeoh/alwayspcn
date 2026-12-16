@@ -8,6 +8,8 @@ bun install --frozen-lockfile
 bun run dev
 ```
 
+With code-server on the same VPS, open `/proxy/3000/` under your signed-in code-server URL. Keep the trailing slash so the browser resolves scripts, styles and the map worker inside the proxy. The Bun server can stay on loopback.
+
 This [local trial](../research/gate.md) uses MapLibre GL JS with standard raster tiles © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The browser sends requests for the visible area to the tile provider. Use the [public service](https://operations.osmfoundation.org/policies/tiles/) only for occasional manual review. A second live check timed out waiting for all requests to finish. The screenshots below show the fully loaded first view.
 
 ## Walkthrough

@@ -37,7 +37,7 @@ export const mapping: WorkspacePlugin = {
       <div role="status"></div>
       <div role="alert"></div>
       <div class="credit">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></div>`;
-    setWorkerUrl("/tiles.worker.js");
+    setWorkerUrl(new URL("./tiles.worker.js", document.baseURI).href);
     const map = new Map({
       container: surface.querySelector<HTMLElement>(".map")!,
       center: [103.833, 1.336],
