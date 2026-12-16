@@ -6,7 +6,7 @@ This is a provisional backlog. Reassess scope and sequencing after the first run
 
 ## Current checkpoint
 
-[Review the source-to-map demo](../../docs/prototype/README.md) through ticket 09. The owner approved continuing after the guest map review and preferred the cleaner Light default with a visible style selector. Pause here for the next scope decision. The graph publication hold in [05](../../docs/research/gate.md) remains in force.
+The owner deferred further PCN completeness work after the [source-to-map demo](../../docs/prototype/README.md). [Incremental refresh](issues/10-refresh-affected-descendants-only.md) is complete. Ticket 11 is the next open unblocked issue. The graph publication hold in [05](../../docs/research/gate.md) remains in force.
 
 ## What to review first
 
@@ -80,3 +80,4 @@ Use the first open, unclaimed issue whose blockers are resolved. Claim it before
 - [07 · Places](issues/07-find-and-inspect-a-place.md) — Search 16 local landmarks immediately. Photon requires manual submission. Map and local feature links work under the proxy.
 - [08 · PCN publication](issues/08-publish-the-first-pcn-dataset.md) — [Run the pipeline](../../pipelines/README.md). Read 2,765 NParks connectors through PostGIS independently of Airflow. Preserve unknown permissions and restrict expired geometry.
 - [09 · Inspect PCN](issues/09-inspect-published-pcn-paths-on-the-map.md) — [Inspect Kallang with Airflow stopped](../../web/pcn/README.md). Include [indicative Loop geometry for Punggol and other gaps](../../docs/research/gate.md#punggol-coverage-review). Compare [URA alignments and cycling status](../../docs/research/gate.md#master-plan-comparison) separately. Use [status presets and exact URA duplicate handling](../../docs/research/pcn-status-sources.md). [Reviewed PCN sections](../../docs/research/pcn-status-sources.md#section-review) have separate filters and evidence. Use versioned segment links and adjustable paths. Warn on stale publications and remove expired geometry.
+- [10 · Incremental publication](issues/10-refresh-affected-descendants-only.md) — [Refresh independent assessments](../../pipelines/README.md#incremental-pcn-assessments) from relevant attributes, recheck concurrent changes and preserve exact lineage. Urgent updates can publish immediately.
