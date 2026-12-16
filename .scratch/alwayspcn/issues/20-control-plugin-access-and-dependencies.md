@@ -1,7 +1,7 @@
 # 20: Control plugin access and dependencies
 
 Triage: ready-for-agent
-Status: open
+Status: claimed
 Type: implementation
 Blocked by: 11
 
