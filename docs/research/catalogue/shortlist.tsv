@@ -1,0 +1,13 @@
+id	publisher	plugin	state	confidence	geometry_or_schema	sample_count	refresh_proposal	priority_effort	gap	url
+d_306cc1018cb733346681883ee6d73054	NParks	PCN + Routing	Evaluated	high	LineString MultiLineString PARK_TYPE TYPE ALLOW_WALKING ALLOW_CYCLING	15425	weekly	1 high	indicative only, missing permissions	https://data.gov.sg/datasets/d_306cc1018cb733346681883ee6d73054/view
+d_8f468b25193f64be8a16fa7d8f60f553	LTA	Routing	Evaluated	high	LineString CYL_PATH AGENCY_MAINT	8523	weekly	1 high	topology unknown	https://data.gov.sg/datasets/d_8f468b25193f64be8a16fa7d8f60f553/view
+d_4a086da0a5553be1d89383cd90d07ecd	NEA	Hawker Centres	Evaluated	high	Point NAME STATUS ADDRESSPOSTALCODE	129	weekly	2 low	no stall hours	https://data.gov.sg/datasets/d_4a086da0a5553be1d89383cd90d07ecd/view
+rainfall	NEA/MSS	Weather	Evaluated	high	station point id location stationId value	90	5 min	2 low	spatial gaps	https://api-open.data.gov.sg/v2/real-time/api/rainfall
+psi	NEA	Haze	Evaluated	high	region name labelLocation psi_twenty_four_hourly	5	hourly	2 low	no polygons verified	https://api-open.data.gov.sg/v2/real-time/api/psi
+osm	OSM contributors	Routing	Discovered	medium	PBF node way relation tags	0	weekly	1 high	ODbL and incomplete tags	https://download.bbbike.org/osm/bbbike/Singapore/Singapore.osm.pbf
+onemap	SLA	Mapping	Discovered	medium	REST address point and raster tiles	0	on demand	1 medium	token and reuse	https://www.onemap.gov.sg/apidocs/
+bus	LTA DataMall	Bus	Discovered	medium	JSON BusStopCode Services NextBus	0	on demand	3 medium	account key	https://datamall.lta.gov.sg/content/datamall/en.html
+places	Google	Food venues	Rejected	medium	JSON place ID location	0	none	3 high	map and storage restrictions	https://developers.google.com/maps/documentation/places/web-service/policies
+instagram	Meta	Activities	Rejected	low	authorized account media	0	none	3 high	no verified open geosearch	https://developers.facebook.com/docs/instagram/platform/
+d_a69ef89737379f231d2ae93fd1c5707f	NParks	PCN	Evaluated	high	LineString PARK PCN_LOOP	878	weekly	2 medium	indicative loops only	https://data.gov.sg/datasets/d_a69ef89737379f231d2ae93fd1c5707f/view
+d_bda4baa634dd1cc7a6c7cad5f19e2d68	NEA	Hawker Centres	Discovered	medium	CSV name latitude_hc longitude_hc status q1_cleaningstartdate	0	weekly	2 medium	coordinate fields from metadata only	https://data.gov.sg/datasets/d_bda4baa634dd1cc7a6c7cad5f19e2d68/view

@@ -1,7 +1,7 @@
 # 01: Catalogue Singapore data sources
 
 Triage: ready-for-agent
-Status: open
+Status: resolved
 Type: research
 Blocked by: None
 
@@ -13,8 +13,12 @@ Run repeatable discovery and produce a searchable inventory plus a human report 
 
 ## Acceptance criteria
 
-- [ ] Follow documented pagination and deduplicate stable IDs. Record failures, quotas and inaccessible pages in a partial run.
-- [ ] Cover the named providers and spatial formats in the spec. Record URLs, sample schema, geometry, coverage, update cadence, permitted uses, costs, confidence and gaps. Keep discovery separate from scheduling.
-- [ ] Test mixed-format, repeated and failed pages with fixtures. Record live evidence separately and retain only permitted samples.
+- [x] Follow documented pagination and deduplicate stable IDs. Record failures, quotas and inaccessible pages in a partial run.
+- [x] Cover the named providers and spatial formats in the spec. Record URLs, sample schema, geometry, coverage, update cadence, permitted uses, costs, confidence and gaps. Keep discovery separate from scheduling.
+- [x] Test mixed-format, repeated and failed pages with fixtures. Record live evidence separately and retain only permitted samples.
 
 ## Comments
+
+## Answer
+
+[Research and reproduction](../../../docs/research/catalogue.md) cover 5,611 distinct IDs, provider gaps and permitted samples. Use NParks Tracks for connectivity evaluation and keep missing permissions unresolved. Four fixture checks passed. Live checks are separate.
