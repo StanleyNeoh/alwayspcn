@@ -18,3 +18,5 @@ Continue navigation with approved background permissions and recover safely afte
 - [ ] Record field evidence and outstanding platform limitations. Exclude precise histories from default storage.
 
 ## Comments
+
+Prepared the native guidance adapters and field protocol in native/README.md. Fifteen native tests passed and both Hermes bundles exported. Blocked by ticket 26 for field evidence. Actual permission changes, locked delivery, battery measurements and teardown on both operating systems remain unverified.
