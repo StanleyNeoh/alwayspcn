@@ -1,3 +1,4 @@
+import type { mountPlaces } from "./places";
 import { LngLatBounds, Marker, type Map } from "maplibre-gl";
 import type { Panel } from "../panel";
 import type { MapTool, Point } from "./contract";
@@ -7,16 +8,17 @@ export function mountTool(
   map: Map,
   panel: Panel,
   tool: MapTool,
+  register: ReturnType<typeof mountPlaces>,
 ) {
   trigger.className = "map-tool";
   trigger.textContent = tool.name;
 
   let opened = false;
-  trigger.onclick = () => {
+  function open(returnTo: HTMLElement, at?: Point) {
     const content = document.createElement("section");
     content.className = "places map-sketch";
     content.ariaLabel = tool.name;
-    panel.open(content, trigger, () => {
+    panel.open(content, returnTo, () => {
       opened = false;
       map.off("style.load", paint);
       map.off("click", click);
@@ -99,7 +101,8 @@ export function mountTool(
       },
       draw(points, path = [], marked = []) {
         clear();
-        markers = points.map((point, i) => {
+        markers = points.flatMap((point, i) => {
+          if (!point) return [];
           const element = document.createElement("div");
           element.className = "sketch-point";
           element.textContent = String(i + 1);
@@ -115,10 +118,14 @@ export function mountTool(
             if (opened && content.isConnected) paint();
           });
       },
-    });
+    }, at);
+
     content.querySelector<HTMLElement>("[autofocus]")?.focus();
-  };
+  }
+  trigger.onclick = () => open(trigger);
+  const unregister = tool.placeAction && register({ label: tool.placeAction, open });
   return () => {
+    unregister?.();
     if (opened) panel.close();
     trigger.remove();
   };
