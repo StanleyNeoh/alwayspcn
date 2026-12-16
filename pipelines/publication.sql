@@ -40,6 +40,8 @@ do $$ begin
   end if;
 end $$;
 
+alter table pcn_segments add column if not exists source_ids bigint[];
+
 create index if not exists pcn_spatial on pcn_segments using gist (geom);
 
 create or replace function pcn_paths(west float, south float, east float, north float,
@@ -53,7 +55,7 @@ returns jsonb language sql stable as $$
       else 'fresh' end as freshness
     from pcn_versions join pcn_active using (version)
   ), clipped as (
-    select id, name, path_type, walking, cycling,
+    select id, name, path_type, walking, cycling, source_ids,
            ST_SimplifyPreserveTopology(ST_ClipByBox2D(geom, bounds::box2d), tolerance) as line
     from pcn_segments join pcn_active using (version) cross join viewport
     where geom && bounds
@@ -66,7 +68,9 @@ returns jsonb language sql stable as $$
       'properties', jsonb_build_object('name', name, 'pathType', path_type,
                                        'walking', walking, 'cycling', cycling) ||
                     case when id < 0 then '{"source":"loop"}'::jsonb when id >= 4294967296 then jsonb_build_object('source',path_type)
-                         else '{}'::jsonb end
+                         else '{}'::jsonb end ||
+                    case when source_ids is null then '{}'::jsonb
+                         else jsonb_build_object('sourceIds',source_ids) end
     ) order by (id >= 4294967296) desc, id) from clipped where freshness <> 'expired' and not ST_IsEmpty(line)), '[]'::jsonb)
   ) from publication
 $$;

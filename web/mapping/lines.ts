@@ -180,15 +180,55 @@ export function mountLines(
       ),
     });
     groups.replaceChildren();
-    for (const group of options) {
+    const selectedGroups = new Map<string, HTMLInputElement>();
+    for (const group of options)
       if (!choices.has(group.id)) choices.set(group.id, group.visible);
+    const presets = pub.presets;
+    const select = document.createElement("select");
+    const hint = document.createElement("p");
+    function reflectChoices() {
+      const preset = presets?.options.find((item) =>
+        options.every(
+          (group) => item.ids.includes(group.id) === choices.get(group.id),
+        ),
+      );
+      select.value = preset?.label ?? "";
+      hint.textContent = preset?.detail ?? "Custom selection";
+    }
+    if (presets) {
+      const label = document.createElement("label");
+      label.append(presets.label, select);
+      select.ariaLabel = presets.label;
+      select.add(new Option("Custom", ""));
+      select.options[0].disabled = true;
+      for (const item of presets.options)
+        select.add(new Option(item.label, item.label));
+      select.onchange = () => {
+        const preset = presets.options.find(
+          (item) => item.label === select.value,
+        );
+        if (!preset) return;
+        for (const [key, check] of selectedGroups) {
+          check.checked = preset.ids.includes(key);
+          choices.set(key, check.checked);
+        }
+        reflectChoices();
+        map.getSource<GeoJSONSource>(id)?.setData(data());
+      };
+      reflectChoices();
+      groups.append(label, hint);
+    }
+    for (const group of options) {
       const label = document.createElement("label");
       label.style.setProperty("--line", group.color);
       const check = document.createElement("input");
       check.type = "checkbox";
+      selectedGroups.set(group.id, check);
+      label.className = "line-key";
       check.checked = choices.get(group.id)!;
       check.onchange = () => {
         choices.set(group.id, check.checked);
+        reflectChoices();
         map.getSource<GeoJSONSource>(id)?.setData(data());
       };
       label.append(group.label, check);

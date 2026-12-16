@@ -6,6 +6,11 @@ export interface Publication {
   url: string;
   /** Same licence and access date. Matches features by properties.source. */
   credits?: { source: string; url: string }[];
+  /** Presets select groups by ID. An empty ID denotes the primary source. */
+  presets?: {
+    label: string;
+    options: { label: string; ids: string[]; detail: string }[];
+  };
   groups?: {
     id: string;
     visible: boolean;

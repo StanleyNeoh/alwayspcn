@@ -3,6 +3,12 @@ import type { LinePlugin } from "../mapping/contract";
 import type { DatasetPlugin } from "../shell";
 const planGroups = [
   {
+    id: "CONFLICT",
+    label: "Conflicting status",
+    color: "#b23826",
+    visible: false,
+  },
+  {
     id: "PCN",
     label: "URA PCN · status unknown",
     color: "#cc7400",
@@ -59,6 +65,43 @@ export const pcn: DatasetPlugin<LinePlugin> = {
           credits: [m.supplement, m.plan?.connectors, m.plan?.cycling]
             .filter(Boolean)
             .map((item) => ({ source: item.attribution, url: item.sourceUrl })),
+          presets: m.plan
+            ? {
+                label: "Status",
+                options: [
+                  {
+                    label: "Existing",
+                    ids: ["", "EXISTING"],
+                    detail:
+                      "NParks mapped tracks and URA existing cycling paths. Current access unverified.",
+                  },
+                  {
+                    label: "Planned",
+                    ids: ["PLANNED"],
+                    detail:
+                      "URA planned cycling paths only. The connector plan does not specify status.",
+                  },
+                  {
+                    label: "Unverified",
+                    ids: ["loop", "PCN", "RIR", "RAIL CORRIDOR"],
+                    detail:
+                      "Indicative routes without an explicit opening status.",
+                  },
+                  {
+                    label: "Conflicting",
+                    ids: ["CONFLICT"],
+                    detail:
+                      "URA marks the same cycling line both existing and planned.",
+                  },
+                  {
+                    label: "Default",
+                    ids: ["", "loop", "PCN"],
+                    detail:
+                      "NParks tracks and loops with URA connector alignments.",
+                  },
+                ],
+              }
+            : undefined,
           groups: [
             ...(m.supplement
               ? [
@@ -80,6 +123,15 @@ export const pcn: DatasetPlugin<LinePlugin> = {
         };
       },
       describe(properties) {
+        if (properties.source === "CONFLICT")
+          return {
+            title: "Conflicting status",
+            detail:
+              "URA Master Plan 2025 · Both existing and planned for the same cycling line. Access unknown. Source IDs " +
+              (Array.isArray(properties.sourceIds)
+                ? properties.sourceIds.join(", ")
+                : properties.sourceIds),
+          };
         const group = planGroups.find((g) => g.id === properties.source);
         if (group)
           return {

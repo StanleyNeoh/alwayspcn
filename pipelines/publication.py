@@ -105,6 +105,7 @@ def publish(
                     )
                 )
         identity["plan"] = definitions
+        identity["reconciliation"] = "exact_plan_v1"
     version = sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
     paths = [f for f in features if f["properties"]["PARK_TYPE"] == "Park Connector"]
     if not paths:
@@ -149,7 +150,9 @@ def publish(
                     "insert into pcn_plan_sources values (%s,%s,%s)",
                     (version, key, raw),
                 )
-            with db.cursor().copy("copy pcn_segments from stdin") as rows:
+            with db.cursor().copy(
+                "copy pcn_segments(version,id,name,path_type,walking,cycling,geom) from stdin"
+            ) as rows:
                 for row in plan_rows:
                     rows.write_row((version, *row))
                 # Negative keys keep Loop IDs separate from positive Tracks IDs.
@@ -179,12 +182,40 @@ def publish(
                             json.dumps(feature["geometry"]),
                         )
                     )
+            if plan:
+                reconcile_plan(db, version)
         db.execute(
             "insert into pcn_active(version) values (%s) "
             "on conflict (singleton) do update set version = excluded.version",
             (version,),
         )
     return version
+
+
+def reconcile_plan(db, version):
+    # Compare complete, unclipped geometries. Keep connector classes distinct.
+    db.execute(
+        """
+        with matches as materialized (
+          select min(id) as kept, array_agg(id order by id) as ids,
+                 case when count(distinct path_type) > 1 then 'CONFLICT'
+                      else min(path_type) end as category
+          from pcn_segments
+          where version = %s and id >= 4294967296
+          group by case when id < 8589934592 then path_type else 'cycling' end,
+                   ST_AsEWKB(ST_Normalize(geom))
+          having count(*) > 1
+        ), merged as (
+          update pcn_segments s set path_type = m.category,
+            source_ids = array(select x %% 4294967296 from unnest(m.ids) x order by x)
+          from matches m where s.version = %s and s.id = m.kept
+          returning m.ids[2:] as redundant
+        )
+        delete from pcn_segments where version = %s
+        and id in (select unnest(redundant) from merged)
+    """,
+        (version, version, version),
+    )
 
 
 def positive_id(props):

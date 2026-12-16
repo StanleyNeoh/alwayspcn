@@ -197,6 +197,36 @@ class GuestMap(unittest.TestCase):
         expect(self.page.get_by_role("dialog")).to_contain_text("Planned cycling")
         self.assertEqual([], self.unexpected)
 
+    def test_status_filter(self):
+        data = self.connector()
+        data["metadata"]["plan"] = {
+            key: {"attribution": "URA " + key, "sourceUrl": "https://data.gov.sg/" + key}
+            for key in ("connectors", "cycling")
+        }
+        data["features"].append({
+            **data["features"][0], "id": 8589970958,
+            "properties": {"source": "CONFLICT", "sourceIds": [36366, 36367]},
+        })
+        self.page.route(self.url + "api/pcn?*", lambda r: r.fulfill(json=data))
+        self.page.goto(self.url + "#map=1.32154,103.867642,15")
+        expect(self.page.get_by_role("link", name="URA cycling")).to_be_visible()
+        self.page.get_by_role("button", name="Park connectors").click()
+        status = self.page.get_by_label("Status", exact=True)
+        status.select_option(label="Existing", timeout=1500)
+        expect(self.page.get_by_label("Existing cycling")).to_be_checked()
+        expect(self.page.get_by_label("URA PCN · status unknown")).not_to_be_checked()
+        status.select_option(label="Planned")
+        expect(self.page.get_by_label("Planned cycling")).to_be_checked()
+        expect(self.page.get_by_label("NParks Tracks")).not_to_be_checked()
+        expect(self.page.get_by_label("Conflicting status")).not_to_be_checked()
+        self.expect_map_color(lambda rgb: min(rgb)>200)
+        status.select_option(label="Conflicting")
+        self.page.keyboard.press("Escape")
+        self.expect_map_color(lambda rgb: rgb[0]>rgb[1]+40)
+        self.page.mouse.click(640,360)
+        expect(self.page.get_by_role("dialog")).to_contain_text("36366, 36367")
+        self.assertEqual([], self.unexpected)
+
     def test_connector(self):
         prefix = self.url + "proxy/3000/"
         self.page.route(

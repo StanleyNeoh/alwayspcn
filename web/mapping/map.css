@@ -281,7 +281,7 @@
     --line: #98aaa7 !important;
   }
   .line-trigger::before,
-  .line-groups label::before,
+  .line-key::before,
   .places strong::before {
     content: "";
     display: inline-block;

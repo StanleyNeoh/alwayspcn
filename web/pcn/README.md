@@ -11,6 +11,8 @@ For the two-source publication append `#map=1.384694,103.878417,16` to the proxy
 
 For the four-source publication open `#map=1.437632,103.698232,16` and select the orange line. Expect URA PCN with unknown status. Open **Park connectors** and scroll to toggle each category independently. Existing and planned cycling, Round Island Route and Rail Corridor start hidden. A versioned segment link enables its category. The browser receives all categories for the requested viewport, including hidden ones.
 
+In **Park connectors**, use **Status** to switch between Existing, Planned, Unverified, Conflicting and Default. Toggle individual sources for a custom selection. Test Conflicting at `#map=1.336402,103.943704,16`. Selecting the line shows both URA source IDs. [Status limits and overlap measurements](../../docs/research/pcn-status-sources.md) explain why an existing connector may have sections visible only in the default view.
+
 ## Local database access
 
 Set up a separate login role with your local PostgreSQL authentication method. The reader uses the public schema and the existing function with invoker rights. The role needs no source bytes, writes or access to the Airflow database. These grants were tested with a dedicated login named `apcn_viewer`.

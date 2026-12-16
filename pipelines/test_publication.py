@@ -168,7 +168,9 @@ def test_master_plan_keeps_connector_and_cycling_status_separate(db):
     from pipelines.publication import URA
 
     def line(i, **fields):
-        return {**feature(i), "properties": {"OBJECTID": i, **fields}}
+        result = {**feature(i), "properties": {"OBJECTID": i, **fields}}
+        result["geometry"]["coordinates"][0][1] += i / 100
+        return result
 
     tracks = sample(feature(1))
     files = {
@@ -207,3 +209,42 @@ def test_master_plan_keeps_connector_and_cycling_status_separate(db):
             db, tracks, base, plan={**files, "cycling": b"{}"}, definitions=definitions
         )
     assert read(db) == result
+
+
+def test_plan_reconciles_exact_repeats_and_quarantines_conflicting_status(db):
+    from pipelines.publication import URA
+
+    def route(i, status, y, reverse=False):
+        line = feature(i)
+        line["properties"] = {"OBJECTID": i, "PRP_STATUS": status}
+        coords = [[103.6, y], [103.8, y]]
+        line["geometry"]["coordinates"] = coords[::-1] if reverse else coords
+        return line
+
+    tracks = sample(feature(1))
+    pc = feature(1)
+    pc["properties"] = {"OBJECTID": 1, "CLASSIFCTN": "PCN"}
+    files = {
+        "connectors": sample(pc),
+        "cycling": sample(
+            route(9, "PLANNED", 1.3),
+            route(5, "EXISTING", 1.3, True),
+            route(3, "EXISTING", 1.30001),
+            route(4, "EXISTING", 1.30001, True),
+        ),
+    }
+    today = db.execute("select current_date").fetchone()[0].isoformat()
+    base = dict(TRACKS, accessed=today, sha256=sha256(tracks).hexdigest())
+    definitions = {
+        k: dict(URA[k], accessed=today, sha256=sha256(data).hexdigest())
+        for k, data in files.items()
+    }
+    publish(db, tracks, base, plan=files, definitions=definitions)
+    features = read(db)["features"]
+    assert len(features) == 4
+    merged = {
+        f["properties"]["source"]: f["properties"]["sourceIds"]
+        for f in features
+        if "sourceIds" in f["properties"]
+    }
+    assert merged == {"CONFLICT": [5, 9], "EXISTING": [3, 4]}
