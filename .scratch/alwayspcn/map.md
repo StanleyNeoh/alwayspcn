@@ -84,3 +84,4 @@ Use the first open, unclaimed issue whose blockers are resolved. Claim it before
 - [11 · Sign in and return to a guest workspace](issues/11-sign-in-and-return-to-a-guest-workspace.md) — [Google configuration and session checks](../../../web/accounts.md) cover guest, cancellation, expiry, logout and role enforcement.
 - [14 · Publish a compatible routing graph](issues/14-publish-a-compatible-routing-graph.md) — [Lornie publication](../../../pipelines/README.md) is limited to the reviewed 656 m trial.
 - [15 · Plan a walking or cycling route locally](issues/15-plan-a-walking-or-cycling-route-locally.md) — Local routing uses Mapping’s Sketch capability and defers graph loading until calculation.
+- [12 · Inspect dataset evidence in admin](issues/12-inspect-dataset-evidence-in-admin.md) — [Admin inspection](../../../web/admin/README.md) verifies administrator authorization, source metadata, actual history and lineage without a running scheduler.
