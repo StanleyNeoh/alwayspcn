@@ -14,6 +14,56 @@ from playwright.sync_api import expect
 
 
 class Trial(GuestMap):
+    def test_connected(self):
+        page = self.page
+        page.set_default_timeout(4000)
+        requests = []
+
+        def capture(route):
+            requests.append(route.request.method)
+            if len(requests) == 2:
+                return route.abort()
+            route.continue_()
+
+        page.route("**/api/graph*", capture)
+        page.goto(self.url)
+        page.get_by_role("button", name="Plan route").click()
+        dialog = page.get_by_role("dialog")
+        page.get_by_label("Travel mode").select_option("cycling")
+        page.get_by_label("Trial section").select_option(label="Punggol coast")
+        page.get_by_text("Use Punggol coast example").click()
+        page.get_by_label("Score tolerance").select_option("50")
+        self.assertEqual(requests, [])
+        for preset, distance in [("Neutral", "1741 m"), ("Prefer PCN", "2051 m")]:
+            page.get_by_role("button", name=preset, exact=True).click()
+            page.get_by_text("Calculate route").click()
+            expect(dialog.get_by_role("button", name="Route 1")).to_contain_text(
+                distance
+            )
+            expect(dialog).to_contain_text("OpenStreetMap contributors")
+            expect(dialog).to_contain_text("ODbL 1.0")
+            expect(dialog.get_by_text("Start navigation")).to_have_count(0)
+            link = dialog.get_by_role("link", name="Download graph")
+            expect(link).to_have_attribute(
+                "href", "./api/graph?version=" + os.environ["ALWAYSPCN_PUBLIC_GRAPH"]
+            )
+        expect(dialog).to_contain_text("Cached graph")
+        self.assertEqual(requests, ["GET", "GET"])
+        page.get_by_label("Calculate on server").check()
+        page.get_by_text("Calculate route").click()
+        expect(dialog.get_by_role("button", name="Route 1")).to_contain_text("2051 m")
+        self.assertEqual(requests, ["GET", "GET", "POST"])
+
+        def outdated(route):
+            response = route.fetch()
+            data = response.json()
+            data["graph"]["version"] = "stale"
+            route.fulfill(response=response, json=data)
+
+        page.route("**/api/graph*", outdated)
+        page.get_by_text("Calculate route").click()
+        expect(dialog).to_contain_text("Trial graph changed")
+
     def respond(self, route):
         if route.request.url.startswith(self.url + "api/pcn?"):
             return route.continue_()
@@ -118,7 +168,9 @@ if __name__ == "__main__":
     suite = unittest.TestSuite(
         Trial(name)
         for name in (
-            ("test_northeast",)
+            ("test_connected",)
+            if os.getenv("ALWAYSPCN_PUBLIC_GRAPH")
+            else ("test_northeast",)
             if os.getenv("TEST_NORTHEAST")
             else ("test_keyboard", "test_touch")
         )

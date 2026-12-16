@@ -1,0 +1,47 @@
+Graph a143402e5b6c577917528ed369b600ff3a74f9e13d53bbe8c0207f262a7ce402
+Nodes, directed edges, ways 1906 3850 212
+Shared metres, OSM connector metres 43063.62 17711.82
+Connected True
+1913644298 1754669774 d 9764.594 9569.185 4980.001
+1913644298 1754669774 score 9764.594 9569.185 4980.001
+1913644298 8332712262 d 3714.44 3187.605 2120.638
+1913644298 8332712262 score 3714.44 3187.605 2120.638
+8332712262 1754669774 d 7170.148 6447.904 3946.196
+8332712262 1754669774 score 7170.148 6447.904 3946.196
+5286793647 1754687694@1 d 1741.343 695.833 1393.426
+5286793647 1754687694@1 score 2050.534 2018.747 1041.16
+Near cycling flags (m) 1913644298 1754669774 d 38.6
+Near cycling flags (m) 1913644298 1754669774 score 38.6
+Near cycling flags (m) 1913644298 8332712262 d 0.0
+Near cycling flags (m) 1913644298 8332712262 score 0.0
+Near cycling flags (m) 8332712262 1754669774 d 38.6
+Near cycling flags (m) 8332712262 1754669774 score 38.6
+Near cycling flags (m) 5286793647 1754687694@1 d 0.0
+Near cycling flags (m) 5286793647 1754687694@1 score 0.0
+Review way, Tracks ID, park, cycling 164418315 4705 SG SERANGOON PC N
+Review way, Tracks ID, park, cycling 304604033 4330 SERANGOON PC (SG PINANG) N
+Review way, Tracks ID, park, cycling 718039216 4952 SERANGOON PC (SG PINANG) N
+Review way, Tracks ID, park, cycling 718039216 4953 SERANGOON PC (SG PINANG) N
+Review way, Tracks ID, park, cycling 1465221103 4952 SERANGOON PC (SG PINANG) N
+Review way, Tracks ID, park, cycling 1465221103 4953 SERANGOON PC (SG PINANG) N
+Review way, Tracks ID, park, cycling 1585610958 4898 SG SERANGOON PC N
+Review way, Tracks ID, park, cycling 1585610958 4899 SG SERANGOON PC N
+Review way, Tracks ID, park, cycling 1585610958 4900 SG SERANGOON PC N
+Review way, Tracks ID, park, cycling 1585610958 4901 SG SERANGOON PC N
+Review way, Tracks ID, park, cycling 1585756063 4330 SERANGOON PC (SG PINANG) N
+Review way, Tracks ID, park, cycling 1585756063 4471 SERANGOON PC (SG PINANG) N
+Review way, Tracks ID, park, cycling 1585756063 4472 SERANGOON PC (SG PINANG) N
+Review way, Tracks ID, park, cycling 1585756063 4606 SERANGOON PC (SG PINANG) N
+Review way, Tracks ID, park, cycling 1585756063 4607 SERANGOON PC (SG PINANG) N
+Review way, Tracks ID, park, cycling 1585756063 4608 SERANGOON PC (SG PINANG) N
+Review way, Tracks ID, park, cycling 1585756063 4609 SERANGOON PC (SG PINANG) N
+Review way, Tracks ID, park, cycling 1585756063 4610 SERANGOON PC (SG PINANG) N
+Review way, Tracks ID, park, cycling 1585756063 4611 SERANGOON PC (SG PINANG) N
+Review way, Tracks ID, park, cycling 1585756063 4612 SERANGOON PC (SG PINANG) N
+Review way, Tracks ID, park, cycling 1585756063 4613 SERANGOON PC (SG PINANG) N
+Review way, Tracks ID, park, cycling 1585756063 4952 SERANGOON PC (SG PINANG) N
+Review way, Tracks ID, park, cycling 1585756063 4953 SERANGOON PC (SG PINANG) N
+Tracks unmatched / single / multiple / marked nearby / Tracks cycling uncertainty 39160.2 3756.9 146.7 3873.0 144.9
+URA PCN unmatched / single / multiple / marked nearby / Tracks cycling uncertainty 35626.6 7414.1 23.1 5755.9 0.0
+PLANNED unmatched / single / multiple / marked nearby / Tracks cycling uncertainty 35338.0 7577.4 148.4 382.9 0.0
+EXISTING unmatched / single / multiple / marked nearby / Tracks cycling uncertainty 41942.4 1100.2 21.2 28.4 0.0

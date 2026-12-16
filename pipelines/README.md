@@ -207,3 +207,15 @@ PORT=3001 bun run dev
 ```
 
 The 16 December 2026 trial produced graph c336dce8db37ff9345a1735a2ed3eebcf7ebc5ae1b98ad7395903f9441b5bcbf from display version 4390dd8c93faae95906a882f1029559961e2b4d995c9045b1d065d540e121dd6. It has 582 nodes, 1,152 directed edges and seven components, with about 4,445 m counted once per bidirectional segment including Lornie. The graph endpoint returned 165,584 bytes. Use [the examples](../docs/prototype/README.md#northeast-review--ticket-32) to check both profiles. Closing the trial process leaves the original service unchanged.
+
+## Connected northeast research build
+
+Separate opt-in publication for [ticket 33](../docs/research/connected.md). Obtain the reviewed [BBBike extract](osm.json) as OSM_FILE. The upstream filename changes contents over time. A new digest or expired review requires a fresh assessment. Run from the repository root within the review window.
+
+```sh
+export APCN_GRAPH_DIRECTORY="$PWD/.temp/connected"
+ALWAYSPCN_PUBLIC_GRAPH="$(uv run pipelines/osm.py "$OSM_FILE" "$APCN_GRAPH_DIRECTORY")" || exit 1
+export ALWAYSPCN_PUBLIC_GRAPH
+```
+
+The command verifies the PBF, then atomically writes a versioned file in a dedicated directory. Run the reader as the same user. Keep previous versions while results remain valid. This independent experiment leaves Airflow and PostGIS publications untouched. See [distribution checks](../docs/research/osm-trial-rights.md).

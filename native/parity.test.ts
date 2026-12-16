@@ -217,3 +217,31 @@ test("a replacement layer gets no location or speech service", () => {
     ),
   ).toEqual(services);
 });
+
+test("a connected planning build refuses a different cached graph", async () => {
+  const payload = JSON.stringify({
+    schema: "routing.v1",
+    expires: "2099-01-01",
+    nodes: { a: [103, 1], b: [103.001, 1] },
+    edges: [{ from: "a", to: "b", metres: 111, modes: ["walking"] }],
+  });
+  const plan = routing(
+    async () => {
+      throw TypeError("offline");
+    },
+    async () => "old",
+    async () => false,
+    {
+      get: () => JSON.stringify({ payload, version: "old" }),
+      clear() {},
+      put() {},
+    },
+    "requested",
+  );
+  await expect(
+    plan(
+      { origin: [103, 1], destination: [103.001, 1], mode: "walking" },
+      new AbortController().signal,
+    ),
+  ).rejects.toThrow("version");
+});

@@ -120,3 +120,9 @@ edges for the rest of the journey. For server routing omit pinned and recheck
 device consent on every request. The server serves only the current version.
 If it changed, recovery rejects the result and the traveller must start a new
 plan. Neither calculation method automatically switches to the other.
+
+## Connected research build
+
+Routing data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) · [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). [Launch the trial](../../docs/prototype/README.md) with the reviewed graph digest. GET ./api/graph?version= followed by the digest downloads the machine-readable publication. The planner pins local, cached and opt-in server results to the configured version and disables navigation for this source. The build exposes ALWAYSPCN_PUBLIC_* to the browser. Keep secrets outside that prefix.
+
+For more than 1,024 eligible directed edges, Dijkstra minimizes each ordered leg. For alternatives, retry with the winning edges costing 1.5, 2 and 4 times as much. Rescore candidates with the original preferences before applying tolerance and overlap limits. These extra candidates are heuristic and may omit valid alternatives. See [measurements and limitations](../../docs/research/connected.md).

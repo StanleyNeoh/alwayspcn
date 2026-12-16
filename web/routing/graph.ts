@@ -11,6 +11,7 @@ export interface Graph {
     attributes?: Record<string, boolean | null>;
   }[];
   source: {
+    id?: string;
     attribution: string;
     sourceUrl: string;
     licence: string;

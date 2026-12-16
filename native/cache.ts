@@ -1,8 +1,13 @@
 import { File, Paths } from "expo-file-system";
 import type { Cache } from "./routing";
 
-// Only the reviewed public NParks graph can be cached. Never store the request.
-const file = new File(Paths.cache, "alwayspcn-nparks-v1.json");
+// Only the reviewed public graph can be cached. Never store the request.
+const file = new File(
+  Paths.cache,
+  process.env.EXPO_PUBLIC_GRAPH
+    ? "alwayspcn-osm-v1.json"
+    : "alwayspcn-nparks-v1.json",
+);
 export const cache: Cache = {
   get() {
     return file.exists ? file.textSync() : undefined;

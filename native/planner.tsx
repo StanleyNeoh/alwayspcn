@@ -1,4 +1,9 @@
-import { examples } from "../web/routing/examples";
+import {
+  connectedExamples,
+  trialInfo,
+  trialTip,
+} from "../web/routing/connected";
+import { examples as sections } from "../web/routing/examples";
 import { registerTrips, placeAction, type Trip } from "../web/routing/restore";
 import { useEffect, useState } from "react";
 import { Alert, Text, Linking } from "react-native";
@@ -16,6 +21,9 @@ import { coverage } from "../web/routing/coverage";
 
 import type { Tool } from "./contract";
 import * as Store from "expo-secure-store";
+const connected = process.env.EXPO_PUBLIC_GRAPH;
+const examples = connected ? connectedExamples : sections;
+const site = process.env.EXPO_PUBLIC_API_URL;
 const consentKey = "alwayspcn.routing.server",
   pendingKey = "alwayspcn.routing.pending";
 const consent = async () => (await Store.getItemAsync(consentKey)) === "yes";
@@ -29,6 +37,7 @@ export const planner: DatasetPlugin<Tool, import("./platform").Services> = {
       (s) => digestStringAsync(CryptoDigestAlgorithm.SHA256, s),
       consent,
       cache,
+      connected,
     );
     let trip: Trip | undefined;
     registerTrips(saved, (weights, route) => {
@@ -37,7 +46,7 @@ export const planner: DatasetPlugin<Tool, import("./platform").Services> = {
     });
     return {
       name: "Plan route",
-      placeAction,
+      placeAction: connected ? undefined : placeAction,
       Panel({ map, at }) {
         const [points, set] = useState<Point[]>(
           trip?.points ?? (at ? [at] : []),
@@ -226,9 +235,10 @@ export const planner: DatasetPlugin<Tool, import("./platform").Services> = {
               <Text>Destination selected. Tap the map to set your start.</Text>
             )}
             <Text>
-              Tap the map to add stops · {points.length} selected. Trial
-              sections in the northeast and Lornie are separate. Use Serangoon
-              fork with 50% tolerance to compare both paths.
+              Tap the map to add stops · {points.length} selected.{" "}
+              {connected
+                ? trialInfo + " " + trialTip
+                : "Trial sections in the northeast and Lornie are separate. Use Serangoon fork with 50% tolerance to compare both paths."}
             </Text>
             <Row>
               {examples.map(({ name, points: pair }) => (
@@ -391,12 +401,17 @@ export const planner: DatasetPlugin<Tool, import("./platform").Services> = {
             ))}
             {route && details && (
               <>
-                <Action selected run={begin}>
-                  Start navigation · field trial
-                </Action>
-                <Text>
-                  Reroutes use the local graph. Live positions stay on device.
-                </Text>
+                {publication?.source.id !== "northeast-shared" && (
+                  <>
+                    <Action selected run={begin}>
+                      Start navigation · field trial
+                    </Action>
+                    <Text>
+                      Reroutes use the local graph. Live positions stay on
+                      device.
+                    </Text>
+                  </>
+                )}
                 <Text>{details.description}</Text>
                 {route.omitted.map((key) => (
                   <Text key={key}>
@@ -437,6 +452,19 @@ export const planner: DatasetPlugin<Tool, import("./platform").Services> = {
                     >
                       {publication.source.licence}
                     </Action>
+                    {publication.source.id === "northeast-shared" && site && (
+                      <Action
+                        run={() =>
+                          Linking.openURL(
+                            site.replace(/\/?$/, "/") +
+                              "api/graph?version=" +
+                              route.version,
+                          )
+                        }
+                      >
+                        Download routing graph
+                      </Action>
+                    )}
                   </>
                 )}
               </>

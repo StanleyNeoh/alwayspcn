@@ -1,3 +1,4 @@
+import { connectedVersion } from "./variant";
 import { decodeGraph } from "./graph";
 
 export type Read = (
@@ -5,7 +6,8 @@ export type Read = (
   signal: AbortSignal,
   body?: unknown,
 ) => Promise<Response>;
-const key = "alwayspcn.routing.v1";
+const version = connectedVersion();
+const key = version ? "alwayspcn.routing.osm.v1" : "alwayspcn.routing.v1";
 function forget() {
   try {
     localStorage.removeItem(key);
@@ -56,6 +58,8 @@ export async function load(
   signal.throwIfAborted();
   try {
     const graph = await decodeGraph(raw);
+    if (version && graph.version !== version)
+      throw Error("Trial graph changed");
     signal.throwIfAborted();
     if (!cached) {
       try {

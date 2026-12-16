@@ -54,6 +54,47 @@ function snap(nodes: Graph["nodes"], edges: Edge[], input: Point, id: string) {
   return id;
 }
 
+// Positive costs allow each ordered leg to be optimized independently.
+// A small frontier suffices for the bounded shared-path network.
+function shortestLeg(
+  outgoing: Map<string, Edge[]>,
+  start: string,
+  end: string,
+  cost: (e: Edge) => number,
+) {
+  const frontier = new Set([start]);
+  const distances = new Map([[start, 0]]);
+  const previous = new Map<string, Edge>();
+  while (frontier.size) {
+    let node = start,
+      best = Infinity;
+    for (const n of frontier) {
+      const distance = distances.get(n)!;
+      if (distance < best) {
+        node = n;
+        best = distance;
+      }
+    }
+    if (node === end) {
+      const path: Edge[] = [];
+      while (node !== start) {
+        const edge = previous.get(node)!;
+        path.push(edge);
+        node = edge.from;
+      }
+      return path.reverse();
+    }
+    frontier.delete(node);
+    for (const edge of outgoing.get(node) ?? []) {
+      const next = best + cost(edge);
+      if (next >= (distances.get(edge.to) ?? Infinity)) continue;
+      previous.set(edge.to, edge);
+      distances.set(edge.to, next);
+      frontier.add(edge.to);
+    }
+  }
+}
+
 export function alternatives(
   graph: Graph,
   {
@@ -128,6 +169,57 @@ export function alternatives(
   const routes: ReturnType<typeof describe>[] = [];
   const accepted: Edge[][] = [];
   let limit = Infinity;
+  function consider(path: Edge[], cost: number) {
+    if (!routes.length) limit = cost + (cost * tolerance) / 100;
+    const candidate = describe(path, cost);
+    const duplicate = accepted.some((other, i) => {
+      let shared = 0;
+      for (const { from, to, metres } of path) {
+        const match = other.find(
+          (e) =>
+            (e.from === from && e.to === to) ||
+            (e.from === to && e.to === from),
+        );
+        if (match) shared += Math.min(metres, match.metres);
+      }
+      return shared >= 0.8 * Math.min(candidate.metres, routes[i].metres);
+    });
+    if (duplicate) return;
+    accepted.push(path);
+    routes.push(candidate);
+  }
+  if (edges.length > 1024) {
+    const costs = new Map(
+      edges.map((edge) => [edge, score(graph, edge, weights)]),
+    );
+    const used = new Set<Edge>();
+    // The first pass is exact. Penalize its segments only during candidate
+    // discovery, then apply the original score, tolerance and overlap rules.
+    const candidates = [];
+    for (const factor of [1, 1.5, 2, 4]) {
+      const path: Edge[] = [];
+      for (let leg = 1; leg < stops.length; leg++) {
+        const part = shortestLeg(
+          outgoing,
+          stops[leg - 1],
+          stops[leg],
+          (e) => costs.get(e)! * (used.has(e) ? factor : 1),
+        );
+        if (!part) throw failed(leg, "No connected path for this travel mode.");
+        path.push(...part);
+      }
+      const cost = path.reduce((sum, e) => sum + costs.get(e)!, 0);
+      if (factor === 1) {
+        consider(path, cost);
+        for (const e of path) used.add(e);
+      } else if (cost <= limit) candidates.push({ path, cost });
+    }
+    for (const candidate of candidates.sort((a, b) => a.cost - b.cost)) {
+      consider(candidate.path, candidate.cost);
+      if (routes.length === 3) break;
+    }
+    return routes;
+  }
   let furthestLeg = 1;
   while (pending.length) {
     // Repeated trips across the same fork can double candidates on each leg.
@@ -142,23 +234,7 @@ export function alternatives(
         pending.push({ node, path, cost, leg: leg + 1, offset: path.length });
         continue;
       }
-      if (!routes.length) limit = cost + (cost * tolerance) / 100;
-      const candidate = describe(path, cost);
-      const duplicate = accepted.some((other, i) => {
-        let shared = 0;
-        for (const { from, to, metres } of path) {
-          const match = other.find(
-            (e) =>
-              (e.from === from && e.to === to) ||
-              (e.from === to && e.to === from),
-          );
-          if (match) shared += Math.min(metres, match.metres);
-        }
-        return shared >= 0.8 * Math.min(candidate.metres, routes[i].metres);
-      });
-      if (duplicate) continue;
-      accepted.push(path);
-      routes.push(candidate);
+      consider(path, cost);
       if (routes.length === 3) break;
       continue;
     }

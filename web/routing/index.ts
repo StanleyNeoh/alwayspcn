@@ -2,6 +2,7 @@ import type { DatasetPlugin } from "../shell";
 import type { MapTool } from "../mapping/contract";
 import { planner } from "./planner";
 
+import { connectedVersion } from "./variant";
 import { registerTrips, placeAction, type Trip } from "./restore";
 export const routing: DatasetPlugin<MapTool> = {
   id: "routing",
@@ -19,7 +20,7 @@ export const routing: DatasetPlugin<MapTool> = {
     return {
       id: "routing",
       name: "Plan route",
-      placeAction,
+      placeAction: connectedVersion() ? undefined : placeAction,
       open(content, map, at) {
         const initial = trip;
         trip = undefined;

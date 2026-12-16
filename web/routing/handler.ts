@@ -7,7 +7,22 @@ const sql = process.env.PCN_DATABASE_URL
   ? new SQL(process.env.PCN_DATABASE_URL)
   : undefined;
 
-async function publication() {
+const connected = process.env.ALWAYSPCN_PUBLIC_GRAPH;
+async function publication(version = connected) {
+  if (connected) {
+    const directory = process.env.APCN_GRAPH_DIRECTORY;
+    if (!directory || !version || !/^[a-f0-9]{64}$/.test(version))
+      throw Error("Invalid trial version");
+    const raw = await Bun.file(directory + "/" + version + ".json").text();
+    const graph = await decodeGraph(raw);
+    if (
+      graph.version !== version ||
+      graph.source.id !== "northeast-shared" ||
+      graph.source.licence !== "ODbL 1.0"
+    )
+      throw Error("Unexpected trial publication");
+    return { raw, graph };
+  }
   if (!sql) throw new Error("No publication database");
   const [row] = await sql`select routing_graph() as data`;
   if (!row.data) throw new Error("Graph unavailable");
@@ -24,13 +39,22 @@ export const graphHandler: Handler = {
   id: "graph",
   plugin: "routing",
   dataset: "graph",
-  async get() {
+  async get(params) {
+    const version = params.get("version");
+    if (version !== null && (!connected || !/^[a-f0-9]{64}$/.test(version)))
+      return new Response(null, { status: 404 });
     try {
-      const { raw } = await publication();
+      const { raw } = await publication(version ?? connected);
       return new Response(raw, {
         headers: {
           "Content-Type": "application/json",
           "Cache-Control": "no-store",
+          ...(version
+            ? {
+                "Content-Disposition":
+                  'attachment; filename="alwayspcn-' + version + '.json"',
+              }
+            : {}),
         },
       });
     } catch {
@@ -84,7 +108,14 @@ export function routingHandler(loadGraph: typeof serverGraph) {
       try {
         const { source, warning, version } = graph;
         return Response.json({
-          graph: { source, warning, version },
+          graph: {
+            source,
+            warning,
+            version,
+            ...(source.id === "northeast-shared"
+              ? { download: "./api/graph?version=" + version }
+              : {}),
+          },
           routes: alternatives(graph, input),
           cached: false,
         });

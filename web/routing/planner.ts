@@ -1,5 +1,7 @@
 import { coverage } from "./coverage";
-import { examples } from "./examples";
+import { examples as sections } from "./examples";
+import { connectedVersion } from "./variant";
+import { connectedExamples, trialTip, trialInfo } from "./connected";
 import type { Trip } from "./restore";
 import type { Saved } from "../saved";
 import type { Sketch, Point } from "../mapping/contract";
@@ -20,6 +22,8 @@ export function planner(
   end?: Point,
   services: import("../shell").BrowserServices = {},
 ) {
+  const connected = connectedVersion();
+  const examples = connected ? connectedExamples : sections;
   content.classList.add("planner");
   content.innerHTML = `
     <h2>Plan route</h2>
@@ -180,13 +184,17 @@ export function planner(
   )!;
   const tip = content.querySelector<HTMLElement>(".trial-tip")!;
   for (const item of examples) section.add(new Option(item.name));
-  section.onchange = () => {
+  if (connected) content.querySelector("p")!.textContent = trialInfo;
+  const selectExample = () => {
     example.textContent = "Use " + section.value + " example";
-    tip.textContent =
-      section.value === "Serangoon fork"
+    tip.textContent = connected
+      ? trialTip
+      : section.value === "Serangoon fork"
         ? "Set score tolerance to 50% to compare both paths with Neutral and Prefer PCN."
         : "Choose a section or pick two points on one path.";
   };
+  section.onchange = selectExample;
+  selectExample();
   example.onclick = () => {
     const sample = examples[section.selectedIndex].points;
     points.splice(0, points.length, ...sample);
@@ -261,6 +269,12 @@ export function planner(
         " · Accessed ",
         source.accessed,
       );
+      if (source.id === "northeast-shared") {
+        const download = document.createElement("a");
+        download.href = "./api/graph?version=" + graph.version;
+        download.textContent = "Download graph";
+        details.append(" · ", download);
+      }
       const version = document.createElement("small");
       version.textContent =
         (cached ? "Cached graph " : "Graph ") + graph.version;
@@ -274,8 +288,7 @@ export function planner(
         const metrics = document.createElement("small");
         metrics.textContent =
           Math.round(route.metres) + " m · About " + route.minutes + " min";
-        if (routes.length > 1)
-          metrics.append(" · ", coverage(route).label);
+        if (routes.length > 1) metrics.append(" · ", coverage(route).label);
         button.append(metrics);
         button.onclick = () => select(index);
         return button;
@@ -320,7 +333,10 @@ export function planner(
         privacy.textContent = pinned
           ? "Uses location while visible. Progress stays on this device."
           : "Automatic rerouting sends your current location and remaining stops to the server while enabled.";
-        selected.replaceChildren(start, privacy, explain(route, map, markers));
+        selected.replaceChildren(
+          ...(source.id === "northeast-shared" ? [] : [start, privacy]),
+          explain(route, map, markers),
+        );
         map.draw(markers, route.geometry);
         map.fit(route.geometry);
       }

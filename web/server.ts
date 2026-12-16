@@ -12,6 +12,7 @@ const build = await Bun.build({
   entrypoints: ["guest.ts", ...new Bun.Glob("*/*.worker.ts").scanSync(".")],
   naming: "[name].[ext]",
   minify: true,
+  env: "ALWAYSPCN_PUBLIC_*",
 });
 if (!build.success) throw new AggregateError(build.logs);
 const files = new Map<string, Blob>();

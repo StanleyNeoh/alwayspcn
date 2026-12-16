@@ -1,3 +1,4 @@
+import { connectedVersion } from "./variant";
 import { load, type Read } from "./load";
 import { alternatives, type Request } from "./solve";
 import type { Graph } from "./graph";
@@ -83,5 +84,8 @@ export async function execute(
     throw Error(
       "Server unavailable. Reconnect and retry or turn off server calculation.",
     );
+  const expected = connectedVersion();
+  if (expected && result.graph.version !== expected)
+    throw Error("Trial graph changed. Reload and try again.");
   return { graph: result.graph, cached: result.cached, routes: result.routes };
 }

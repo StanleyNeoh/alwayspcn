@@ -1,3 +1,19 @@
+# Connected northeast trial
+
+[Desktop route](connected-desktop.png) · [Mobile comparison](connected-mobile.png) · [Evidence and limitations](../research/connected.md)
+
+Open `/proxy/3002/` on the code-server host, including the trailing slash. Choose **Plan route**, select **Hougang to Punggol**, use the example and calculate. For two choices select **Punggol coast**, use the example, choose **Prefer PCN**, set **Score tolerance** to **50%** and calculate. Toggle **Highlight PCN** to see OSM-marked portions. The independent NParks and URA overlays can differ.
+
+For a fresh launch, [build the graph](../../pipelines/README.md#connected-northeast-research-build) and keep the exported variables in the same shell. Use the read-only PCN_DATABASE_URL for overlays. From the repository root run
+
+```sh
+cd web
+bun install --frozen-lockfile
+PORT=3002 bun run dev
+```
+
+Keep this trial private. Cycling access needs review around Serangoon. The map supports planning only. To run the original section trial, use a shell without ALWAYSPCN_PUBLIC_GRAPH.
+
 # Try the guest map
 
 [Desktop overview](connectors.png) · [Search](search.png) · [Kallang inspection](kallang.png) · [Phone inspection](kallang-phone.png) · [Phone controls](controls-phone.png)

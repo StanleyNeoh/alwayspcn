@@ -17,6 +17,7 @@ export function routing(
   hash: (input: string) => Promise<string>,
   consent = async () => false,
   cache?: Cache,
+  expectedVersion?: string,
 ) {
   return async (
     input: Request,
@@ -32,6 +33,8 @@ export function routing(
       });
       if (!response.ok) throw Error("Server rejected route or unavailable");
       const { routes, graph } = await response.json();
+      if (expectedVersion && graph.version !== expectedVersion)
+        throw Error("Different graph version");
       if (!routes?.length) throw Error("Server returned no routes");
       describe?.({ cached: false, source: graph.source });
       return routes as ReturnType<typeof alternatives>;
@@ -48,6 +51,8 @@ export function routing(
       raw = data ? await data.text() : cache?.get();
       if (!raw) throw Error("No saved graph. Reconnect and try again.");
       graph = await decodeGraph(raw, hash);
+      if (expectedVersion && graph.version !== expectedVersion)
+        throw Error("Different graph version");
     } catch (error) {
       if (!signal.aborted) cache?.clear();
       throw error;
