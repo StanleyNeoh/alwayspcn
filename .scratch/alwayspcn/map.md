@@ -64,3 +64,7 @@ Use the first open, unclaimed issue whose blockers are resolved. Claim it before
 | [29 · Reroute after sustained deviation](issues/29-reroute-after-sustained-deviation.md) | 16, 27 | Recover from an actual departure while keeping the chosen route preferences. |
 | [30 · Field-test native background guidance](issues/30-field-test-native-background-guidance.md) | 26, 28, 29 | Continue navigation with approved background permissions and recover safely after suspension. |
 | [31 · Verify release parity and recovery](issues/31-verify-release-parity-and-recovery.md) | 21, 22, 23, 24, 25, 30 | Produce a release decision supported by client parity and operational recovery evidence. |
+
+## Decisions-so-far
+
+- [02 · Basemap and search](issues/02-compare-basemaps-and-place-search.md) — OSM raster and Photon worked for a disposable trial. Keep reverse labels separate from selected coordinates. Production hosting and OneMap rights remain open.
