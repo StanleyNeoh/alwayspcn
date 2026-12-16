@@ -1,3 +1,4 @@
+import { classic, streets } from "./styles";
 import { Map, Marker, ScaleControl, setWorkerUrl } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./map.css";
@@ -17,6 +18,15 @@ export const mapping: WorkspacePlugin = {
           <path d="M3 28 15 6Q18 1 21 6L32 26Q33 28 30 28H17Q13 28 15 24L19 17" stroke="#bbf889" stroke-width="5" stroke-linecap="round"/>
         </svg>AlwaysPCN
       </div>
+      <label class="styles">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+          <path d="m2 8 10-5 10 5-10 5Z M2 12l10 5 10-5 M2 16l10 5 10-5"/>
+        </svg>
+        <select aria-label="Map style"><option value="light">Light</option>
+          <option value="dark">Dark</option>
+          <option value="classic">Classic OSM</option>
+        </select>
+      </label>
       <div class="tools">
         <button class="north" title="Reset north">
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -36,7 +46,7 @@ export const mapping: WorkspacePlugin = {
       </div>
       <div role="status"></div>
       <div role="alert"></div>
-      <div class="credit">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></div>`;
+      <div class="credit"><span><a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">© OpenMapTiles</a> · </span>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></div>`;
     setWorkerUrl(new URL("./tiles.worker.js", document.baseURI).href);
     const map = new Map({
       container: surface.querySelector<HTMLElement>(".map")!,
@@ -44,23 +54,22 @@ export const mapping: WorkspacePlugin = {
       zoom: 11,
       maxZoom: 18,
       attributionControl: false,
-      style: {
-        version: 8,
-        sources: {
-          osm: {
-            type: "raster",
-            tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
-            tileSize: 256,
-            maxzoom: 19,
-          },
-        },
-        layers: [{ id: "streets", type: "raster", source: "osm" }],
-      },
+      style: streets(),
     });
     const alert = surface.querySelector<HTMLElement>("[role=alert]")!;
+    const styles = surface.querySelector<HTMLSelectElement>("select")!;
+    const credit = surface.querySelector<HTMLElement>(".credit span")!;
+    styles.onchange = () => {
+      alert.textContent = "";
+      credit.hidden = styles.value === "classic";
+      map.setStyle(
+        styles.value === "classic" ? classic : streets(styles.value === "dark"),
+        { diff: false },
+      );
+    };
     map.on("error", () => {
       alert.textContent =
-        "Map tiles unavailable. Check your connection and reload.";
+        "Map tiles unavailable. Try another map style or reload.";
     });
     map.on("movestart", () => {
       alert.textContent = "";

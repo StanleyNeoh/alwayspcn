@@ -5,6 +5,7 @@
 import io
 import os
 import subprocess
+import time
 import unittest
 
 from PIL import Image
@@ -47,6 +48,17 @@ class GuestMap(unittest.TestCase):
             for path in ("", "guest.css", "guest.js", "tiles.worker.js")
         }:
             return route.continue_()
+        if url == "https://tiles.openfreemap.org/planet":
+            return route.fulfill(
+                json={"tiles": ["https://tiles.openfreemap.org/test/{z}/{x}/{y}.pbf"]},
+                headers={"Access-Control-Allow-Origin": "*"},
+            )
+        if url.startswith("https://tiles.openfreemap.org/test/"):
+            self.tiles.append(url)
+            return route.fulfill(
+                content_type="application/x-protobuf", body=b"",
+                headers={"Access-Control-Allow-Origin": "*"},
+            )
         if url.startswith("https://tile.openstreetmap.org/"):
             self.tiles.append(url)
             data = io.BytesIO()
@@ -67,11 +79,47 @@ class GuestMap(unittest.TestCase):
             "href", "https://www.openstreetmap.org/copyright"
         )
         self.page.wait_for_load_state("networkidle")
-        self.assertIn("https://tile.openstreetmap.org/12/3229/2033.png", self.tiles)
-        center = Image.open(io.BytesIO(self.page.screenshot())).getpixel((640, 360))
-        self.assertEqual(center[:3], (255, 0, 255))
+        self.assertIn("https://tiles.openfreemap.org/test/11/1614/1016.pbf", self.tiles)
+        expect(self.page.get_by_role("link", name="OpenFreeMap")).to_be_in_viewport()
+        expect(self.page.get_by_label("Map style")).to_have_value("light")
         self.assertEqual([], self.unexpected)
         expect(self.page.get_by_role("alert")).to_be_empty()
+
+    def expect_map_color(self, matches):
+        # A completed tile request can precede the next WebGL frame.
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            frame = Image.open(io.BytesIO(self.page.screenshot()))
+            center = frame.getpixel((frame.width // 2, frame.height // 2))[:3]
+            if matches(center):
+                return
+        self.fail(f"Map did not paint the expected color. Last pixel was {center}")
+
+    def test_switch_styles_without_resetting_view(self):
+        self.page.goto(self.url)
+        self.page.set_default_timeout(3000)
+        self.page.get_by_role("button", name="Zoom in").click()
+        self.page.wait_for_load_state("networkidle")
+        styles = self.page.get_by_label("Map style")
+        with self.page.expect_response("https://tile.openstreetmap.org/13/**"):
+            styles.select_option("classic")
+        self.page.wait_for_load_state("networkidle")
+        self.assertTrue(any("openstreetmap.org/13/" in url for url in self.tiles))
+        self.expect_map_color(lambda rgb: rgb == (255, 0, 255))
+        expect(self.page.get_by_role("link", name="OpenFreeMap")).to_be_hidden()
+        styles.select_option("light")
+        expect(self.page.get_by_role("link", name="OpenFreeMap")).to_be_visible()
+        self.assertEqual([], self.unexpected)
+
+    def test_dark_style_on_phone(self):
+        self.page.set_viewport_size({"width": 320, "height": 568})
+        self.page.goto(self.url)
+        self.page.set_default_timeout(2500)
+        self.page.get_by_label("Map style").select_option("dark")
+        self.page.wait_for_load_state("networkidle")
+        self.expect_map_color(lambda rgb: max(rgb) < 90)
+        expect(self.page.get_by_role("link", name="OpenFreeMap")).to_be_in_viewport()
+        self.assertEqual([], self.unexpected)
 
     def test_code_server_proxy(self):
         prefix = self.url + "proxy/3000/"
@@ -97,7 +145,7 @@ class GuestMap(unittest.TestCase):
         self.page.set_default_timeout(5000)
         self.page.get_by_role("button", name="Zoom in").click()
         self.page.wait_for_load_state("networkidle")
-        self.assertTrue(any("/13/" in url for url in self.tiles))
+        self.assertTrue(any("/12/" in url for url in self.tiles))
         self.page.get_by_role("button", name="Zoom out").click()
         compass = self.page.get_by_role("button", name="Reset north", exact=False)
         self.page.get_by_role("region", name="Map").focus()
@@ -105,7 +153,8 @@ class GuestMap(unittest.TestCase):
         expect(compass).not_to_have_accessible_name("Reset north (0°)")
         compass.click()
         expect(compass).to_have_accessible_name("Reset north (0°)")
-        expect(self.page.get_by_role("link")).to_be_in_viewport(ratio=1)
+        for link in self.page.get_by_role("link").all():
+            expect(link).to_be_in_viewport(ratio=1)
 
     def test_locate_requires_permission(self):
         self.page.context.grant_permissions([])
@@ -151,7 +200,7 @@ class GuestMap(unittest.TestCase):
         self.assertEqual(self.tiles, [])
 
     def test_tile_failure(self):
-        self.page.route("https://tile.openstreetmap.org/**", lambda r: r.abort())
+        self.page.route("https://tiles.openfreemap.org/**", lambda r: r.abort())
         self.page.goto(self.url)
         expect(self.page.get_by_role("alert")).to_contain_text(
             "Map tiles unavailable", timeout=2000

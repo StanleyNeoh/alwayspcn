@@ -42,6 +42,46 @@
     letter-spacing: -0.055em;
     pointer-events: none;
   }
+  .styles {
+    position: absolute;
+    top: calc(var(--edge) + env(safe-area-inset-top));
+    right: calc(var(--edge) + env(safe-area-inset-right));
+    display: flex;
+    align-items: center;
+    background: white;
+    box-shadow: var(--lift);
+    border-radius: 16px;
+  }
+  .styles svg {
+    position: absolute;
+    left: 13px;
+    pointer-events: none;
+  }
+  .styles::after {
+    content: "";
+    position: absolute;
+    right: 16px;
+    width: 6px;
+    height: 6px;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: translateY(-2px) rotate(45deg);
+    pointer-events: none;
+  }
+  .styles select {
+    appearance: none;
+    color: inherit;
+    background: transparent;
+    font:
+      700 14px Manrope,
+      sans-serif;
+    padding: 0 36px 0 44px;
+    field-sizing: content;
+    height: 50px;
+    border: none;
+    border-radius: inherit;
+    cursor: pointer;
+  }
   .tools {
     display: grid;
     gap: 12px;
@@ -118,6 +158,50 @@
     }
     .brand svg {
       width: 30px;
+    }
+  }
+  @media (max-width: 520px) {
+    .credit {
+      font-size: 10px;
+    }
+    .map .maplibregl-ctrl-scale {
+      margin-bottom: calc(32px + env(safe-area-inset-bottom));
+    }
+    .styles select {
+      height: 48px;
+    }
+  }
+  @media (max-width: 370px) {
+    .brand {
+      font-size: 16px;
+      padding: 8px;
+    }
+    .styles svg {
+      display: none;
+    }
+    .styles select {
+      padding-left: 12px;
+      font-size: 13px;
+    }
+    .credit {
+      font-size: 10px;
+      padding-inline: 4px;
+    }
+  }
+  @media (max-height: 350px) {
+    .tools {
+      display: flex;
+      align-items: center;
+    }
+    .zoom {
+      display: flex;
+    }
+    .zoom button {
+      border-radius: 18px 0 0 18px;
+    }
+    .zoom button + button {
+      border-radius: 0 18px 18px 0;
+      border: none;
     }
   }
   .tools .locate {

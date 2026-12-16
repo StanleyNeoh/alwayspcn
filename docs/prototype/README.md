@@ -10,7 +10,9 @@ bun run dev
 
 With code-server on the same VPS, open `/proxy/3000/` under your signed-in code-server URL. Keep the trailing slash so the browser resolves scripts, styles and the map worker inside the proxy. The Bun server can stay on loopback.
 
-This [local trial](../research/gate.md) uses MapLibre GL JS with standard raster tiles © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The browser sends requests for the visible area to the tile provider. Use the [public service](https://operations.osmfoundation.org/policies/tiles/) only for occasional manual review. A second live check timed out waiting for all requests to finish. The screenshots below show the fully loaded first view.
+This [local trial](../research/gate.md) uses MapLibre GL JS. Light and Dark are custom styles using [OpenFreeMap](https://openfreemap.org/) vector tiles, © [OpenMapTiles](https://openmaptiles.org/), data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Classic OSM uses [standard raster tiles](https://operations.osmfoundation.org/policies/tiles/). Each provider receives requests for the area you view. Availability varies. Use the public services for manual review only.
+
+Choose **Light**, **Dark** or **Classic OSM** at the top right. The map keeps your location marker, zoom and orientation when switching. A fresh page opens in Light. Zoom in for street names and paths. Neither simplified style shows every map feature.
 
 ## Walkthrough
 
@@ -24,6 +26,8 @@ This [local trial](../research/gate.md) uses MapLibre GL JS with standard raster
 ![Desktop map of Singapore with controls on the lower right](desktop.png)
 
 ![Phone map of central Singapore with visible attribution](phone.png)
+
+![Dark map on a phone](dark.png)
 
 ## Repeatable checks
 
