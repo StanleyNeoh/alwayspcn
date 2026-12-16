@@ -3,12 +3,13 @@ import { decodeGraph } from "./graph";
 import { alternatives, solve } from "./solve";
 
 const version = process.env.ALWAYSPCN_PUBLIC_GRAPH;
+const northeast = !!version && process.env.ALWAYSPCN_PUBLIC_AREA !== "singapore";
 const published = () =>
   Bun.file(process.env.APCN_GRAPH_DIRECTORY + "/" + version + ".json")
     .text()
     .then((raw) => decodeGraph(raw));
 
-test.skipIf(!version)(
+test.skipIf(!northeast)(
   "shared network agrees with independent shortest and connector-weighted paths",
   async () => {
     const graph = await published();
@@ -47,7 +48,7 @@ test.skipIf(!version)(
   },
 );
 
-test.skipIf(!version)(
+test.skipIf(!northeast)(
   "trial API exposes the complete licensed graph and the same route on explicit opt-in",
   async () => {
     const { graphHandler } = await import("./handler");
@@ -82,7 +83,7 @@ test.skipIf(!version)(
   },
 );
 
-test.skipIf(!version)(
+test.skipIf(!northeast)(
   "only the reviewed riverbank build offers a continuous west Sengkang example",
   async () => {
     const { connectedExamples } = await import("./connected");

@@ -118,3 +118,28 @@ def test_turn_exceptions_and_no_riding_bridges(tmp_path):
         (3, 4),
         (3, 5),
     ]
+
+
+def test_vehicle_and_walking_restrictions(tmp_path):
+    graph = extract(
+        tmp_path,
+        [
+            ([1, 2, 3], {}),
+            ([1, 2], {"vehicle": "no"}),
+            ([1, 2], {"vehicle": "no", "bicycle": "yes"}),
+            ([1, 2], {"vehicle:forward": "no"}),
+            ([1, 2], {"highway": "footway", "vehicle:backward": "no"}),
+            ([1, 3], {"highway": "footway"}),
+            ([1, 2], {"highway": "footway", "vehicle": "no"}),
+        ],
+        {3: {"foot": "no"}},
+    )
+    assert [link[3:] for link in batched(graph["links"], 5)] == [
+        (15, 1),
+        (12, 1),
+        (3, 2),
+        (15, 3),
+        (11, 4),
+        (39, 5),
+        (3, 7),
+    ]

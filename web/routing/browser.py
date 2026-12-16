@@ -100,6 +100,10 @@ class SingaporePlanner(unittest.TestCase):
         page.get_by_label("Travel mode").select_option("walking")
         expect(riding).to_be_hidden()
         expect(page.get_by_role("button", name="Calculate route")).to_be_enabled()
+        page.route("**/api/graph*", lambda route: route.fulfill(status=422, json={}))
+        click("Calculate route")
+        expect(page.get_by_role("button", name="Calculate route")).to_be_enabled()
+        expect(page.get_by_role("button", name="Cancel calculation")).to_be_hidden()
         click("Clear")
         expect(page.get_by_role("button", name="Calculate route")).to_be_disabled()
 

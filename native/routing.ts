@@ -1,3 +1,4 @@
+import { revalidate } from "../web/routing/revalidate";
 import { routeRejection } from "../web/routing/unreachable";
 import { decodeGraph, type Graph } from "../web/routing/graph";
 import type { Read } from "../web/routing/load";
@@ -46,19 +47,15 @@ export function routing(
       describe?.({ cached: false, source: graph.source });
       return routes as ReturnType<typeof alternatives>;
     }
-    const query = new URLSearchParams();
-    if (expectedVersion) query.set("compress", "gzip");
-    if (saved && Date.parse(saved.expires) <= Date.now()) saved = undefined;
-    const local = saved;
-    if (local) query.set("known", local.version);
-    const data = await read(query, signal).catch((error) => {
-      if (signal.aborted || !(error instanceof TypeError)) throw error;
-      return null;
-    });
-    if (signal.aborted) throw Error("Cancelled");
-    if (local && (!data || data.status === 204)) {
-      describe?.({ cached: !data, source: local.source, graph: local });
-      return alternatives(local, input);
+    const { response: data, reuse } = await revalidate(
+      read,
+      signal,
+      !!expectedVersion,
+      saved,
+    );
+    if (reuse) {
+      describe?.({ cached: !data, source: reuse.source, graph: reuse });
+      return alternatives(reuse, input);
     }
     let raw: string | undefined;
     let graph: Graph;

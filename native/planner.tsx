@@ -1,4 +1,5 @@
 import {
+  MAX_STOPS,
   pickTip,
   snapTip,
   stopName,
@@ -138,8 +139,8 @@ export const planner: DatasetPlugin<Tool, import("./platform").Services> = {
             edit(active === 0 ? next.length - 1 : 0);
             return;
           }
-          if (points.length >= 34)
-            return Alert.alert("At most 32 intermediate stops");
+          if (points.length >= MAX_STOPS)
+            return Alert.alert(`At most ${MAX_STOPS - 2} intermediate stops`);
           set(destinationOnly ? [point, ...points] : [...points, point]);
           prefilled(false);
         }
@@ -312,7 +313,7 @@ export const planner: DatasetPlugin<Tool, import("./platform").Services> = {
                   <Action run={() => add(map.center())}>Use map centre</Action>
                   {points.length >= 2 && (
                     <>
-                      {points.length < 34 && (
+                      {points.length < MAX_STOPS && (
                         <Action run={() => edit(-1)} selected={active === -1}>
                           Add waypoint
                         </Action>

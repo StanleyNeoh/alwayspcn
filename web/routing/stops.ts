@@ -1,5 +1,6 @@
 import type { Point } from "../mapping/contract";
 
+export const MAX_STOPS = 34;
 export const pickTip =
   "Tap the map to set your start and end. Select a stop to move it.";
 export const snapTip =
