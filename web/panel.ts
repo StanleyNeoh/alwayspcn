@@ -1,5 +1,6 @@
 export function createPanel(root: HTMLElement) {
   type Reason = "dismiss" | "replace";
+  let restore: (() => void) | undefined;
   let dismiss: ((reason: Reason) => void) | undefined;
 
   function close(reason: Reason = "dismiss") {
@@ -37,6 +38,9 @@ export function createPanel(root: HTMLElement) {
     expand.onclick = () =>
       resize(dialog.dataset.size === "expanded" ? "medium" : "expanded");
     resize("medium");
+    restore = () => {
+      if (dialog.dataset.size === "expanded") resize("medium");
+    };
     bar.append(collapse, expand, button);
     dialog.append(bar, content);
     root.append(dialog);
@@ -56,12 +60,13 @@ export function createPanel(root: HTMLElement) {
     dismiss = (reason) => {
       window.removeEventListener("keydown", escape);
       window.removeEventListener("popstate", back);
+      restore = undefined;
       dialog.remove();
       onClose(reason);
       if (reason === "dismiss") trigger.focus();
     };
   }
-  return { open, close };
+  return { open, close, restore: () => restore?.() };
 }
 
 export type Panel = ReturnType<typeof createPanel>;

@@ -90,13 +90,14 @@ export function mountTool(
         const bounds = new LngLatBounds();
         points.forEach((point) => bounds.extend(point));
         const phone = window.matchMedia("(max-width:720px)").matches;
+        if (phone) panel.restore();
         // Fit above the visible sheet, including credits and navigation below it.
         const visibleHeight =
           content.closest("dialog")?.getBoundingClientRect().top ?? innerHeight;
         const padding = {
           top: phone ? Math.max(0, Math.min(150, Math.floor(visibleHeight) - 62)) : 80,
           left: phone ? 40 : content.offsetWidth + 84,
-          right: 60,
+          right: phone ? 60 : 108,
           bottom: phone ? Math.ceil(innerHeight - visibleHeight) + 24 : 100,
         };
         if (padding.top + padding.bottom >= innerHeight) padding.bottom = 50;
