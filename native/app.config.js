@@ -17,9 +17,13 @@ module.exports = {
       "expo-location",
       {
         locationAlwaysPermission: false,
-        locationAlwaysAndWhenInUsePermission: false,
+        isIosBackgroundLocationEnabled: true,
+        isAndroidBackgroundLocationEnabled: true,
+        isAndroidForegroundServiceEnabled: true,
+        locationAlwaysAndWhenInUsePermission:
+          "Continue guidance during your trip when you lock your phone or switch apps.",
         locationWhenInUsePermission:
-          "Centre the map on your position when you tap Locate.",
+          "Centre the map or follow your route when you start navigation.",
       },
     ],
     ...(ios
