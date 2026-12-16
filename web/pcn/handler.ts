@@ -7,6 +7,8 @@ const sql = process.env.PCN_DATABASE_URL
 
 export const pcnPaths: Handler = {
   id: "pcn",
+  plugin: "pcn-overlay",
+  dataset: "pcn",
   async get(params) {
     const bounds = params.get("bbox")?.split(",").map(Number) ?? [];
     const [west, south, east, north] = bounds;
