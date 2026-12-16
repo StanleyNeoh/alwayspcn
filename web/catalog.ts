@@ -6,7 +6,7 @@ export const resources: Resource[] = [
 ];
 const stock = {
   audience: "everyone" as const,
-  platforms: ["web"],
+  platforms: ["web", "ios", "android"],
   guest: true,
   version: "0.1.0",
   optional: [],

@@ -1,0 +1,421 @@
+import { useEffect, useState } from "react";
+import { Alert, Text, Linking } from "react-native";
+import { digestStringAsync, CryptoDigestAlgorithm } from "expo-crypto";
+import type { DatasetPlugin } from "../web/shell";
+import type { Point } from "../web/mapping/contract";
+import type { Mode } from "../web/routing/graph";
+import { Action, Row } from "./ui";
+import { routing, type Publication } from "./routing";
+import { cache } from "./cache";
+import Slider from "@react-native-community/slider";
+import { coverage } from "../web/routing/coverage";
+
+import type { Tool } from "./contract";
+import * as Store from "expo-secure-store";
+const consentKey = "alwayspcn.routing.server",
+  pendingKey = "alwayspcn.routing.pending";
+const consent = async () => (await Store.getItemAsync(consentKey)) === "yes";
+type Trip = {
+  points: Point[];
+  mode: Mode;
+  tolerance: string;
+  weights: Record<string, number>;
+};
+export const planner: DatasetPlugin<Tool> = {
+  id: "routing",
+  version: "0.1.0",
+  dataset: "graph",
+  contribute(read, saved, launch) {
+    const calculate = routing(
+      read,
+      (s) => digestStringAsync(CryptoDigestAlgorithm.SHA256, s),
+      consent,
+      cache,
+    );
+    let trip: Trip | undefined;
+    saved.register("Profile", (value) => {
+      const { weights } = value as Trip;
+      if (
+        !weights ||
+        Array.isArray(weights) ||
+        typeof weights !== "object" ||
+        !Object.values(weights).every(
+          (w) => Number.isFinite(w) && Math.abs(w) <= 1,
+        )
+      )
+        throw Error();
+      trip = { points: [], mode: "walking", weights, tolerance: "10" };
+      launch();
+    });
+    saved.register("Route", (value) => {
+      const item = value as Trip;
+      if (
+        !Array.isArray(item.points) ||
+        item.points.length < 2 ||
+        item.points.length > 34 ||
+        !item.points.every(
+          (p) =>
+            Array.isArray(p) &&
+            p.length === 2 &&
+            p.every(Number.isFinite) &&
+            Math.abs(p[0]) <= 180 &&
+            Math.abs(p[1]) <= 90,
+        ) ||
+        !["walking", "cycling"].includes(item.mode) ||
+        !["0", "10", "20", "50", "100"].includes(item.tolerance) ||
+        !item.weights ||
+        typeof item.weights !== "object" ||
+        Array.isArray(item.weights) ||
+        !Object.values(item.weights).every(
+          (w) => Number.isFinite(w) && Math.abs(w) <= 1,
+        )
+      )
+        throw Error();
+      trip = item;
+      launch();
+    });
+    return {
+      name: "Plan route",
+      placeAction: ([lng, lat]) =>
+        lng === 103.827931 && lat === 1.341192 ? "Directions" : undefined,
+      Panel({ map, at }) {
+        const [points, set] = useState<Point[]>(
+          trip?.points ?? (at ? [at] : []),
+        );
+        const [mode, travel] = useState<Mode>(trip?.mode ?? "walking");
+        const [tolerance, adjust] = useState(trip?.tolerance ?? "10");
+        const [weights, prefer] = useState(trip?.weights ?? { pcn: 0 });
+        const [routes, show] = useState<Awaited<ReturnType<typeof calculate>>>(
+          [],
+        );
+        const [publication, describe] = useState<Publication>();
+        const [selected, choose] = useState(0);
+        const [lit, highlight] = useState(false);
+        const route = routes[selected];
+        const details = route ? coverage(route) : undefined;
+        const [destinationOnly, prefilled] = useState(!!at);
+        const [server, remote] = useState(false);
+        const [interrupted, recover] = useState(false);
+        const [ready, enable] = useState(false);
+        const [loading, start] = useState(false);
+        const [controller] = useState(() => new AbortController());
+        useEffect(() => {
+          if (trip?.points.length) map.fit(trip.points);
+          void Promise.all([consent(), Store.getItemAsync(pendingKey)])
+            .then(([allowed, pending]) => {
+              remote(allowed);
+              recover(!!pending);
+              enable(true);
+            })
+            .catch(() => enable(true));
+          trip = undefined;
+          return () => {
+            controller.abort();
+            map.select(() => {});
+            map.draw([]);
+          };
+        }, [map, controller]);
+        useEffect(() => {
+          show([]);
+          describe(undefined);
+          choose(0);
+          highlight(false);
+          map.draw(points);
+        }, [points, mode, weights, tolerance, map]);
+        function add(point: Point) {
+          if (points.length >= 34)
+            return Alert.alert("At most 32 intermediate stops");
+          set(destinationOnly ? [point, ...points] : [...points, point]);
+          prefilled(false);
+        }
+        useEffect(() => {
+          map.select(loading ? () => {} : add);
+        }, [loading, points, destinationOnly, map]);
+        async function changeConsent(allowed: boolean) {
+          try {
+            await Store.setItemAsync(consentKey, allowed ? "yes" : "no");
+            remote(allowed);
+          } catch {
+            Alert.alert("Unable to update routing preference");
+          }
+        }
+        async function plan() {
+          start(true);
+          show([]);
+          choose(0);
+          highlight(false);
+          describe(undefined);
+          map.draw(points);
+          try {
+            if (!server) await Store.setItemAsync(pendingKey, "1");
+            recover(false);
+            const results = await calculate(
+              {
+                origin: points[0],
+                destination: points[points.length - 1],
+                waypoints: points.slice(1, -1),
+                mode,
+                weights,
+                tolerance: Number(tolerance),
+              },
+              controller.signal,
+              server,
+              describe,
+            );
+            if (!controller.signal.aborted) {
+              show(results);
+              map.draw(points, results[0].geometry);
+              map.fit(results[0].geometry);
+            }
+          } catch (e) {
+            if (!controller.signal.aborted) Alert.alert(String(e));
+          } finally {
+            void Store.deleteItemAsync(pendingKey).catch(() => {});
+            start(false);
+          }
+        }
+        if (loading)
+          return (
+            <Text>
+              {server
+                ? "Calculating on server…"
+                : "Checking graph and calculating on device…"}
+            </Text>
+          );
+        return (
+          <>
+            {interrupted && (
+              <>
+                <Text>
+                  Local calculation was interrupted. Choose stops again to
+                  retry, switch to server or cancel.
+                </Text>
+                <Action
+                  run={() => {
+                    recover(false);
+                    void Store.deleteItemAsync(pendingKey).catch(() => {});
+                  }}
+                >
+                  Dismiss interruption
+                </Action>
+              </>
+            )}
+            {destinationOnly && (
+              <Text>Destination selected. Tap the map to set your start.</Text>
+            )}
+            <Text>
+              Tap the map to add stops · {points.length} selected. Trial
+              coverage is limited to Lornie.
+            </Text>
+            <Row>
+              <Action
+                run={() => {
+                  const pair: Point[] = [
+                    [103.822176, 1.340493],
+                    [103.827931, 1.341192],
+                  ];
+                  prefilled(false);
+                  set(pair);
+                  map.fit(pair);
+                }}
+              >
+                Lornie example
+              </Action>
+              <Action
+                run={() => {
+                  prefilled(false);
+                  set([]);
+                }}
+              >
+                Clear
+              </Action>
+              <Action
+                run={() => {
+                  prefilled(false);
+                  set(points.slice(0, -1));
+                }}
+              >
+                Undo
+              </Action>
+            </Row>
+            <Action run={() => add(map.center())}>Add map centre</Action>
+            {points.map(([x, y], index) => (
+              <Row key={index}>
+                <Text>
+                  {index + 1}. {y.toFixed(5)}, {x.toFixed(5)}
+                </Text>
+                {index > 0 && (
+                  <Action
+                    run={() => {
+                      const next = [...points];
+                      next.splice(index - 1, 0, ...next.splice(index, 1));
+                      set(next);
+                    }}
+                  >
+                    Move up
+                  </Action>
+                )}
+                <Action
+                  run={() => {
+                    prefilled(false);
+                    set(points.filter((_, i) => index !== i));
+                  }}
+                >
+                  Remove
+                </Action>
+              </Row>
+            ))}
+            <Row>
+              {(["walking", "cycling"] as const).map((m) => (
+                <Action key={m} selected={mode === m} run={() => travel(m)}>
+                  {m}
+                </Action>
+              ))}
+            </Row>
+            <Row>
+              {["Avoid PCN", "Neutral", "Prefer PCN"].map((name, i) => (
+                <Action
+                  key={name}
+                  selected={weights.pcn === i - 1}
+                  run={() => prefer({ ...weights, pcn: i - 1 })}
+                >
+                  {name}
+                </Action>
+              ))}
+            </Row>
+            <Text>Park connectors · {(weights.pcn ?? 0).toFixed(2)}</Text>
+            <Slider
+              accessibilityLabel="Park connector preference"
+              minimumValue={-1}
+              maximumValue={1}
+              step={0.01}
+              value={weights.pcn ?? 0}
+              onSlidingComplete={(value) =>
+                prefer({ ...weights, pcn: Math.round(value * 100) / 100 })
+              }
+            />
+            <Row>
+              <Text>Alternatives</Text>
+              {["0", "10", "20", "50", "100"].map((n) => (
+                <Action
+                  key={n}
+                  selected={tolerance === n}
+                  run={() => adjust(n)}
+                >
+                  {n}%
+                </Action>
+              ))}
+            </Row>
+            <Row>
+              <Action
+                run={() => saved.save("Profile", "My profile", { weights })}
+              >
+                Save profile
+              </Action>
+              {ready && (
+                <Action
+                  run={() =>
+                    server
+                      ? void changeConsent(false)
+                      : Alert.alert(
+                          "Use server routing?",
+                          "Send stops, travel mode and weights for each calculation until disabled. This affects all users of this device.",
+                          [
+                            { text: "Cancel" },
+                            {
+                              text: "Allow",
+                              onPress: () => void changeConsent(true),
+                            },
+                          ],
+                        )
+                  }
+                >
+                  {server ? "Revoke server permission" : "Use server instead"}
+                </Action>
+              )}
+            </Row>
+            {ready && points.length >= 2 && (
+              <Row>
+                <Action selected run={plan}>
+                  {server ? "Calculate on server" : "Calculate route"}
+                </Action>
+                <Action
+                  run={() =>
+                    saved.save("Route", "My route", {
+                      points,
+                      mode,
+                      tolerance,
+                      weights,
+                    })
+                  }
+                >
+                  Save route
+                </Action>
+              </Row>
+            )}
+            {routes.map((route, i) => (
+              <Action
+                key={i}
+                selected={i === selected}
+                run={() => {
+                  choose(i);
+                  highlight(false);
+                  map.draw(points, route.geometry);
+                }}
+              >
+                {Math.round(route.metres)} m · {route.minutes} min · Score{" "}
+                {route.score.toFixed(1)}
+              </Action>
+            ))}
+            {route && details && (
+              <>
+                <Text>{details.description}</Text>
+                {route.omitted.map((key) => (
+                  <Text key={key}>
+                    {key} preference skipped until data returns.
+                  </Text>
+                ))}
+                {details.highlights.length > 0 && (
+                  <Action
+                    selected={lit}
+                    run={() => {
+                      highlight(!lit);
+                      map.draw(
+                        points,
+                        route.geometry,
+                        lit ? [] : details.highlights,
+                      );
+                    }}
+                  >
+                    Highlight PCN
+                  </Action>
+                )}
+                <Text>{route.warning}</Text>
+                {publication && (
+                  <>
+                    <Text>
+                      {publication.cached
+                        ? "Cached graph · check for changes"
+                        : "Graph"}{" "}
+                      · {publication.source.accessed}
+                    </Text>
+                    <Action
+                      run={() => Linking.openURL(publication.source.sourceUrl)}
+                    >
+                      {publication.source.attribution}
+                    </Action>
+                    <Action
+                      run={() => Linking.openURL(publication.source.licenceUrl)}
+                    >
+                      {publication.source.licence}
+                    </Action>
+                  </>
+                )}
+              </>
+            )}
+          </>
+        );
+      },
+    };
+  },
+};

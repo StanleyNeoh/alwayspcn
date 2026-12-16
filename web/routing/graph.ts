@@ -27,16 +27,20 @@ export interface Graph {
   };
 }
 
-export async function decodeGraph(raw: string): Promise<Graph> {
-  const { version, payload } = JSON.parse(raw);
+async function sha256(payload: string) {
   const bytes = await crypto.subtle.digest(
     "SHA-256",
     new TextEncoder().encode(payload),
   );
-  const digest = Array.from(new Uint8Array(bytes), (n) =>
+  return Array.from(new Uint8Array(bytes), (n) =>
     n.toString(16).padStart(2, "0"),
   ).join("");
-  if (digest !== version) throw new Error("Graph integrity check failed");
+}
+
+export async function decodeGraph(raw: string, hash = sha256): Promise<Graph> {
+  const { version, payload } = JSON.parse(raw);
+  if ((await hash(payload)) !== version)
+    throw new Error("Graph integrity check failed");
   const graph = JSON.parse(payload);
   if (
     graph.schema !== "routing.v1" ||
