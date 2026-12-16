@@ -166,7 +166,8 @@ class GuestMap(unittest.TestCase):
 
     def setUp(self):
         self.page = self.browser.new_page(
-            reduced_motion="reduce", has_touch=self._testMethodName in ("test_phone_back", "test_waypoints")
+            reduced_motion="reduce",
+            has_touch=self._testMethodName in ("test_phone_back", "test_waypoints", "test_touch"),
         )
         self.addCleanup(self.page.close)
         self.tiles = []
@@ -409,6 +410,20 @@ class GuestMap(unittest.TestCase):
         page = self.page
         page.route("**/api/graph*",download)
         return calls
+
+    def test_planner_width(self):
+        page = self.page
+        page.goto(self.url)
+        page.get_by_role("button", name="Plan route").click()
+        page.get_by_text("Use Lornie example").click()
+        for width, height in [(1280, 720), (320, 568)]:
+            page.set_viewport_size({"width": width, "height": height})
+            slider = page.get_by_role("slider")
+            expect(slider).to_be_visible()
+            dialog = page.get_by_role("dialog")
+            self.assertEqual(dialog.evaluate("""panel => [panel, ...panel.querySelectorAll("*")]
+                .filter(el => el.clientWidth && el.scrollWidth > el.clientWidth + 1)
+                .map(el => el.tagName)"""), [], width)
 
     def test_plan(self):
         calls = self.graph_fixture()
