@@ -366,6 +366,7 @@ export function Shell<T>({
           </Sheet>
         )}
       </View>
+      {workspace.Footer && <workspace.Footer />}
       <View
         style={{
           flexDirection: "row",

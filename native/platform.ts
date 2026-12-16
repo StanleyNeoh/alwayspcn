@@ -19,6 +19,7 @@ export type Position = {
 export interface Workspace<T> {
   id: string;
   version: string;
+  Footer?: ComponentType;
   View: ComponentType<{
     contributions: Map<string, T>;
     panel: string;

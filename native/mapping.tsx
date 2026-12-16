@@ -1,5 +1,5 @@
 import { useState, useRef, useMemo, useEffect } from "react";
-import { Alert, Text, TextInput, View, Linking } from "react-native";
+import { Alert, Text, TextInput, View, Linking, Share } from "react-native";
 import {
   MapView,
   Camera,
@@ -9,7 +9,7 @@ import {
   CircleLayer,
 } from "@maplibre/maplibre-react-native";
 import { streets } from "../web/mapping/styles";
-import { landmarks, type Place, photonResults } from "../web/mapping/landmarks";
+import { landmarks, type Place } from "../web/mapping/landmarks";
 import type {
   Sketch,
   Point,
@@ -18,7 +18,7 @@ import type {
   Publication,
 } from "../web/mapping/contract";
 import type { Workspace } from "./platform";
-import { placeActions, type Contribution } from "./contract";
+import { mapLink, placeActions, type Contribution } from "./contract";
 import { Action, Row, Sheet } from "./ui";
 export type { Contribution } from "./contract";
 const style = streets(),
@@ -92,6 +92,8 @@ function Lines({
       }}
     >
       <LineLayer
+        key={settings.order === "below" ? "below" : "above"}
+        belowLayerID={settings.order === "below" ? "roads" : undefined}
         id={plugin.id + "-lines"}
         style={{
           lineColor: ["get", "color"],
@@ -145,6 +147,36 @@ function Rain({ plugin }: { plugin: PointLayer }) {
 export const mapping: Workspace<Contribution> = {
   id: "mapping",
   version: "0.1.0",
+  Footer() {
+    return (
+      <View style={{ alignItems: "center" }}>
+        <Text style={{ fontSize: 12, color: "#175b44" }}>
+          <Text
+            accessibilityRole="link"
+            onPress={() =>
+              Linking.openURL("https://www.openstreetmap.org/copyright")
+            }
+          >
+            © OpenStreetMap contributors
+          </Text>
+          {" · "}
+          <Text
+            accessibilityRole="link"
+            onPress={() => Linking.openURL("https://openfreemap.org/")}
+          >
+            OpenFreeMap
+          </Text>
+          {" · "}
+          <Text
+            accessibilityRole="link"
+            onPress={() => Linking.openURL("https://openmaptiles.org/")}
+          >
+            © OpenMapTiles
+          </Text>
+        </Text>
+      </View>
+    );
+  },
   View({ contributions, panel, open, locate, saved, preference, update }) {
     const camera = useRef<CameraRef>(null);
     const center = useRef(singapore);
@@ -154,9 +186,21 @@ export const mapping: Workspace<Contribution> = {
     const [info, publish] = useState<Publication>();
     const [place, choose] = useState<Place>();
     const [destination, prefill] = useState<Point>();
-    const [results, found] = useState<Place[]>([]);
+
+    const zoom = useRef(initial.zoomLevel);
+    const site = process.env.EXPO_PUBLIC_API_URL;
+    function share(point: Point) {
+      if (!site) return;
+      void Share.share({ message: mapLink(site, point, zoom.current) }).catch(
+        () => Alert.alert("Sharing unavailable"),
+      );
+    }
     const [query, search] = useState("");
-    const [drawing, draw] = useState<{ points: Point[]; line?: Point[] }>({
+    const [drawing, draw] = useState<{
+      points: Point[];
+      line?: Point[];
+      highlights?: Point[][];
+    }>({
       points: [],
     });
     const map = useMemo<Sketch>(
@@ -165,8 +209,12 @@ export const mapping: Workspace<Contribution> = {
         select(fn) {
           select.current = fn;
         },
-        draw(points, line) {
-          draw({ points: points.filter((p): p is Point => !!p), line });
+        draw(points, line, highlights) {
+          draw({
+            points: points.filter((p): p is Point => !!p),
+            line,
+            highlights,
+          });
         },
         fit(points) {
           const xs = points.map((p) => p[0]),
@@ -206,21 +254,6 @@ export const mapping: Workspace<Contribution> = {
         open("Search");
       });
     }, [saved, open]);
-    async function remote() {
-      if (!query.trim() || /\d{6}|\d[.,]\d{2,}|^[\s\d.,+-]+$/.test(query))
-        return Alert.alert("Use public landmark names only");
-      try {
-        const response = await fetch(
-          "https://photon.komoot.io/api/?bbox=103.59,1.16,104.10,1.48&lang=en&limit=5&q=" +
-            encodeURIComponent(query.trim()),
-        );
-        const rows = photonResults((await response.json()).features);
-        found(rows);
-        if (!rows.length) Alert.alert("No matches in Singapore");
-      } catch {
-        Alert.alert("Photon unavailable");
-      }
-    }
     const close = () => open("");
     function move(point: Point) {
       camera.current?.setCamera({
@@ -243,6 +276,7 @@ export const mapping: Workspace<Contribution> = {
               Math.max(a[0], b[0]),
               Math.max(a[1], b[1]),
             ]);
+            zoom.current = e.properties.zoomLevel;
             center.current = e.geometry.coordinates as Point;
           }}
           onPress={(e) => {
@@ -293,6 +327,20 @@ export const mapping: Workspace<Contribution> = {
               />
             </ShapeSource>
           )}
+          {!!drawing.highlights?.length && (
+            <ShapeSource
+              id="highlights"
+              shape={{
+                type: "MultiLineString",
+                coordinates: drawing.highlights,
+              }}
+            >
+              <LineLayer
+                id="emphasis"
+                style={{ lineColor: "#fadd40", lineWidth: 4 }}
+              />
+            </ShapeSource>
+          )}
           {drawing.points.length > 0 && (
             <ShapeSource
               id="stops"
@@ -335,17 +383,6 @@ export const mapping: Workspace<Contribution> = {
             )}
           </Row>
         </View>
-        <Text
-          style={{
-            position: "absolute",
-            left: 4,
-            bottom: 4,
-            fontSize: 11,
-            backgroundColor: "white",
-          }}
-        >
-          © OpenStreetMap · OpenFreeMap · OpenMapTiles
-        </Text>
         {panel === "Search" && (
           <Sheet close={close}>
             {place ? (
@@ -368,6 +405,11 @@ export const mapping: Workspace<Contribution> = {
                       </Action>
                     ),
                   )}
+                  {site && (
+                    <Action run={() => share(place.center)}>
+                      Share place link
+                    </Action>
+                  )}
                   <Action run={() => saved.save("Place", place.name, place)}>
                     Save place
                   </Action>
@@ -382,17 +424,15 @@ export const mapping: Workspace<Contribution> = {
                   value={query}
                   onChangeText={(value) => {
                     search(value);
-                    found([]);
                   }}
                   style={{ minHeight: 48 }}
                 />
-                <Text>
-                  Only send public landmark names to Photon · © OpenStreetMap
-                  contributors
-                </Text>
-                <Action run={remote}>Search Photon</Action>
+                {site && (
+                  <Action run={() => share(center.current)}>
+                    Share map view
+                  </Action>
+                )}
                 {[
-                  ...results,
                   ...landmarks.filter((p) =>
                     p.name.toLowerCase().includes(query.toLowerCase()),
                   ),
@@ -436,11 +476,20 @@ export const mapping: Workspace<Contribution> = {
             {layers.some(([id, c]) => "load" in c && visible(id, c)) &&
               (info ? (
                 <>
-                  <Text>
+                  <Text
+                    accessibilityRole="link"
+                    onPress={() => Linking.openURL(info.url)}
+                  >
                     {info.source} · {info.accessed} · {info.freshness}
                   </Text>
                   {info.credits?.map((c) => (
-                    <Text key={c.url}>{c.source}</Text>
+                    <Text
+                      key={c.url}
+                      accessibilityRole="link"
+                      onPress={() => Linking.openURL(c.url)}
+                    >
+                      {c.source}
+                    </Text>
                   ))}
                   <Action run={() => Linking.openURL(info.licenceUrl)}>
                     {info.licence}
@@ -452,6 +501,18 @@ export const mapping: Workspace<Contribution> = {
                       Record<string, boolean> | undefined;
                     return (
                       <View key={id}>
+                        <Action
+                          run={() =>
+                            update(id, {
+                              order:
+                                settings.order === "below" ? "above" : "below",
+                            })
+                          }
+                        >
+                          {settings.order === "below"
+                            ? "Move above labels"
+                            : "Move below labels"}
+                        </Action>
                         <Action
                           run={() =>
                             update(id, {

@@ -27,3 +27,12 @@ export function placeActions(
     }
   });
 }
+
+export function mapLink(site: string, [lng, lat]: Point, zoom: number) {
+  const base = new URL(site);
+  if (!base.pathname.endsWith("/")) base.pathname += "/";
+  return new URL(
+    "#map=" + [lat.toFixed(6), lng.toFixed(6), zoom.toFixed(2)].join(","),
+    base,
+  ).href;
+}

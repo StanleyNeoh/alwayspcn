@@ -1,3 +1,4 @@
+import { coverage } from "./coverage";
 import type { Point, Sketch } from "../mapping/contract";
 import type { solve } from "./solve";
 
@@ -39,27 +40,13 @@ export function preferences(
 
 export function explain(route: Route, map: Sketch, points: Point[]) {
   const detail = document.createElement("p");
-  const highlights: Point[][] = [];
-  let covered = 0,
-    unknown = 0;
-  route.segments.forEach(({ attributes, metres }, i) => {
-    if (attributes.pcn === true) {
-      covered += metres;
-      highlights.push(route.geometry.slice(i, i + 2));
-    } else if (attributes.pcn == null) unknown += metres;
-  });
-  detail.textContent =
-    (unknown === route.metres
-      ? "PCN data unavailable"
-      : Math.round((covered / route.metres) * 100) + "% PCN") +
-    " · " +
-    Math.round(unknown) +
-    " m unknown";
+  const { description, highlights } = coverage(route);
+  detail.textContent = description;
   for (const key of route.omitted)
     detail.append(
       ". " + key.toUpperCase() + " preference skipped until data returns.",
     );
-  if (covered) {
+  if (highlights.length) {
     const toggle = document.createElement("button");
     toggle.textContent = "Highlight PCN";
     toggle.ariaPressed = "false";

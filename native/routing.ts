@@ -1,13 +1,28 @@
-import { decodeGraph } from "../web/routing/graph";
+import { decodeGraph, type Graph } from "../web/routing/graph";
 import type { Read } from "../web/routing/load";
 import { alternatives, type Request } from "../web/routing/solve";
 
+export interface Cache {
+  get(): string | undefined;
+  put(raw: string): void;
+  clear(): void;
+}
+export interface Publication {
+  cached: boolean;
+  source: Graph["source"];
+}
 export function routing(
   read: Read,
   hash: (input: string) => Promise<string>,
   consent = async () => false,
+  cache?: Cache,
 ) {
-  return async (input: Request, signal: AbortSignal, server = false) => {
+  return async (
+    input: Request,
+    signal: AbortSignal,
+    server = false,
+    describe?: (publication: Publication) => void,
+  ) => {
     if (server) {
       if (!(await consent())) throw Error("Server permission revoked");
       const response = await read(new URLSearchParams(), signal, {
@@ -15,14 +30,30 @@ export function routing(
         serverConsent: true,
       });
       if (!response.ok) throw Error("Server rejected route or unavailable");
-      const { routes } = await response.json();
+      const { routes, graph } = await response.json();
       if (!routes?.length) throw Error("Server returned no routes");
+      describe?.({ cached: false, source: graph.source });
       return routes as ReturnType<typeof alternatives>;
     }
-    const data = await read(new URLSearchParams(), signal);
-    if (!data.ok) throw Error("Routing data unavailable");
-    const graph = await decodeGraph(await data.text(), hash);
+    const data = await read(new URLSearchParams(), signal).catch((error) => {
+      if (signal.aborted || !(error instanceof TypeError)) throw error;
+      return null;
+    });
     if (signal.aborted) throw Error("Cancelled");
+    let raw: string | undefined;
+    let graph: Graph;
+    try {
+      if (data && !data.ok) throw Error("Routing data unavailable");
+      raw = data ? await data.text() : cache?.get();
+      if (!raw) throw Error("No saved graph. Reconnect and try again.");
+      graph = await decodeGraph(raw, hash);
+    } catch (error) {
+      if (!signal.aborted) cache?.clear();
+      throw error;
+    }
+    if (signal.aborted) throw Error("Cancelled");
+    if (data) cache?.put(raw);
+    describe?.({ cached: !data, source: graph.source });
     return alternatives(graph, input);
   };
 }

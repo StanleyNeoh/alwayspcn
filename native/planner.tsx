@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
-import { Alert, Text } from "react-native";
+import { Alert, Text, Linking } from "react-native";
 import { digestStringAsync, CryptoDigestAlgorithm } from "expo-crypto";
 import type { DatasetPlugin } from "../web/shell";
 import type { Point } from "../web/mapping/contract";
 import type { Mode } from "../web/routing/graph";
 import { Action, Row } from "./ui";
-import { routing } from "./routing";
+import { routing, type Publication } from "./routing";
+import { cache } from "./cache";
+import Slider from "@react-native-community/slider";
+import { coverage } from "../web/routing/coverage";
 
 import type { Tool } from "./contract";
 import * as Store from "expo-secure-store";
@@ -27,6 +30,7 @@ export const planner: DatasetPlugin<Tool> = {
       read,
       (s) => digestStringAsync(CryptoDigestAlgorithm.SHA256, s),
       consent,
+      cache,
     );
     let trip: Trip | undefined;
     saved.register("Profile", (value) => {
@@ -84,6 +88,11 @@ export const planner: DatasetPlugin<Tool> = {
         const [routes, show] = useState<Awaited<ReturnType<typeof calculate>>>(
           [],
         );
+        const [publication, describe] = useState<Publication>();
+        const [selected, choose] = useState(0);
+        const [lit, highlight] = useState(false);
+        const route = routes[selected];
+        const details = route ? coverage(route) : undefined;
         const [destinationOnly, prefilled] = useState(!!at);
         const [server, remote] = useState(false);
         const [interrupted, recover] = useState(false);
@@ -108,6 +117,9 @@ export const planner: DatasetPlugin<Tool> = {
         }, [map, controller]);
         useEffect(() => {
           show([]);
+          describe(undefined);
+          choose(0);
+          highlight(false);
           map.draw(points);
         }, [points, mode, weights, tolerance, map]);
         function add(point: Point) {
@@ -129,6 +141,11 @@ export const planner: DatasetPlugin<Tool> = {
         }
         async function plan() {
           start(true);
+          show([]);
+          choose(0);
+          highlight(false);
+          describe(undefined);
+          map.draw(points);
           try {
             if (!server) await Store.setItemAsync(pendingKey, "1");
             recover(false);
@@ -143,6 +160,7 @@ export const planner: DatasetPlugin<Tool> = {
               },
               controller.signal,
               server,
+              describe,
             );
             if (!controller.signal.aborted) {
               show(results);
@@ -265,6 +283,17 @@ export const planner: DatasetPlugin<Tool> = {
                 </Action>
               ))}
             </Row>
+            <Text>Park connectors · {(weights.pcn ?? 0).toFixed(2)}</Text>
+            <Slider
+              accessibilityLabel="Park connector preference"
+              minimumValue={-1}
+              maximumValue={1}
+              step={0.01}
+              value={weights.pcn ?? 0}
+              onSlidingComplete={(value) =>
+                prefer({ ...weights, pcn: Math.round(value * 100) / 100 })
+              }
+            />
             <Row>
               <Text>Alternatives</Text>
               {["0", "10", "20", "50", "100"].map((n) => (
@@ -325,12 +354,65 @@ export const planner: DatasetPlugin<Tool> = {
               </Row>
             )}
             {routes.map((route, i) => (
-              <Action key={i} run={() => map.draw(points, route.geometry)}>
+              <Action
+                key={i}
+                selected={i === selected}
+                run={() => {
+                  choose(i);
+                  highlight(false);
+                  map.draw(points, route.geometry);
+                }}
+              >
                 {Math.round(route.metres)} m · {route.minutes} min · Score{" "}
                 {route.score.toFixed(1)}
               </Action>
             ))}
-            {routes.length > 0 && <Text>{routes[0].warning}</Text>}
+            {route && details && (
+              <>
+                <Text>{details.description}</Text>
+                {route.omitted.map((key) => (
+                  <Text key={key}>
+                    {key} preference skipped until data returns.
+                  </Text>
+                ))}
+                {details.highlights.length > 0 && (
+                  <Action
+                    selected={lit}
+                    run={() => {
+                      highlight(!lit);
+                      map.draw(
+                        points,
+                        route.geometry,
+                        lit ? [] : details.highlights,
+                      );
+                    }}
+                  >
+                    Highlight PCN
+                  </Action>
+                )}
+                <Text>{route.warning}</Text>
+                {publication && (
+                  <>
+                    <Text>
+                      {publication.cached
+                        ? "Cached graph · check for changes"
+                        : "Graph"}{" "}
+                      · {publication.source.accessed}
+                    </Text>
+                    <Action
+                      run={() => Linking.openURL(publication.source.sourceUrl)}
+                    >
+                      {publication.source.attribution}
+                    </Action>
+                    <Action
+                      run={() => Linking.openURL(publication.source.licenceUrl)}
+                    >
+                      {publication.source.licence}
+                    </Action>
+                  </>
+                )}
+              </>
+            )}
           </>
         );
       },

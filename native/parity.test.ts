@@ -114,3 +114,91 @@ test("only active tools can offer actions at a destination", () => {
   providers.clear();
   expect(placeActions(providers, [103, 1])).toEqual([]);
 });
+
+test("offline planning rechecks the cache and clears it on rejection or tampering", async () => {
+  let raw: string | undefined;
+  const cache = {
+    get: () => raw,
+    put: (data: string) => {
+      raw = data;
+    },
+    clear: () => {
+      raw = undefined;
+    },
+  };
+  const payload = JSON.stringify({
+    schema: "routing.v1",
+    expires: "2099-01-01",
+    nodes: { a: [103, 1], b: [103.001, 1] },
+    edges: [{ from: "a", to: "b", metres: 111, modes: ["walking"] }],
+  });
+  const digest = async (data: string) =>
+    new Bun.CryptoHasher("sha256").update(data).digest("hex");
+  const version = await digest(payload);
+  const input = {
+    origin: [103, 1],
+    destination: [103.001, 1],
+    mode: "walking",
+  };
+  const signal = new AbortController().signal;
+  const offline = routing(
+    async () => {
+      throw TypeError("offline");
+    },
+    digest,
+    undefined,
+    cache,
+  );
+  await routing(
+    async () => Response.json({ payload, version }),
+    digest,
+    undefined,
+    cache,
+  )(input, signal);
+  expect((await offline(input, signal))[0].metres).toBe(111);
+  raw = JSON.stringify({ payload, version: "fake" });
+  await expect(offline(input, signal)).rejects.toThrow("integrity");
+  expect(raw).toBeUndefined();
+  raw = JSON.stringify({ payload, version });
+  await expect(
+    routing(
+      async () => new Response(null, { status: 403 }),
+      digest,
+      undefined,
+      cache,
+    )(input, signal),
+  ).rejects.toThrow();
+  expect(raw).toBeUndefined();
+});
+
+import { coverage } from "../web/routing/coverage";
+test("breakdown only highlights known PCN, using full distance", () => {
+  const result = coverage({
+    metres: 100,
+    geometry: [
+      [103, 1],
+      [103, 2],
+      [103, 3],
+    ],
+    segments: [
+      { attributes: { pcn: true }, metres: 60 },
+      { attributes: { pcn: null }, metres: 40 },
+    ],
+  });
+  expect(result).toEqual({
+    description: "60% PCN · 40 m unknown",
+    highlights: [
+      [
+        [103, 1],
+        [103, 2],
+      ],
+    ],
+  });
+});
+
+import { mapLink } from "./contract";
+test("share uses the configured web map fragment with only the chosen view", () => {
+  expect(
+    mapLink("https://example.test/proxy/3000", [103.822176, 1.340493], 15),
+  ).toBe("https://example.test/proxy/3000/#map=1.340493,103.822176,15.00");
+});
