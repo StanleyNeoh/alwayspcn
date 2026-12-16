@@ -1,7 +1,7 @@
 # 12: Inspect dataset evidence in admin
 
 Triage: ready-for-agent
-Status: open
+Status: claimed
 Type: implementation
 Blocked by: 08, 11
 
