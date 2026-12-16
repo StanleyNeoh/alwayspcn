@@ -188,7 +188,7 @@ export function alternatives(
     accepted.push(path);
     routes.push(candidate);
   }
-  if (edges.length > 1024) {
+  function dijkstraRoutes() {
     const costs = new Map(
       edges.map((edge) => [edge, score(graph, edge, weights)]),
     );
@@ -220,11 +220,18 @@ export function alternatives(
     }
     return routes;
   }
+  if (edges.length > 1024) return dijkstraRoutes();
   let furthestLeg = 1;
   while (pending.length) {
     // Repeated trips across the same fork can double candidates on each leg.
-    if (pending.length > 128)
+    if (pending.length > 128) {
+      if (stops.length === 2) {
+        // A single leg can branch heavily even on a small graph.
+        routes.length = accepted.length = 0;
+        return dijkstraRoutes();
+      }
       throw new Error("Too many route combinations. Try fewer waypoints.");
+    }
     pending.sort((a, b) => a.cost - b.cost);
     const { node, path, cost, leg, offset } = pending.shift()!;
     furthestLeg = Math.max(leg, furthestLeg);

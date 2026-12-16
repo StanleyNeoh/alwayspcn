@@ -23,3 +23,19 @@ diff docs/research/duplicates.txt /tmp/duplicates.txt
 ```
 
 The [ingest tests](../../pipelines/test_osm.py) with OSM_FILE set also replay the original northeast publication and verify its unchanged SHA-256 digest against [the trial record](connected.txt).
+
+## Routing replay on the twenty longest components
+
+From the repository root after the audit above, use Bun 1.4.5 and cached NetworkX 3.7.
+
+```sh
+uv run --offline --with networkx==3.7 python docs/research/routing/replay.py /tmp/35graphs > /tmp/routes.txt
+diff docs/research/routing/replay.txt /tmp/routes.txt
+bun test web/routing/solve.test.ts
+```
+
+The [replay](routing/replay.py) filters directed edges by mode. Starting at the lexicographically smallest node ID, it takes two successive farthest nodes by network distance as the endpoints. This samples one long trip per component and mode without claiming an exact diameter. NetworkX computes minimum metres and minimum score with marked PCN metres at half cost. The [Routing check](routing/replay.ts) sends endpoint coordinates through solve and compares full precision within 0.001. The [record](routing/replay.txt) rounds to three decimals.
+
+Initially 72 of 80 requests passed. Both profiles in both modes on ranks 4 and 5 exceeded the combination limit without any waypoints. An eight-fork synthetic trip reproduced this. Single-leg overflow now switches to Dijkstra. All 80 scores match, including a rank 4 detour from 6,056.539 to 6,057.592 m under Prefer PCN. All four requests across ranks 1 and 2 on their disjoint union failed with a disconnected-path error as required.
+
+Keep the current trial boundary. These checks establish sampled best scores only. Alternative discovery after fallback remains heuristic. Multi-leg enumeration retains its combination limit. This replay cannot establish physical access, snapping accuracy away from nodes or readiness for expanded service.

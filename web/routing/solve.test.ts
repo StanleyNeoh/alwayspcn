@@ -594,3 +594,27 @@ test("repeated forks that exceed the trial search budget fail explicitly", () =>
     }),
   ).toThrow("fewer waypoints");
 });
+
+test("a single leg through eight successive forks still finds the shortest path", () => {
+  const forks: Graph = { ...graph, nodes: { start: [103, 1] }, edges: [] };
+  let from = "start";
+  for (let i = 1; i <= 8; i++) {
+    const to = "join" + i;
+    forks.nodes[to] = [103 + i * 0.002, 1];
+    for (const side of [-1, 1]) {
+      const via = to + "/" + side;
+      forks.nodes[via] = [103 + i * 0.002 - 0.001, 1 + side * 0.001];
+      forks.edges.push(
+        { from, to: via, modes: ["walking"], metres: 150 + side },
+        { from: via, to, modes: ["walking"], metres: 150 },
+      );
+    }
+    from = to;
+  }
+  const route = solve(forks, {
+    mode: "walking",
+    origin: forks.nodes.start,
+    destination: forks.nodes.join8,
+  });
+  expect(route.metres).toBe(2392);
+});
