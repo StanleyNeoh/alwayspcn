@@ -1,3 +1,4 @@
+import { admin } from "./admin";
 import { sessions } from "./sessions";
 import { handlers } from "./handlers";
 const build = await Bun.build({
@@ -20,6 +21,8 @@ const server = Bun.serve({
   port: Number(process.env.PORT ?? 3000),
   fetch(request) {
     const url = new URL(request.url);
+    if (url.pathname === "/admin" || url.pathname.startsWith("/api/admin/"))
+      return admin(request, sessions);
     if (
       url.pathname === "/api/session" ||
       url.pathname.startsWith("/api/auth/")
