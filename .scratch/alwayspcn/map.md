@@ -1,0 +1,66 @@
+# AlwaysPCN delivery plan
+
+[Product specification](spec.md) · [First visual prototype](issues/06-prototype-the-guest-map-as-a-plugin.md) · [Source-to-map demo](issues/09-inspect-published-pcn-paths-on-the-map.md)
+
+This is a provisional backlog. Reassess scope and sequencing after the first runnable prototype. No visual design sign-off is implied. Start discovery and provider evaluation independently. Research evidence gates the implementation choices.
+
+## What to review first
+
+- **06 · Open the map** — Try the responsive guest map and inspect desktop and phone previews. Check how it feels to move around and reach controls. The Mapping Plugin must work before Routing exists.
+- **09 · Inspect a real path** — Select a PCN segment, check its source and hide the Layer. Repeat with Airflow stopped.
+- **16 · Try a preference** — Compare the neutral shortest path with a connector-friendly trip. Check whether the explanation makes the detour understandable.
+
+## How to work
+
+Use the first open, unclaimed issue whose blockers are resolved. Claim it before work. For executable behavior use one failing public-interface test at a time, implement the minimum passing change and rerun regressions. For research, attach reproducible evidence and distinguish verified results from unknowns. Record feedback under Comments. The issue files hold current status.
+
+## Research
+
+| Ticket | Blocked by | What it delivers |
+| --- | --- | --- |
+| [01 · Catalogue Singapore data sources](issues/01-catalogue-singapore-data-sources.md) | None | Run repeatable discovery and produce a searchable inventory plus a human report for the planned and candidate plugins. |
+| [02 · Compare basemaps and place search](issues/02-compare-basemaps-and-place-search.md) | None | Demonstrate attributed Singapore tiles and forward and reverse search in a disposable evaluation, then recommend providers. |
+| [03 · Validate PCN connectivity](issues/03-validate-pcn-connectivity.md) | 01 | Reconcile permitted network samples and document where routes can be trusted. |
+| [04 · Benchmark routing and graph delivery](issues/04-benchmark-routing-and-graph-delivery.md) | 03 | Produce repeatable route and memory comparisons that inform engine and loading choices. |
+| [05 · Decide whether implementation can proceed](issues/05-decide-whether-implementation-can-proceed.md) | 01, 02, 03, 04 | Give the project owner a defensible go or no-go decision backed by the research outputs. |
+
+## Web and data
+
+| Ticket | Blocked by | What it delivers |
+| --- | --- | --- |
+| [06 · Prototype the guest map as a plugin](issues/06-prototype-the-guest-map-as-a-plugin.md) | 05 | Launch a runnable responsive map through a registered Mapping Plugin so the owner can evaluate the first visible experience. |
+| [07 · Find and inspect a place](issues/07-find-and-inspect-a-place.md) | 06 | Search from the map, select a result and inspect it in an accessible panel or sheet. |
+| [08 · Publish the first PCN dataset](issues/08-publish-the-first-pcn-dataset.md) | 05 | Run a permitted PCN source through ingestion and validation to a readable publication. |
+| [09 · Inspect published PCN paths on the map](issues/09-inspect-published-pcn-paths-on-the-map.md) | 06, 08 | Load published PCN geometry through a stock overlay plugin using public map and dataset capabilities. |
+| [10 · Refresh affected descendants only](issues/10-refresh-affected-descendants-only.md) | 08 | Propagate a meaningful upstream change through a derived publication while preserving unrelated outputs. |
+| [11 · Sign in and return to a guest workspace](issues/11-sign-in-and-return-to-a-guest-workspace.md) | 06 | Offer contextual Google sign-in and restore the correct workspace on cancellation, success and logout. |
+| [12 · Inspect dataset evidence in admin](issues/12-inspect-dataset-evidence-in-admin.md) | 08, 11 | Open the protected web console at Datasets and trace one published version to its source. |
+| [13 · Recover a failed publication](issues/13-recover-a-failed-publication.md) | 10, 12 | Let an authorized operator recover a failed refresh while readers keep a permitted publication. |
+| [14 · Publish a compatible routing graph](issues/14-publish-a-compatible-routing-graph.md) | 08 | Generate a mode-aware graph and compatible attribute artifacts from permitted sources using the publication pipeline. |
+
+## Routing and plugins
+
+| Ticket | Blocked by | What it delivers |
+| --- | --- | --- |
+| [15 · Plan a walking or cycling route locally](issues/15-plan-a-walking-or-cycling-route-locally.md) | 06, 14 | Choose map endpoints and travel mode in the Routing Plugin, then show a shortest eligible route on the map. |
+| [16 · Tune and explain a route](issues/16-tune-and-explain-a-route.md) | 15 | Adjust a compact set of presets and signed weights and inspect the route trade-offs. |
+| [17 · Compare distinct route alternatives](issues/17-compare-distinct-route-alternatives.md) | 16 | Let a planner choose a score tolerance and compare up to three materially different eligible routes. |
+| [18 · Visit ordered waypoints](issues/18-visit-ordered-waypoints.md) | 15 | Add, remove and reorder intermediate stops on the map and replan in the chosen order. |
+| [19 · Recover from interrupted routing and opt into server calculation](issues/19-recover-from-interrupted-routing-and-opt-into-server-calculation.md) | 15 | Recover safely on a constrained device and let the user explicitly select server calculation. |
+| [20 · Control plugin access and dependencies](issues/20-control-plugin-access-and-dependencies.md) | 11 | Browse one flat library, approve required activations together and manage guest defaults through protected controls. |
+| [21 · Restore workspace choices across devices](issues/21-restore-workspace-choices-across-devices.md) | 09, 20 | Change plugins, pins and layer settings in one client and recover them in another session. |
+| [22 · Save and recover plugin objects](issues/22-save-and-recover-plugin-objects.md) | 11, 16 | Save a place, route and named Routing Profile through a shared Saved interface. |
+| [23 · Deliver a second data-backed plugin](issues/23-deliver-a-second-data-backed-plugin.md) | 08, 20 | Use the approved shortlist to demonstrate a materially different capability such as a weather-only Layer. |
+| [24 · Request directions from another plugin](issues/24-request-directions-from-another-plugin.md) | 07, 15, 20 | Offer Directions on an eligible feature using the public action contract. |
+| [25 · Verify the responsive web beta](issues/25-verify-the-responsive-web-beta.md) | 07, 09, 13, 16, 17, 18, 19 | Demonstrate the beta path from source refresh through an attributed map to a customized trip and recovery. |
+
+## Navigation and release
+
+| Ticket | Blocked by | What it delivers |
+| --- | --- | --- |
+| [26 · Run shared workflows on native clients](issues/26-run-shared-workflows-on-native-clients.md) | 06, 15, 20 | Launch development builds on Android and iOS using shared plugin contracts and the same application API. |
+| [27 · Follow live foreground progress](issues/27-follow-live-foreground-progress.md) | 15 | Start, follow and end a route with foreground location where available. |
+| [28 · Present turn instructions and voice guidance](issues/28-present-turn-instructions-and-voice-guidance.md) | 27 | Show upcoming maneuvers and deliver optional voice prompts as the traveler advances. |
+| [29 · Reroute after sustained deviation](issues/29-reroute-after-sustained-deviation.md) | 16, 27 | Recover from an actual departure while keeping the chosen route preferences. |
+| [30 · Field-test native background guidance](issues/30-field-test-native-background-guidance.md) | 26, 28, 29 | Continue navigation with approved background permissions and recover safely after suspension. |
+| [31 · Verify release parity and recovery](issues/31-verify-release-parity-and-recovery.md) | 21, 22, 23, 24, 25, 30 | Produce a release decision supported by client parity and operational recovery evidence. |
