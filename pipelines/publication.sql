@@ -120,3 +120,37 @@ alter table pcn_assessments add column if not exists published_at timestamptz;
 alter table pcn_assessments alter column published_at set default now();
 alter table routing_versions add column if not exists published_at timestamptz;
 alter table routing_versions alter column published_at set default now();
+
+create table if not exists recovery_audit (
+  id uuid primary key, requested timestamptz not null default clock_timestamp(),
+  actor text not null, action text not null, target text, outcome text not null
+);
+
+-- Only previously validated, retained display packages are candidates.
+create or replace view recoverable_paths as
+select v.version from pcn_versions v
+where metadata->>'version'=v.version
+and metadata->>'processor'='tracks_v1'
+and exists(select from dataset_checks c where c.dataset='pcn_paths' and c.version=v.version)
+and (select count(*) from pcn_segments s where s.version=v.version and id between 1 and 2147483647)
+    = (metadata#>>'{assessment,connectors}')::int
+and (metadata#>>'{assessment,connectors}')::int > 0
+and (not metadata ? 'plan' or metadata->'plan' ?& array['connectors','cycling'])
+and not exists (
+  select from (
+    select metadata doc, encode(sha256(v.source),'hex') digest, 'tracks_v1' processor
+    union all
+    select metadata->'supplement', (select encode(sha256(source),'hex') from pcn_loop_sources l
+      where l.version=v.version), 'loop_v1' where metadata ? 'supplement'
+    union all
+    select value, (select encode(sha256(source),'hex') from pcn_plan_sources p
+      where p.version=v.version and p.dataset=key), key || '_v1' from jsonb_each(metadata->'plan')
+  ) inputs where (
+    doc->>'schema'='pcn.v1' and doc->>'id'='pcn_paths' and doc->>'processor'=processor
+    and doc->>'sha256'=digest and doc->>'attribution'<>''
+    and doc->>'licence'='Singapore Open Data Licence 1.0'
+    and doc->>'licenceUrl'='https://data.gov.sg/open-data-licence'
+    and doc->'uses' @> '["retain","transform","display","redistribute"]'
+    and current_date - (doc->>'accessed')::date between 0 and (doc->>'expireDays')::int-1
+  ) is not true
+);

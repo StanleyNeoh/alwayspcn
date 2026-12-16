@@ -12,6 +12,63 @@ db.port = PGPORT ?? "5432";
 if (PGHOST?.startsWith("/")) db.searchParams.set("path", PGHOST);
 else db.hostname = PGHOST ?? "localhost";
 process.env.APCN_REGISTRY_DATABASE_URL = db.href;
+process.env.APCN_RECOVERY_DATABASE_URL = db.href;
+let paused = false;
+let stage = 0;
+const airflow = Bun.serve({
+  hostname: "127.0.0.1",
+  port: 0,
+  async fetch(req) {
+    const path = new URL(req.url).pathname.replace(
+      /^\/api\/v2\/dags\/pcn_paths/,
+      "",
+    );
+    const reject = new Response("secret", { status: 503 });
+    if (req.headers.get("authorization") !== "Bearer secret" || stage === 5)
+      return reject;
+    const run = {
+      dag_run_id: "manual__1",
+      state: "failed",
+      conf: { secret: true },
+    };
+    if (req.method === "GET")
+      return Response.json(
+        path === "/dagRuns" ? { dag_runs: [run] } : { is_paused: paused },
+      );
+    const body = await req.json();
+    if (
+      path === "/dagRuns/manual__1/clear" &&
+      stage === 0 &&
+      body.only_failed &&
+      body.dry_run === false
+    ) {
+      stage++;
+      return Response.json(run);
+    }
+    if (
+      path === "" &&
+      req.method === "PATCH" &&
+      [1, 2].includes(stage) &&
+      body.is_paused === !paused
+    ) {
+      paused = !paused;
+      stage++;
+      return Response.json({ is_paused: paused });
+    }
+    if (
+      path === "/dagRuns" &&
+      body.logical_date === null &&
+      ((stage === 3 && !body.conf.backfill) ||
+        (stage === 4 && body.conf.backfill?.length === 64))
+    ) {
+      stage++;
+      return Response.json(run);
+    }
+    return reject;
+  },
+});
+process.env.APCN_AIRFLOW_URL = airflow.url.href;
+process.env.APCN_AIRFLOW_TOKEN = "secret";
 const { admin } = await import("./index");
 const options = {
   baseURL: "http://127.0.0.1/api/auth",
@@ -36,6 +93,8 @@ const server = Bun.serve({
   port: 0,
   fetch(request) {
     request.headers.set("cookie", cookie);
+    if (request.headers.get("origin") === new URL(request.url).origin)
+      request.headers.set("origin", options.baseURL.split("/api")[0]!);
     return admin(request, sessions);
   },
 });
