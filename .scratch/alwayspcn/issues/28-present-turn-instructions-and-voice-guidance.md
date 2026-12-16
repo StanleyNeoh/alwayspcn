@@ -1,7 +1,7 @@
 # 28: Present turn instructions and voice guidance
 
 Triage: ready-for-agent
-Status: open
+Status: claimed
 Type: implementation
 Blocked by: 27
 
