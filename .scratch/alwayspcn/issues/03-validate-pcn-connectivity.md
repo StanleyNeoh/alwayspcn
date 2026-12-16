@@ -1,7 +1,7 @@
 # 03: Validate PCN connectivity
 
 Triage: ready-for-agent
-Status: open
+Status: claimed
 Type: research
 Blocked by: 01
 
