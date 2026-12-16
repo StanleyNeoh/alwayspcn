@@ -1,7 +1,7 @@
 # 15: Plan a walking or cycling route locally
 
 Triage: ready-for-agent
-Status: open
+Status: claimed
 Type: implementation
 Blocked by: 06, 14
 
