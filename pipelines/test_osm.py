@@ -80,6 +80,7 @@ def test_connected_publication(tmp_path):
     if not os.getenv("OSM_FILE"):
         pytest.skip("Set OSM_FILE to replay the reviewed PBF")
     version = publish(Path(os.environ["OSM_FILE"]), tmp_path)
+    assert version == "a143402e5b6c577917528ed369b600ff3a74f9e13d53bbe8c0207f262a7ce402"
     body = json.loads((tmp_path / (version + ".json")).read_bytes())
     assert (
         version
@@ -94,3 +95,69 @@ def test_connected_publication(tmp_path):
     assert all(
         e["way"] not in {301735246, 301736279, 301736464} for e in graph["edges"]
     )
+
+
+def test_ingest_keeps_coincident_paths_separate_without_proposed_link():
+    from pipelines.osm import build, components
+
+    shared = {"highway": "path", "bicycle": "yes", "foot": "yes"}
+    nodes = {
+        i: [103.9, 1.3 + offset]
+        for i, offset in enumerate([0, 0.001, 0.002, 0.002, 0.012])
+    }
+    ways = {
+        1: (shared, [0, 1, 2]),
+        2: (shared, [3, 4]),
+        3: (dict(shared, proposed="yes"), [1, 4]),
+    }
+    inputs = nodes, {}, ways, set(), []
+    graphs = list(components(*inputs))
+    assert [set(graph["nodes"]) for graph in graphs] == [{"0", "1", "2"}, {"3", "4"}]
+    assert build(*inputs) == graphs[0]
+
+
+def test_audit_counts_each_segment_once_and_ranks_by_distance():
+    from pipelines.audit import ranked
+    from pipelines.osm import components
+
+    shared = {"highway": "cycleway", "bicycle": "yes", "foot": "yes"}
+    nodes = {i: [103.9, 1.3 + i / 1000] for i in (1, 2, 3, 4, 14)}
+    ways = {1: (shared, [1, 2, 3]), 2: (shared, [4, 14])}
+    results = ranked(components(nodes, {}, ways, set(), []))
+    assert [m for m, _ in results] == [1105.74, 221.148]
+
+
+def test_component_audit_rejects_unreviewed_extract(tmp_path):
+    from pipelines.audit import audit
+
+    path = tmp_path / "unreviewed.pbf"
+    path.touch()
+    with pytest.raises(ValueError, match="digest"):
+        audit(path)
+
+
+def test_audit_reports_counts_and_saves_only_top_twenty(tmp_path, capsys):
+    from pipelines.audit import report
+    from pipelines.osm import build
+
+    tags = {"highway": "path", "foot": "yes", "bicycle": "yes"}
+    graph = build(
+        {1: [103.9, 1.3], 2: [103.9, 1.301]}, {}, {7: (tags, [1, 2])}, set(), []
+    )
+    report([(110.574, graph)] * 21, tmp_path)
+    assert len(list(tmp_path.glob("*.json"))) == 20
+    assert "21,0.110574,2,1,1,7,1" in capsys.readouterr().out
+
+
+def test_audit_quarantines_both_duplicate_segments_while_publication_fails():
+    from pipelines.osm import build, components
+
+    shared = {"highway": "path", "bicycle": "yes", "foot": "yes"}
+    nodes = {i: [103.9, 1.3 + i / 1000] for i in range(4)}
+    inputs = nodes, {}, {1: (shared, [0, 1, 2, 3]), 2: (shared, [2, 1])}, set(), []
+    with pytest.raises(ValueError, match="Duplicate"):
+        build(*inputs)
+    conflicts = {}
+    graphs = list(components(*inputs, quarantine=conflicts))
+    assert conflicts == {("1", "2"): {1, 2}}
+    assert [set(g["nodes"]) for g in graphs] == [{"0", "1"}, {"2", "3"}]
