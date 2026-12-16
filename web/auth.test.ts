@@ -116,3 +116,12 @@ test("expired sessions return to guest access", async () => {
   await Bun.sleep(2100);
   expect(await sessions.account(req)).toBeNull();
 });
+
+test("direct console and inspection links require administrator access", async () => {
+  const { admin } = await import("./admin");
+  const cookie = await signIn();
+  for (const path of ["/admin", "/api/admin/datasets"]) {
+    expect((await admin(request(path), sessions)).status).toBe(401);
+    expect((await admin(request(path, cookie), sessions)).status).toBe(403);
+  }
+});

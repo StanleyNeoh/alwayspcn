@@ -282,7 +282,7 @@ export function mountLines(
       if (!controller.signal.aborted) render(null, "Unavailable");
     }
   }
-  map.on("click", (event) => {
+  const click = map.on("click", (event) => {
     if (surface.querySelector(".workspace-panel .map-sketch")) return;
     if (!map.getLayer(id) || !opacity.valueAsNumber) return;
     const { x, y } = event.point;
@@ -322,15 +322,25 @@ export function mountLines(
     selected = feature.id;
     highlight();
   }
-  map.on("style.load", () => {
+  const style = map.on("style.load", () => {
     before();
     if (current) render(current);
     refresh();
   });
   const timer = setInterval(refresh, 60000);
 
-  map.on("moveend", refresh);
+  const move = map.on("moveend", refresh);
+  if (map.getStyle()?.layers?.length) refresh();
   return () => {
+    click.unsubscribe();
+    move.unsubscribe();
+    style.unsubscribe();
+    if (info.isConnected) panel.close();
+    credit.remove();
+    trigger.remove();
+    surface.style.removeProperty("--credit-height");
+    if (map.getLayer(id)) map.removeLayer(id);
+    if (map.getSource(id)) map.removeSource(id);
     size.disconnect();
     clearInterval(timer);
     request?.abort();

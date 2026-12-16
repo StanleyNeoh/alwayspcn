@@ -48,7 +48,7 @@ class GuestMap(unittest.TestCase):
         if url.startswith(self.url + "api/pcn?"):
             return route.fulfill(json=self.connector())
         if url.partition("?")[0] in {
-            self.url + path for path in ("", "api/session", "guest.css", "guest.js", "tiles.worker.js")
+            self.url + path for path in ("", "api/session", "api/plugins", "guest.css", "guest.js", "tiles.worker.js")
         }:
             return route.continue_()
         if url == "https://tiles.openfreemap.org/planet":
@@ -74,6 +74,57 @@ class GuestMap(unittest.TestCase):
             )
         self.unexpected.append(url)
         route.abort()
+
+    def test_plugin_registry(self):
+        # Even a forged admin control cannot mutate settings without a session.
+        request = self.page.request
+        response = request.post(self.url + "api/plugins", data={"id":"pcn-overlay","available":False})
+        self.assertEqual(response.status, 401)
+        self.assertEqual(request.get(self.url + "api/plugins").json(), {})
+        self.page.route(self.url+"api/session",lambda r:r.fulfill(json={"account":{"id":"test","admin":True},"google":True}))
+        self.page.goto(self.url+"#plugins")
+        settings = self.page.get_by_role("article").filter(has_text="Routing")
+        expect(settings.get_by_label("Guest default")).to_be_disabled()
+        expect(settings.get_by_label("Available globally")).to_be_enabled()
+        self.page.once("dialog",lambda d:d.dismiss())
+        self.page.get_by_role("button",name="Disable Park connectors").click()
+        layer = self.page.get_by_role("button",name="Park connectors",exact=True)
+        expect(layer).to_be_visible()
+        self.page.once("dialog",lambda d:d.accept())
+        self.page.get_by_role("button",name="Disable Park connectors").click()
+        expect(layer).to_have_count(0)
+        self.page.once("dialog",lambda d:d.accept())
+        self.page.get_by_role("button",name="Enable Park connectors").click()
+        expect(layer).to_be_visible()
+        self.assertEqual([], self.unexpected)
+
+    def test_plugin_revocation(self):
+        self.page.add_init_script("window.WebSocket = class {constructor(){window.feed=this}}")
+        self.page.goto(self.url)
+        self.page.evaluate("feed.onmessage({data:'{}'})")
+        style = self.page.get_by_label("Map style")
+        style.select_option("dark")
+        layer = self.page.get_by_role("button", name="Park connectors")
+        layer.click(timeout=3000)
+        self.page.evaluate("""feed.onmessage({data:'{"pcn-overlay":{"available":false}}'})""")
+        expect(layer).to_have_count(0)
+        expect(self.page.get_by_role("dialog")).to_have_count(0)
+        self.page.get_by_role("button", name="Plugins", exact=True).click()
+        expect(self.page.get_by_role("dialog")).to_contain_text("suspended")
+        self.page.evaluate("feed.onmessage({data:'{}'})")
+        expect(layer).to_be_visible()
+        expect(style).to_have_value("dark")
+        self.page.get_by_role("button", name="Close panel").click()
+        plan = self.page.get_by_role("button", name="Plan route")
+        plan.click()
+        expect(self.page.get_by_label("Travel mode")).to_be_visible()
+        self.page.evaluate("""feed.onmessage({data:'{"routing":{"available":false}}'})""")
+        expect(plan).to_have_count(0)
+        expect(self.page.get_by_role("dialog")).to_have_count(0)
+        expect(layer).to_be_visible()
+        self.page.evaluate("feed.onmessage({data:'{}'})")
+        expect(plan).to_be_visible()
+        self.assertEqual([], self.unexpected)
 
     def graph_fixture(self, pcn=True):
         import hashlib
@@ -824,21 +875,30 @@ class GuestMap(unittest.TestCase):
             const replacement = {
               id: "notes", name: "Notes", version: "1", permissions: [],
               mount(root, platform) {
-                root.textContent = platform.locate ? "Unexpected location access" : platform.contributions.join(",")
-                return () => {document.title = "Closed"}
+                const stop = platform.subscribe(value => {
+                  const text=document.createTextNode(platform.locate ? "Unexpected location access" : value)
+                  root.append(text)
+                  return () => text.remove()
+                })
+                return () => {stop(); document.title = "Closed"}
               }
             }
-            window.closeWorkspace = openWorkspace(surface, [replacement], "notes", [
+            window.notebook = openWorkspace(surface, [replacement], "notes", [
               {id: "broken", version: "1", dataset: "x", contribute() { throw Error("failed") }},
               {id: "notes-data", version: "1", dataset: "notes", contribute() { return "Notebook" }},
             ])
+            notebook.update(["broken","notes-data"])
             """,
             ),
         )
         self.page.goto(self.url)
         surface = self.page.get_by_role("main")
         expect(surface).to_have_text("Notebook", timeout=1000)
-        self.page.evaluate("closeWorkspace()")
+        self.page.evaluate("notebook.update([])")
+        expect(surface).to_have_text("")
+        self.page.evaluate("notebook.update(['notes-data'])")
+        expect(surface).to_have_text("Notebook")
+        self.page.evaluate("notebook.close()")
         expect(self.page).to_have_title("Closed")
         expect(surface).to_be_empty(timeout=500)
         self.assertEqual(self.tiles, [])

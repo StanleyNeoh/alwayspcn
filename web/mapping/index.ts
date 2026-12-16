@@ -13,7 +13,7 @@ export const mapping: WorkspacePlugin<MapContribution> = {
   name: "Mapping",
   version: "0.1.0",
   permissions: ["location"],
-  mount(surface, { locate, panel, contributions }) {
+  mount(surface, { locate, panel, subscribe }) {
     surface.className = "mapping";
     surface.innerHTML = `
       <div class="map"></div>
@@ -128,14 +128,14 @@ export const mapping: WorkspacePlugin<MapContribution> = {
       }
     };
     mountPlaces(surface, map, panel);
-    const cleanup = contributions.map((plugin) =>
+    const cleanup = subscribe((plugin) =>
       "open" in plugin
         ? mountTool(surface, map, panel, plugin)
         : mountLines(surface, map, panel, plugin),
     );
     return () => {
       active = false;
-      cleanup.forEach((remove) => remove());
+      cleanup();
       pin?.remove();
       map.remove();
     };

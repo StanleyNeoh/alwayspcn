@@ -379,13 +379,23 @@
 .mapping .workspace-panel .places:has(.line-controls) > a {
   min-height: 36px;
 }
+@media (max-width: 840px) {
+  .mapping .line-trigger {
+    bottom: max(
+      calc(80px + env(safe-area-inset-bottom)),
+      calc(var(--credit-height, 0px) + 32px)
+    );
+  }
+}
 .mapping .map-tool {
   position: absolute;
   left: var(--edge);
   bottom: calc(132px + env(safe-area-inset-bottom));
   background: var(--forest);
   color: white;
-  font: 700 15px Manrope, sans-serif;
+  font:
+    700 15px Manrope,
+    sans-serif;
   padding: 0 16px;
   height: 46px;
   border-radius: 14px;
