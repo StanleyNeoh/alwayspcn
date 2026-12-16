@@ -1,7 +1,7 @@
 # 06: Prototype the guest map as a plugin
 
 Triage: ready-for-agent
-Status: open
+Status: resolved
 Type: implementation
 Blocked by: 05
 
@@ -13,8 +13,14 @@ Launch a runnable responsive map through a registered Mapping Plugin so the owne
 
 ## Acceptance criteria
 
-- [ ] Start with a failing browser test for the configured default workspace. Open on Singapore without login or routing initialization. Show attributed tiles, zoom, orientation and permission-aware locate.
-- [ ] Demonstrate replacement with a test workspace using ordinary registration. Keep renderer dependencies out of the shell. Run the slice with fixtures and CI without Airflow.
-- [ ] Provide launch instructions, desktop and phone-sized previews and a short walkthrough. Record feedback or pending review before treating later UI choices as settled.
+- [x] Start with a failing browser test for the configured default workspace. Open on Singapore without login or routing initialization. Show attributed tiles, zoom, orientation and permission-aware locate.
+- [x] Demonstrate replacement with a test workspace using ordinary registration. Keep renderer dependencies out of the shell. Run the slice with fixtures and CI without Airflow.
+- [x] Provide launch instructions, desktop and phone-sized previews and a short walkthrough. Record feedback or pending review before treating later UI choices as settled.
 
 ## Comments
+
+Owner review pending. Pause here before settling layout or implementing later tickets.
+
+## Answer
+
+[Launch instructions, walkthrough and live previews](../../../docs/prototype/README.md) cover the guest map on desktop and phone. The initial browser test failed on missing linked credit in an empty workspace. The registered Mapping Plugin now renders Singapore without Routing. Five synthetic browser scenarios and TypeScript checks pass locally. CI runs the fixture checks independently of Airflow. Public tile availability remains variable.
