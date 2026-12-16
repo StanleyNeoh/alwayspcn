@@ -51,3 +51,78 @@ test("rejects distant, reverse, coincident and disconnected endpoints", () => {
   ).toThrow("connected");
   expect(plan([103.0002, 1], [103.0007, 1]).metres).toBeCloseTo(55);
 });
+
+const choice: Graph = {
+  ...graph,
+  attributes: { schema: "pcn.v1", pcn: false },
+  nodes: { ...graph.nodes, d: [103.001, 1.001] },
+  edges: [
+    ...graph.edges.slice(0, 2),
+    {
+      from: "a",
+      to: "d",
+      metres: 160,
+      modes: ["walking", "cycling"],
+      attributes: { pcn: true },
+    },
+    {
+      from: "d",
+      to: "c",
+      metres: 160,
+      modes: ["walking", "cycling"],
+      attributes: { pcn: true },
+    },
+  ],
+};
+const trip = {
+  origin: choice.nodes.a,
+  destination: choice.nodes.c,
+  mode: "walking" as const,
+};
+test("Prefer PCN takes a longer connector without distorting distance or time", () => {
+  expect(solve(choice, trip).metres).toBe(220);
+  const route = solve(choice, { ...trip, weights: { pcn: 1 } });
+  expect(route.metres).toBe(320);
+  expect(route.score).toBe(160);
+  expect(route.minutes).toBe(4);
+  expect(route.geometry).toEqual([
+    choice.nodes.a,
+    choice.nodes.d,
+    choice.nodes.c,
+  ]);
+});
+test("equal weights reward overlapping evidence, never override access or penalize unknowns", () => {
+  const mixed: Graph = {
+    ...choice,
+    attributes: { schema: "pcn.v1", pcn: false, shelter: null },
+    edges: choice.edges.map((edge) =>
+      edge.from === "a" && edge.to === "d"
+        ? { ...edge, attributes: { pcn: true, shelter: true } }
+        : edge.to === "c" && edge.from === "d"
+          ? { ...edge, attributes: { pcn: null, shelter: null } }
+          : edge,
+    ),
+  };
+  const weighted = { ...trip, weights: { pcn: 1, shelter: 1 } };
+  const route = solve(mixed, weighted);
+  expect(route.metres).toBe(320);
+  expect(route.score).toBe(200);
+  expect(route.segments[1]).toEqual({
+    metres: 160,
+    attributes: { pcn: null, shelter: null },
+  });
+  const avoid = solve(mixed, {
+    ...trip,
+    mode: "cycling",
+    weights: { pcn: -1, shelter: -1 },
+  });
+  expect(avoid.metres).toBe(320);
+  expect(avoid.score).toBe(440);
+});
+test("an unavailable extension is omitted until compatible evidence returns", () => {
+  const request = { ...trip, weights: Object.freeze({ pcn: 1 }) };
+  const unavailable = solve({ ...choice, attributes: undefined }, request);
+  expect(unavailable.omitted).toEqual(["pcn"]);
+  expect(unavailable.score).toBe(220);
+  expect(solve(choice, request).score).toBe(160);
+});

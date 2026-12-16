@@ -2,9 +2,15 @@ import type { Sketch, Point } from "../mapping/contract";
 import type { Mode } from "./graph";
 import { load, type Read } from "./load";
 import { solve } from "./solve";
+import { preferences, explain } from "./preferences";
 import "./planner.css";
 
-export function planner(content: HTMLElement, map: Sketch, read: Read) {
+export function planner(
+  content: HTMLElement,
+  map: Sketch,
+  read: Read,
+  weights: Record<string, number>,
+) {
   content.classList.add("planner");
   content.innerHTML = `
     <h2>Plan route</h2>
@@ -16,6 +22,7 @@ export function planner(content: HTMLElement, map: Sketch, read: Read) {
     <p>Pick a point on the map or use the map centre.</p>
     <div class="endpoints"><button></button><button></button></div>
     <button>Use map centre</button>
+    <div class="preferences"></div>
     <button class="calculate">Calculate route</button>
     <div aria-live="polite"></div>`;
   const [example, start, end, center, calculate] =
@@ -48,6 +55,7 @@ export function planner(content: HTMLElement, map: Sketch, read: Read) {
     choose(active === 0 ? 1 : 0);
     reset();
   }
+  preferences(content.querySelector(".preferences")!, weights, reset);
   mode.onchange = reset;
   start.onclick = () => choose(0);
   end.onclick = () => choose(1);
@@ -83,9 +91,11 @@ export function planner(content: HTMLElement, map: Sketch, read: Read) {
       const route = solve(graph, {
         origin,
         destination,
+        weights,
         mode: mode.value as Mode,
       });
-      map.draw([route.geometry[0], route.geometry.at(-1)!], route.geometry);
+      const markers = [route.geometry[0], route.geometry.at(-1)!];
+      map.draw(markers, route.geometry);
       const { source } = graph;
       const credit = document.createElement("a"),
         licence = document.createElement("a");
@@ -108,6 +118,7 @@ export function planner(content: HTMLElement, map: Sketch, read: Read) {
         (cached ? "Cached graph " : "Graph ") + route.version;
       result.replaceChildren(
         Math.round(route.metres) + " m · About " + route.minutes + " min",
+        explain(route, map, markers),
         details,
         version,
       );

@@ -126,12 +126,13 @@ class GuestMap(unittest.TestCase):
         expect(plan).to_be_visible()
         self.assertEqual([], self.unexpected)
 
-    def graph_fixture(self):
+    def graph_fixture(self, pcn=True):
         import hashlib
         import json
 
         calls = []
         payload = json.dumps({
+            "attributes": {"schema":"pcn.v1","pcn":True} if pcn else None,
             "schema": "routing.v1", "expires": "2099-01-01",
             "nodes": {"a": [103.822176,1.340493],"b":[103.827931,1.341192]},
             "edges": [{"from":"a","to":"b","metres":645,"modes":["walking","cycling"]}],
@@ -164,6 +165,8 @@ class GuestMap(unittest.TestCase):
         expect(dialog).to_contain_text("Trial only")
         expect(dialog).to_contain_text("Test Tracks")
         expect(page.get_by_label("Point 1",exact=True)).to_be_visible()
+        page.get_by_text("Highlight PCN").click()
+        expect(page.get_by_text("Highlight PCN")).to_have_attribute("aria-pressed", "true")
         calculate.click()
         expect(dialog).to_contain_text("Cached")
         page.route("**/api/graph*", lambda r: r.fulfill(status=403))
@@ -173,6 +176,21 @@ class GuestMap(unittest.TestCase):
         page.keyboard.press("Escape")
         expect(page.get_by_label("Point 1",exact=True)).to_have_count(0)
         self.assertEqual(self.unexpected,[])
+
+    def test_missing_pcn(self):
+        self.graph_fixture(pcn=False)
+        page = self.page
+        page.goto(self.url)
+        page.get_by_role("button", name="Plan route").click(timeout=2000)
+        page.get_by_text("Prefer PCN", exact=True).click()
+        page.get_by_text("Use Lornie example").click()
+        page.get_by_text("Calculate route").click()
+        dialog = page.get_by_role("dialog")
+        expect(dialog).to_contain_text("645 m unknown")
+        expect(dialog).to_contain_text("PCN preference skipped", timeout=1000)
+        expect(page.get_by_text("Highlight PCN")).to_have_count(0)
+        expect(page.get_by_role("slider",name="Park connectors")).to_have_value("1")
+        self.assertEqual(self.unexpected, [])
 
     def test_plan_without_maplibre(self):
         self.graph_fixture()
@@ -188,7 +206,7 @@ class GuestMap(unittest.TestCase):
                 const sketch = {
                     center: () => [103.827931,1.341192],
                     select: callback => window.pick = callback,
-                    draw: (points,line) => window.path = line || [],
+                    draw: (points,line,highlight) => {window.path = line || []; window.highlight=highlight},
                     fit: points => window.bounds = points
                 };
                 window.closeTool = tool.open(document.querySelector("main"),sketch);
@@ -198,12 +216,23 @@ class GuestMap(unittest.TestCase):
         page = self.page
         page.goto(self.url)
         self.assertEqual(self.unexpected, [])
+        page.get_by_text("Prefer PCN",exact=True).click(timeout=1500)
+        slider = page.get_by_role("slider",name="Park connectors")
+        expect(slider).to_have_value("1")
         page.evaluate("pick([103.822176,1.340493])")
         page.get_by_text("Use map centre").click()
         page.get_by_text("Calculate route").click()
         expect(page.get_by_role("main")).to_contain_text("645 m")
         self.assertEqual(page.evaluate("window.path"), [[103.822176,1.340493],[103.827931,1.341192]])
         self.assertEqual(page.evaluate("window.bounds"), page.evaluate("window.path"))
+        expect(page.get_by_role("main")).to_contain_text("100% PCN · 0 m unknown")
+        page.get_by_text("Highlight PCN").click()
+        self.assertEqual(page.evaluate("window.highlight"), [page.evaluate("window.path")])
+        slider.press("Home")
+        expect(slider).to_have_value("-1")
+        self.assertEqual(page.evaluate("window.path"), [])
+        page.get_by_text("Neutral",exact=True).click()
+        expect(slider).to_have_value("0")
         page.evaluate("closeTool()")
         self.assertEqual(page.evaluate("window.path"), [])
         self.assertEqual(self.unexpected, [])
