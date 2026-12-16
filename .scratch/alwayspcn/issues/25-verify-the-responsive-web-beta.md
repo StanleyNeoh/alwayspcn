@@ -1,7 +1,7 @@
 # 25: Verify the responsive web beta
 
 Triage: ready-for-agent
-Status: open
+Status: claimed
 Type: verification
 Blocked by: 07, 09, 13, 16, 17, 18, 19
 

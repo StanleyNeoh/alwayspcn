@@ -1,3 +1,4 @@
+import type { SavedItem } from "./saved";
 import type { Pool } from "pg";
 
 export async function accountDocuments(pool: Pool) {
@@ -5,6 +6,13 @@ export async function accountDocuments(pool: Pool) {
     "CREATE TABLE IF NOT EXISTS account_documents (account TEXT NOT NULL, key TEXT NOT NULL, value JSONB NOT NULL, PRIMARY KEY(account,key))",
   );
   return {
+    async listSaved(account: string): Promise<SavedItem[]> {
+      const { rows } = await pool.query(
+        "SELECT value FROM account_documents WHERE account=$1 AND key LIKE $2 ORDER BY value->>'name'",
+        [account, "saved:%"],
+      );
+      return rows.map((row) => row.value);
+    },
     async read(account: string, key: string): Promise<unknown> {
       const { rows } = await pool.query(
         "SELECT value FROM account_documents WHERE account=$1 AND key=$2",

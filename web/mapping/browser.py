@@ -13,6 +13,68 @@ from playwright.sync_api import sync_playwright, expect
 
 
 class GuestMap(unittest.TestCase):
+    def test_interrupted(self):
+        calls = self.graph_fixture()
+        page = self.page
+        page.goto(self.url)
+        plan = page.get_by_role("button",name="Plan route")
+        plan.click()
+        example = page.get_by_text("Use Lornie example")
+        example.click()
+        run = page.get_by_text("Calculate route")
+        run.click()
+        dialog = page.get_by_role("dialog")
+        expect(dialog).to_contain_text("645 m")
+        # Simulate a tab lost midway through checking the cached graph.
+        page.evaluate("() => { crypto.subtle.digest = () => new Promise(() => {}) }")
+        run.click()
+        expect(dialog).to_contain_text("Checking routing graph", timeout=1500)
+        page.reload()
+        plan.click()
+        expect(page.get_by_text("Local calculation was interrupted", exact=False)).to_be_visible(timeout=1000)
+        expect(page.get_by_label("Calculate on server")).not_to_be_checked()
+        self.assertEqual(len(calls),2)
+        example.click()
+        page.get_by_text("Retry on device").click(timeout=1500)
+        expect(dialog).to_contain_text("Cached")
+        self.assertEqual(len(calls),3)
+
+    def test_execution(self):
+        page = self.page
+        calls = []
+        def offline(route):
+            calls.append((route.request.method,route.request.url))
+            route.abort()
+        page.route("**/api/graph*", offline)
+        page.goto(self.url)
+        plan = page.get_by_role("button",name="Plan route")
+        plan.click()
+        option = page.get_by_label("Calculate on server")
+        expect(option).not_to_be_checked(timeout=1000)
+        option.check()
+        page.reload()
+        plan.click()
+        expect(option).to_be_checked()
+        page.get_by_text("Use Lornie example").click()
+        run = page.get_by_text("Calculate route")
+        run.click()
+        expect(page.get_by_role("dialog")).to_contain_text("Server unavailable", timeout=2000)
+        self.assertEqual(calls,[("POST",self.url+"api/graph")])
+        option.uncheck()
+        page.route(self.url+"api/session", lambda r:r.fulfill(json={"account":{"id":"member","admin":False},"google":True}))
+        page.reload()
+        plan.click()
+        expect(option).not_to_be_checked()
+        option.check()
+        page.reload()
+        plan.click()
+        expect(option).to_be_checked()
+        option.uncheck()
+        page.get_by_text("Use Lornie example").click()
+        run.click()
+        expect(page.get_by_role("dialog")).to_contain_text("Graph unavailable")
+        self.assertEqual([method for method,_ in calls],["POST","GET"])
+
     def test_rainfall(self):
         self.assertEqual(self.page.request.get(self.url+"api/rainfall").status, 403)
         page = self.page
@@ -154,6 +216,90 @@ class GuestMap(unittest.TestCase):
             )
         self.unexpected.append(url)
         route.abort()
+
+    def test_saved(self):
+        page = self.page
+        page.add_init_script("window.WebSocket = class {constructor(){window.feed=this;setTimeout(()=>this.onmessage({data:'{}'}),0)}}")
+        page.set_default_timeout(5000)
+        button = lambda name: page.get_by_role("button", name=name, exact=True)
+        session = {"account": None, "google": True}
+        page.route(self.url+"api/session",lambda r:r.fulfill(json=session))
+        page.goto(self.url)
+        button("Plan route").click()
+        button("Use Lornie example").click()
+        button("Prefer PCN").click()
+        button("Save profile").click()
+        button("Cancel").click()
+        expect(page.get_by_role("slider")).to_have_value("1")
+        expect(button("Calculate route")).to_be_enabled()
+        items = {}
+        def saved(route):
+            account = route.request.headers["x-account"]
+            objects = items.setdefault(account, {})
+            if route.request.method == "PUT":
+                item = route.request.post_data_json
+                objects[item["id"]] = item
+            route.fulfill(json=list(objects.values()))
+        page.route(self.url+"api/saved", saved)
+        session["account"] = {"id":"first", "admin":False}
+        page.reload()
+        expect(page.locator(".signed-in")).to_be_visible()
+        button("Plan route").click()
+        button("Prefer PCN").click()
+        def keep(label, name):
+            page.once("dialog",lambda d:d.accept(name))
+            with page.expect_response(lambda r:r.url.endswith("api/saved") and r.request.method=="PUT"):
+                button(label).click()
+        keep("Save profile","Green")
+        button("Saved").click()
+        keep("Rename","Parks")
+        expect(button("Parks")).to_be_visible()
+        keep("Duplicate","Weekend")
+        page.reload()
+        expect(page.locator(".signed-in")).to_be_visible()
+        button("Saved").click()
+        page.set_viewport_size({"width":390,"height":844})
+        button("Weekend").click()
+        button("Use Lornie example").click()
+        button("Add waypoint").click()
+        button("Use map centre").click()
+        page.get_by_label("Travel mode").select_option("cycling")
+        keep("Save route","Ride")
+        button("Search places").click()
+        button("East Coast Park").click()
+        keep("Save place","Beach")
+        button("Saved").click()
+        page.evaluate("""feed.onmessage({data:'{"routing":{"available":false}}'})""")
+        expect(button("Ride")).to_have_count(0)
+        expect(button("Beach")).to_be_visible()
+        page.evaluate("feed.onmessage({data:'{}'})")
+        expect(button("Ride")).to_be_visible()
+        button("Beach").click()
+        expect(page.get_by_role("heading",name="East Coast Park")).to_be_visible()
+        button("Saved").click()
+        button("Map").click()
+        button("Plugins").click()
+        button("Plan route").click()
+        page.get_by_label("Calculate on server").check()
+        button("Saved").click()
+        button("Ride").click()
+        expect(page.get_by_label("Calculate on server")).to_be_checked()
+        expect(page.get_by_label("Travel mode")).to_have_value("cycling")
+        expect(button("Remove waypoint 1")).to_be_visible()
+        expect(page.get_by_role("slider")).to_have_value("1")
+        page.route(self.url+"api/auth/sign-out",lambda r:r.fulfill(json={}))
+        button("Account").click()
+        session["account"] = None
+        button("Log out").click()
+        expect(button("Saved")).to_be_visible()
+        button("Plan route").click()
+        expect(page.get_by_role("slider")).to_have_value("0")
+        session["account"] = {"id":"second","admin":False}
+        page.reload()
+        expect(page.locator(".signed-in")).to_be_visible()
+        button("Saved").click()
+        expect(page.get_by_role("dialog")).to_contain_text("Nothing saved")
+        self.assertEqual([], self.unexpected)
 
     def test_account_workspace(self):
         page = self.page
@@ -731,6 +877,13 @@ class GuestMap(unittest.TestCase):
         self.page.get_by_role("button", name="Close panel").click()
         expect(self.page.get_by_role("dialog")).to_have_count(0)
         self.assertEqual([], self.unexpected)
+
+    def test_map_destination_keeps_camera(self):
+        self.page.goto(self.url + "#place=West%20Coast%20Park")
+        self.page.get_by_role("button", name="Map",exact=True).click()
+        self.page.get_by_role("button", name="Search places").click()
+        href = self.page.get_by_role("link", name="Map link").get_attribute("href")
+        self.assertTrue(href.endswith(",15.00"), href)
 
     def test_replace_place_keeps_camera(self):
         self.page.goto(self.url + "#place=West%20Coast%20Park")

@@ -1,4 +1,5 @@
 import type { Point } from "./contract";
+import type { Saved } from "../saved";
 import { mapLink as viewLink, restoreView } from "./view";
 import { Marker, type Map } from "maplibre-gl";
 import type { Panel } from "../panel";
@@ -96,7 +97,7 @@ function photonResults(features: unknown[]) {
   return places;
 }
 
-export function mountPlaces(surface: HTMLElement, map: Map, panel: Panel) {
+export function mountPlaces(surface: HTMLElement, map: Map, panel: Panel, saved: Saved) {
   type Action = {
     label(at: Point): string | undefined;
     open(trigger: HTMLElement, at: Point): void;
@@ -176,7 +177,10 @@ export function mountPlaces(surface: HTMLElement, map: Map, panel: Panel) {
       const heading = content.querySelector("h2")!;
       heading.textContent = place.name;
       content.querySelector("p")!.textContent = place.source;
-      content.querySelector("small")!.textContent = [place.detail, coordinates(place)]
+      content.querySelector("small")!.textContent = [
+        place.detail,
+        coordinates(place),
+      ]
         .filter(Boolean)
         .join(" · ");
       if (place.source === "Photon")
@@ -201,6 +205,10 @@ export function mountPlaces(surface: HTMLElement, map: Map, panel: Panel) {
         button.onclick = () => action.open(trigger, place.center);
         options.append(button);
       }
+      const save = document.createElement("button");
+      save.textContent = "Save place";
+      save.onclick = () => saved.save("Place", place.name, place);
+      content.append(save);
       heading.focus();
       pin = new Marker({ color: "#004e40" }).setLngLat(place.center).addTo(map);
       pin.getElement().ariaLabel = "Selected place";
@@ -228,7 +236,10 @@ export function mountPlaces(surface: HTMLElement, map: Map, panel: Panel) {
       item.textContent = place.name;
       if (place.detail || showCoordinates) {
         const detail = document.createElement("small");
-        detail.textContent = [place.detail, showCoordinates && coordinates(place)]
+        detail.textContent = [
+          place.detail,
+          showCoordinates && coordinates(place),
+        ]
           .filter(Boolean)
           .join(" · ");
         item.append(detail);
@@ -247,6 +258,21 @@ export function mountPlaces(surface: HTMLElement, map: Map, panel: Panel) {
     });
     if (placeToShow) inspect(placeToShow);
   }
+  saved.register("Place", (value) => {
+    const place = value as Place;
+    const p = place.center;
+    if (
+      typeof place.name !== "string" ||
+      typeof place.source !== "string" ||
+      !Array.isArray(p) ||
+      p.length !== 2 ||
+      !p.every(Number.isFinite) ||
+      Math.abs(p[0]) > 180 ||
+      Math.abs(p[1]) > 90
+    )
+      throw Error();
+    open(place);
+  });
   trigger.onclick = () => open();
   const params = new URLSearchParams(location.hash.slice(1));
   restoreView(map, params);

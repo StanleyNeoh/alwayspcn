@@ -1,7 +1,7 @@
 # 26: Run shared workflows on native clients
 
 Triage: ready-for-agent
-Status: open
+Status: claimed
 Type: implementation
 Blocked by: 06, 15, 20
 

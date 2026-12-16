@@ -1,7 +1,9 @@
+import type { Trip } from "./index";
+import type { Saved } from "../saved";
 import type { Sketch, Point } from "../mapping/contract";
 import type { Mode } from "./graph";
-import { load, type Read } from "./load";
-import { alternatives } from "./solve";
+import { type Read } from "./load";
+import { execute, consent, optIn, interrupted, dismiss } from "./execution";
 import { preferences, explain } from "./preferences";
 import "./planner.css";
 
@@ -10,12 +12,19 @@ export function planner(
   map: Sketch,
   read: Read,
   weights: Record<string, number>,
+  saved: Saved,
+  initial?: Trip,
   end?: Point,
 ) {
   content.classList.add("planner");
   content.innerHTML = `
     <h2>Plan route</h2>
-    <p>On this device · Lornie trial only</p>
+    <p>Lornie trial only</p>
+    <div class="recovery" hidden>
+      <p>Local calculation was interrupted. Choose your stops again to retry, opt into server calculation or continue using the map.</p>
+    </div>
+    <label><input type="checkbox"> Calculate on server</label>
+    <small>Off by default. Sends stops and preferences to AlwaysPCN for this calculation only. Choice saved on this device.</small>
     <div class="route-options">
       <select aria-label="Travel mode" autofocus><option value="walking">Walking</option><option value="cycling">Cycling</option></select>
       <button>Use Lornie example</button>
@@ -33,13 +42,52 @@ export function planner(
       </select>
     </label>
     <button class="calculate">Calculate route</button>
+    <button hidden>Cancel calculation</button>
     <div aria-live="polite"></div>`;
-  const [example, add, center, calculate] = content.querySelectorAll("button");
+  const [example, add, center, calculate, cancel] =
+    content.querySelectorAll("button");
   const mode = content.querySelector("select")!;
   const result = content.querySelector<HTMLElement>("[aria-live]")!;
   const points: (Point | undefined)[] = [undefined, end];
+  const saveRoute = document.createElement("button");
+  saveRoute.textContent = "Save route";
+  if (saved) calculate.after(saveRoute);
   let active = 0;
   let controller: AbortController | undefined;
+  const server = content.querySelector("input")!;
+  server.checked = consent();
+  const recovery = content.querySelector<HTMLElement>(".recovery")!;
+  recovery.hidden = !interrupted();
+  cancel.hidden = recovery.hidden;
+  function updateLabel() {
+    calculate.textContent =
+      !server.checked && !recovery.hidden
+        ? "Retry on device"
+        : "Calculate route";
+  }
+  updateLabel();
+  cancel.onclick = () => {
+    dismiss();
+    cancel.hidden = recovery.hidden = true;
+    updateLabel();
+    reset();
+  };
+  server.onchange = () => {
+    reset();
+    updateLabel();
+    if (!optIn(server.checked)) {
+      server.checked = consent();
+      result.textContent = "Cannot save routing choice. Check browser storage.";
+    }
+  };
+  function syncConsent() {
+    if (server.checked && !consent()) {
+      server.checked = false;
+      updateLabel();
+      reset();
+    }
+  }
+  window.addEventListener("storage", syncConsent);
   const endpoints = content.querySelector<HTMLElement>(".endpoints")!;
   function choose(index: number) {
     active = index;
@@ -97,6 +145,7 @@ export function planner(
     controller?.abort();
     result.replaceChildren();
     add.disabled = !points[0];
+    saveRoute.disabled = !points[0] || !points.at(-1);
     calculate.disabled = !points[0] || !points.at(-1);
     map.draw(points);
   }
@@ -110,6 +159,10 @@ export function planner(
     render(active === 0 ? points.length - 1 : 0);
   }
   preferences(content.querySelector(".preferences")!, weights, reset);
+  const saveProfile = document.createElement("button");
+  saveProfile.textContent = "Save profile";
+  saveProfile.onclick = () => saved.save("Profile", "My profile", { weights });
+  if (saved) content.querySelector(".preferences")!.append(saveProfile);
   const tolerance = content.querySelector<HTMLSelectElement>(".tolerance")!;
   tolerance.onchange = reset;
   mode.onchange = reset;
@@ -125,12 +178,29 @@ export function planner(
     map.fit(sample);
   };
   map.select(pick);
+  saveRoute.onclick = () =>
+    saved.save("Route", "My route", {
+      points,
+      weights,
+      mode: mode.value,
+      tolerance: tolerance.value,
+    });
+  if (initial) {
+    points.splice(0, points.length, ...initial.points);
+    mode.value = initial.mode;
+    tolerance.value = initial.tolerance;
+    map.fit(initial.points);
+  }
   render(0);
   calculate.onclick = async () => {
     const origin = points[0],
       destination = points.at(-1);
     const waypoints = points.slice(1, -1).filter((p): p is Point => !!p);
     if (!origin || !destination) return;
+    if (!recovery.hidden) dismiss();
+    recovery.hidden = true;
+    updateLabel();
+    cancel.hidden = false;
     calculate.disabled = true;
     controller = new AbortController();
     const { signal } = controller;
@@ -141,16 +211,22 @@ export function planner(
       result.scrollIntoView({ block: "nearest" });
     }
     try {
-      const { graph, cached } = await load(read, signal, show);
+      const { graph, cached, routes } = await execute(
+        read,
+        {
+          tolerance: Number(tolerance.value),
+          origin,
+          waypoints,
+          destination,
+          weights,
+          mode: mode.value as Mode,
+        },
+        signal,
+        show,
+        server.checked,
+      );
       if (signal.aborted) return;
-      const routes = alternatives(graph, {
-        tolerance: Number(tolerance.value),
-        origin,
-        waypoints,
-        destination,
-        weights,
-        mode: mode.value as Mode,
-      });
+      cancel.hidden = true;
       const { source } = graph;
       const credit = document.createElement("a"),
         licence = document.createElement("a");
@@ -216,6 +292,7 @@ export function planner(
   };
   return () => {
     controller?.abort();
+    window.removeEventListener("storage", syncConsent);
     map.draw([]);
   };
 }

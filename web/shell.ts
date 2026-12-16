@@ -1,18 +1,45 @@
+import { savedObjects, type Saved } from "./saved";
 import { createPanel, type Panel } from "./panel";
 export interface DatasetPlugin<T> {
   id: string;
   version: string;
   dataset: string;
   contribute(
-    read: (params: URLSearchParams, signal: AbortSignal) => Promise<Response>,
+    read: (
+      params: URLSearchParams,
+      signal: AbortSignal,
+      body?: unknown,
+    ) => Promise<Response>,
+    saved: Saved,
+    launch: () => void,
   ): T;
 }
 
-function activate<T>(plugin: DatasetPlugin<T>) {
-  return plugin.contribute((params, signal) =>
-    fetch("./api/" + encodeURIComponent(plugin.dataset) + "?" + params, {
-      signal,
-    }),
+function activate<T>(
+  plugin: DatasetPlugin<T>,
+  saved: Saved,
+  launch: () => void,
+) {
+  return plugin.contribute(
+    (params, signal, body) =>
+      fetch(
+        "./api/" +
+          encodeURIComponent(plugin.dataset) +
+          (body === undefined ? "?" + params : ""),
+        {
+          ...(body === undefined
+            ? {}
+            : {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(body),
+                redirect: "error" as const,
+              }),
+          signal,
+        },
+      ),
+    saved,
+    launch,
   );
 }
 
@@ -28,6 +55,7 @@ type Mount<T> = (
   preferences: Preferences,
 ) => () => void;
 interface Platform<T> {
+  saved: Saved;
   preferences: Preferences;
   subscribe(mount: Mount<T>): () => void;
   panel: Panel;
@@ -48,6 +76,7 @@ export interface WorkspacePlugin<T = never> {
   id: string;
   name: string;
   version: string;
+  destination?: string;
   permissions: readonly "location"[];
   mount(surface: HTMLElement, platform: Platform<T>): () => void;
 }
@@ -87,6 +116,7 @@ export function openWorkspace<T>(
     for (const [key, dispose] of mounted) {
       if (enabled.includes(key)) continue;
       mounted.delete(key);
+      saved.remove(key);
       buttons.get(key)?.remove();
       buttons.delete(key);
       listeners.delete(key);
@@ -103,7 +133,11 @@ export function openWorkspace<T>(
           const trigger = document.createElement("button");
           mounted.set(
             plugin.id,
-            render(activate(plugin), trigger, preferences(plugin.id)),
+            render(
+              activate(plugin, saved.scope(plugin.id), () => trigger.click()),
+              trigger,
+              preferences(plugin.id),
+            ),
           );
           buttons.set(plugin.id, trigger);
           shortcuts.append(trigger);
@@ -112,7 +146,10 @@ export function openWorkspace<T>(
         }
       }
   }
+  const panel = createPanel(root);
+  const saved = savedObjects(panel);
   const platform: Platform<T> = {
+    saved: saved.scope(id),
     preferences: preferences(id),
     subscribe(mount) {
       render = mount;
@@ -121,7 +158,7 @@ export function openWorkspace<T>(
         render = undefined;
       };
     },
-    panel: createPanel(root),
+    panel,
   };
   if (workspace.permissions.includes("location") && navigator.geolocation) {
     platform.locate = locate;
@@ -131,6 +168,8 @@ export function openWorkspace<T>(
   root.append(shortcuts);
   return {
     update,
+    saved,
+    destination: workspace.destination,
     restore(values: Record<string, Settings>, persist: () => void) {
       settings = { ...settings, ...values };
       save = persist;

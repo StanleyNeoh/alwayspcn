@@ -13,7 +13,17 @@ export function launch(workspace: ReturnType<typeof openWorkspace>) {
   const content = document.createElement("section");
   content.className = "library";
   content.ariaLabel = "Plugins";
-  document.querySelector("main")!.firstElementChild!.append(trigger);
+  const nav = document.createElement("nav");
+  nav.className = "destinations";
+  nav.ariaLabel = "Workspace";
+  const home = document.createElement("button");
+  home.textContent = workspace.destination ?? "Workspace";
+  home.onclick = () => workspace.panel.close("replace");
+  const saved = document.createElement("button");
+  saved.textContent = "Saved";
+  saved.onclick = () => workspace.saved.open(saved);
+  nav.append(home, trigger, saved);
+  document.querySelector("main")!.firstElementChild!.append(nav);
   let flags: Flags | undefined;
   let choices: Choices | undefined;
   let failed = false;
@@ -68,6 +78,9 @@ export function launch(workspace: ReturnType<typeof openWorkspace>) {
     const required = catalog.filter((p) => p.workspace).map((p) => p.id);
     const active = access.active([...new Set([...required, ...state.enabled])]);
     workspace.update(active);
+    workspace.saved.configure(user?.id, () => {
+      void showAccount("Sign in to save and reopen items across devices.");
+    });
     const overflow = document.createElement("div");
     overflow.className = "overflow";
     content.append(status, overflow);

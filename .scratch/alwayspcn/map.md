@@ -92,3 +92,5 @@ Use the first open, unclaimed issue whose blockers are resolved. Claim it before
 - [21 · Restore workspace choices across devices](issues/21-restore-workspace-choices-across-devices.md) — [Account workspace](../../../web/accounts.md) restores settings, plugin choices and ordered pins at login or reload.
 - [18 · Visit ordered waypoints](issues/18-visit-ordered-waypoints.md) — Ordered stops support backtracking and leg-specific errors without losing inputs.
 - [23 · Deliver a second data-backed plugin](issues/23-deliver-a-second-data-backed-plugin.md) — [Rainfall](../../../web/weather/README.md) is an account-only optional point layer with five-minute request spacing per process.
+- [19 · Recover from interrupted routing and opt into server calculation](issues/19-recover-from-interrupted-routing-and-opt-into-server-calculation.md) — [Calculation and recovery](../../../web/routing/README.md) support device consent and interruption detection with browser storage.
+- [22 · Save and recover plugin objects](issues/22-save-and-recover-plugin-objects.md) — Saved objects and profiles require account and plugin authorization.

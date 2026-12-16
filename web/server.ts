@@ -4,11 +4,10 @@ import { authPool, sessions } from "./sessions";
 import { handlers } from "./handlers";
 import { accountDocuments } from "./documents";
 import { workspaceAPI } from "./workspace-api";
-const workspace = workspaceAPI(
-  sessions,
-  authPool ? await accountDocuments(authPool) : undefined,
-  availability.flags,
-);
+import { savedAPI } from "./saved-api";
+const documents = authPool ? await accountDocuments(authPool) : undefined;
+const saved = savedAPI(sessions, documents, availability.flags);
+const workspace = workspaceAPI(sessions, documents, availability.flags);
 const build = await Bun.build({
   entrypoints: ["guest.ts", ...new Bun.Glob("*/*.worker.ts").scanSync(".")],
   naming: "[name].[ext]",
@@ -38,6 +37,7 @@ const server = Bun.serve({
   },
   async fetch(request, server) {
     const url = new URL(request.url);
+    if (url.pathname === "/api/saved") return saved(request);
     if (url.pathname === "/api/workspace") return workspace(request);
     if (url.pathname === "/api/plugins") {
       if (request.method === "GET" && server.upgrade(request)) return;
@@ -64,15 +64,21 @@ const server = Bun.serve({
         Response.json(user),
       );
     const handler = handlers.find((h) => url.pathname === "/api/" + h.id);
-    if (handler)
-      return request.method === "GET"
-        ? availability.serve(
-            !!(await sessions.account(request)),
-            handler.plugin,
-            handler.dataset,
-            () => handler.get(url.searchParams),
-          )
-        : new Response(null, { status: 405 });
+    if (handler) {
+      const serve =
+        request.method === "GET"
+          ? () => handler.get(url.searchParams)
+          : request.method === "POST" && handler.post
+            ? () => handler.post!(request)
+            : undefined;
+      if (!serve) return new Response(null, { status: 405 });
+      return availability.serve(
+        !!(await sessions.account(request)),
+        handler.plugin,
+        handler.dataset,
+        serve,
+      );
+    }
     const file = files.get(url.pathname);
     return file
       ? new Response(file, { headers: { "Cache-Control": "no-store" } })

@@ -12,9 +12,10 @@ import type { WorkspacePlugin } from "../shell";
 export const mapping: WorkspacePlugin<MapContribution> = {
   id: "mapping",
   name: "Mapping",
+  destination: "Map",
   version: "0.1.0",
   permissions: ["location"],
-  mount(surface, { locate, panel, subscribe, preferences }) {
+  mount(surface, { locate, panel, subscribe, preferences, saved }) {
     surface.className = "mapping";
     surface.innerHTML = `
       <div class="map"></div>
@@ -150,7 +151,7 @@ export const mapping: WorkspacePlugin<MapContribution> = {
         button.disabled = false;
       }
     };
-    const register = mountPlaces(surface, map, panel);
+    const register = mountPlaces(surface, map, panel, saved);
     const cleanup = subscribe((plugin, trigger, settings) =>
       "open" in plugin
         ? mountTool(trigger, map, panel, plugin, register)
