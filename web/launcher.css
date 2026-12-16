@@ -1,0 +1,61 @@
+.plugin-launch {
+  position: absolute;
+  left: calc(var(--edge) + env(safe-area-inset-left));
+  top: calc(var(--edge) + 70px + env(safe-area-inset-top));
+  border: 0;
+  border-radius: 14px;
+  box-shadow: var(--lift);
+  color: inherit;
+  background: white;
+  padding: 0 15px;
+  min-height: 44px;
+  font:
+    700 14px Manrope,
+    sans-serif;
+  cursor: pointer;
+}
+@media (max-width: 720px) {
+  .plugin-launch {
+    top: calc(var(--edge) + 124px + env(safe-area-inset-top));
+  }
+}
+.library {
+  font:
+    600 14px/1.5 Manrope,
+    sans-serif;
+  h2 {
+    margin: 0 0 16px;
+  }
+  article {
+    border-top: 1px solid #d6e6e0;
+    padding: 14px 0;
+  }
+  h3,
+  p {
+    margin: 0 0 6px;
+  }
+  p {
+    color: #43685f;
+  }
+  summary,
+  label {
+    cursor: pointer;
+    display: block;
+    padding-block: 10px;
+  }
+  summary {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  input {
+    accent-color: var(--forest);
+    width: 18px;
+    height: 18px;
+    vertical-align: middle;
+  }
+}
+.mapping .library button {
+  padding-inline: 14px;
+  background: #e6f7ee;
+  color: var(--forest);
+}

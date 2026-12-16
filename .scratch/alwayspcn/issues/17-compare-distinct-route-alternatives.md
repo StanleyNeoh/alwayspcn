@@ -1,7 +1,7 @@
 # 17: Compare distinct route alternatives
 
 Triage: ready-for-agent
-Status: open
+Status: resolved
 Type: implementation
 Blocked by: 16
 
@@ -13,8 +13,12 @@ Let a planner choose a score tolerance and compare up to three materially differ
 
 ## Acceptance criteria
 
-- [ ] Always include an optimum. At best score 100 and tolerance 20 percent include 120 and exclude 121.
-- [ ] Suppress near-duplicates using measured overlap criteria. Return fewer options if needed. Apply no distance cap.
-- [ ] Selecting a result updates the geometry and comparison details while preserving preferences.
+- [x] Always include an optimum. At best score 100 and tolerance 20 percent include 120 and exclude 121.
+- [x] Suppress near-duplicates using measured overlap criteria. Return fewer options if needed. Apply no distance cap.
+- [x] Selecting a result updates the geometry and comparison details while preserving preferences.
 
 ## Comments
+
+## Answer
+
+[Route comparison](../../../web/routing/README.md) uses an inclusive tolerance and provisional 80% shared-distance cutoff. Eight solver and three browser checks passed. Simple-path enumeration is limited to the small trial.

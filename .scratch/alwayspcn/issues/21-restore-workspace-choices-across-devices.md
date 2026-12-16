@@ -1,7 +1,7 @@
 # 21: Restore workspace choices across devices
 
 Triage: ready-for-agent
-Status: open
+Status: claimed
 Type: implementation
 Blocked by: 09, 20
 

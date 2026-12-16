@@ -2,6 +2,11 @@ import { routing } from "./routing";
 import { pcn } from "./pcn";
 import { openWorkspace } from "./shell";
 import { mapping } from "./mapping";
+import { launch } from "./launcher";
 
-openWorkspace(document.querySelector("main")!, [mapping], "mapping", [pcn, routing]);
-import "./account";
+launch(
+  openWorkspace(document.querySelector("main")!, [mapping], "mapping", [
+    pcn,
+    routing,
+  ]),
+);

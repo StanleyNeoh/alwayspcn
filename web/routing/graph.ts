@@ -3,7 +3,13 @@ export interface Graph {
   version: string;
   schema: "routing.v1";
   nodes: Record<string, [number, number]>;
-  edges: { from: string; to: string; metres: number; modes: Mode[] }[];
+  edges: {
+    from: string;
+    to: string;
+    metres: number;
+    modes: Mode[];
+    attributes?: Record<string, boolean | null>;
+  }[];
   source: {
     attribution: string;
     sourceUrl: string;
@@ -14,16 +20,28 @@ export interface Graph {
   };
   warning: string;
   expires: string;
-  attributes?: { schema: "pcn.v1"; pcn: boolean };
+  attributes?: {
+    schema: "pcn.v1";
+    pcn: boolean | null;
+    shelter?: boolean | null;
+  };
 }
 
 export async function decodeGraph(raw: string): Promise<Graph> {
   const { version, payload } = JSON.parse(raw);
-  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(payload));
-  const digest = Array.from(new Uint8Array(bytes), n => n.toString(16).padStart(2, "0")).join("");
+  const bytes = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(payload),
+  );
+  const digest = Array.from(new Uint8Array(bytes), (n) =>
+    n.toString(16).padStart(2, "0"),
+  ).join("");
   if (digest !== version) throw new Error("Graph integrity check failed");
   const graph = JSON.parse(payload);
-  if (graph.schema !== "routing.v1" || !(Date.parse(graph.expires) > Date.now()))
+  if (
+    graph.schema !== "routing.v1" ||
+    !(Date.parse(graph.expires) > Date.now())
+  )
     throw new Error("Graph incompatible or expired");
   if (graph.attributes?.schema !== "pcn.v1") delete graph.attributes;
   return { ...graph, version };

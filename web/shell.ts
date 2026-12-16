@@ -17,7 +17,7 @@ function activate<T>(plugin: DatasetPlugin<T>) {
 }
 
 interface Platform<T> {
-  contributions: readonly T[];
+  subscribe(mount: (plugin: T) => () => void): () => void;
   panel: Panel;
   locate?: () => Promise<GeolocationCoordinates>;
 }
@@ -49,15 +49,36 @@ export function openWorkspace<T>(
   const workspace = plugins.find((plugin) => plugin.id === id);
   if (!workspace) throw new Error(`Unknown workspace: ${id}`);
   const root = document.createElement("div");
-  const platform: Platform<T> = {
-    contributions: contributions.flatMap((plugin) => {
+  const mounted = new Map<string, () => void>();
+  let render: ((plugin: T) => () => void) | undefined;
+  function update(enabled: string[]) {
+    for (const [key, dispose] of mounted) {
+      if (enabled.includes(key)) continue;
+      mounted.delete(key);
       try {
-        return [activate(plugin)];
+        dispose();
       } catch {
-        console.warn("Dataset plugin unavailable", plugin.id);
-        return [];
+        console.warn("Plugin cleanup failed", key);
       }
-    }),
+    }
+    if (render)
+      for (const plugin of contributions) {
+        if (!enabled.includes(plugin.id) || mounted.has(plugin.id)) continue;
+        try {
+          mounted.set(plugin.id, render(activate(plugin)));
+        } catch {
+          console.warn("Plugin unavailable", plugin.id);
+        }
+      }
+  }
+  const platform: Platform<T> = {
+    subscribe(mount) {
+      render = mount;
+      return () => {
+        update([]);
+        render = undefined;
+      };
+    },
     panel: createPanel(root),
   };
   if (workspace.permissions.includes("location") && navigator.geolocation) {
@@ -65,9 +86,13 @@ export function openWorkspace<T>(
   }
   surface.replaceChildren(root);
   const unmount = workspace.mount(root, platform);
-  return () => {
-    platform.panel.close();
-    unmount();
-    root.remove();
+  return {
+    update,
+    panel: platform.panel,
+    close() {
+      platform.panel.close();
+      unmount();
+      root.remove();
+    },
   };
 }

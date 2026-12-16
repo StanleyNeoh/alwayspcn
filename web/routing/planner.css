@@ -4,6 +4,7 @@
     flex-wrap: wrap;
     gap: 6px;
   }
+  .comparison button,
   .endpoints button {
     display: block;
     width: 100%;
@@ -39,5 +40,20 @@
   }
   a {
     text-decoration: underline;
+  }
+}
+.workspace-panel .planner .preferences {
+  margin-block: 8px;
+  input {
+    display: block;
+    width: 100%;
+    margin: 0;
+    accent-color: #004e40;
+    min-height: 32px;
+  }
+  .scale {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
   }
 }

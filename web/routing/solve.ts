@@ -1,8 +1,12 @@
 import type { Graph, Mode } from "./graph";
 
+import { attributes, score, type Weights } from "./profile";
+
 type Point = [number, number];
 export interface Request {
   mode: Mode;
+  weights?: Weights;
+  tolerance?: number;
   origin: Point;
   destination: Point;
 }
@@ -49,7 +53,10 @@ function snap(nodes: Graph["nodes"], edges: Edge[], input: Point, id: string) {
   return id;
 }
 
-export function solve(graph: Graph, { mode, origin, destination }: Request) {
+export function alternatives(
+  graph: Graph,
+  { mode, origin, destination, weights = {}, tolerance = 0 }: Request,
+) {
   const nodes = { ...graph.nodes };
   const edges = graph.edges
     .filter((e) => e.modes.includes(mode))
@@ -57,43 +64,75 @@ export function solve(graph: Graph, { mode, origin, destination }: Request) {
   const start = snap(nodes, edges, origin, "@start");
   const end = snap(nodes, edges, destination, "@end");
   if (start === end) throw new Error("Choose different points along the path.");
-  const pending = new Set(Object.keys(nodes));
-  const distance = new Map([[start, 0]]);
-  const previous = new Map<string, string>();
-  while (pending.size) {
-    let current,
-      best = Infinity;
-    for (const node of pending) {
-      const cost = distance.get(node) ?? Infinity;
-      if (cost < best) {
-        current = node;
-        best = cost;
-      }
-    }
-    if (current === undefined) break;
-    pending.delete(current);
-    if (current === end) {
-      const geometry = [nodes[end]];
-      for (let node = end; node !== start;) {
-        node = previous.get(node)!;
-        geometry.unshift(nodes[node]);
-      }
-      return {
-        geometry,
-        metres: best,
-        minutes: Math.ceil(best / (mode === "walking" ? 80 : 250)),
-        version: graph.version,
-        warning: graph.warning,
-      };
+  // Uniform-cost search over simple paths on the small trial graph.
+  const pending = [{ node: start, path: [] as Edge[], cost: 0 }];
+  function describe(path: Edge[], cost: number) {
+    const segments = path.map((edge) => ({
+      metres: edge.metres,
+      attributes: attributes(graph, edge),
+    }));
+    const metres = path.reduce((sum, edge) => sum + edge.metres, 0);
+    return {
+      geometry: [nodes[start], ...path.map((edge) => nodes[edge.to])],
+      metres,
+      score: cost,
+      segments,
+      omitted: Object.keys(weights).filter(
+        (key) =>
+          weights[key] !== 0 && !Object.hasOwn(segments[0].attributes, key),
+      ),
+      minutes: Math.ceil(metres / (mode === "walking" ? 80 : 250)),
+      version: graph.version,
+      warning: graph.warning,
+    };
+  }
+  const routes: ReturnType<typeof describe>[] = [];
+  const accepted: Edge[][] = [];
+  let limit = Infinity;
+  while (pending.length) {
+    pending.sort((a, b) => a.cost - b.cost);
+    const { node, path, cost } = pending.shift()!;
+    if (cost > limit) break;
+    if (node === end) {
+      if (!routes.length) limit = cost + (cost * tolerance) / 100;
+      const candidate = describe(path, cost);
+      const duplicate = accepted.some((other, i) => {
+        let shared = 0;
+        for (const { from, to, metres } of path) {
+          const match = other.find(
+            (e) =>
+              (e.from === from && e.to === to) ||
+              (e.from === to && e.to === from),
+          );
+          if (match) shared += Math.min(metres, match.metres);
+        }
+        return shared >= 0.8 * Math.min(candidate.metres, routes[i].metres);
+      });
+      if (duplicate) continue;
+      accepted.push(path);
+      routes.push(candidate);
+      if (routes.length === 3) break;
+      continue;
     }
     for (const edge of edges) {
-      if (edge.from !== current) continue;
-      const cost = best + edge.metres;
-      if (cost < (distance.get(edge.to) ?? Infinity)) {
-        distance.set(edge.to, cost);
-        previous.set(edge.to, current);
-      }
+      if (
+        edge.from !== node ||
+        edge.to === node ||
+        path.some((e) => e.from === edge.to)
+      )
+        continue;
+      pending.push({
+        node: edge.to,
+        path: [...path, edge],
+        cost: cost + score(graph, edge, weights),
+      });
     }
   }
-  throw new Error("No connected path for this travel mode.");
+  if (!routes.length)
+    throw new Error("No connected path for this travel mode.");
+  return routes;
+}
+
+export function solve(graph: Graph, request: Request) {
+  return alternatives(graph, request)[0];
 }

@@ -48,7 +48,7 @@ class GuestMap(unittest.TestCase):
         if url.startswith(self.url + "api/pcn?"):
             return route.fulfill(json=self.connector())
         if url.partition("?")[0] in {
-            self.url + path for path in ("", "api/session", "guest.css", "guest.js", "tiles.worker.js")
+            self.url + path for path in ("", "api/session", "api/plugins", "guest.css", "guest.js", "tiles.worker.js")
         }:
             return route.continue_()
         if url == "https://tiles.openfreemap.org/planet":
@@ -75,19 +75,78 @@ class GuestMap(unittest.TestCase):
         self.unexpected.append(url)
         route.abort()
 
-    def graph_fixture(self):
+    def test_plugin_registry(self):
+        # Even a forged admin control cannot mutate settings without a session.
+        request = self.page.request
+        response = request.post(self.url + "api/plugins", data={"id":"pcn-overlay","available":False})
+        self.assertEqual(response.status, 401)
+        self.assertEqual(request.get(self.url + "api/plugins").json(), {})
+        self.page.route(self.url+"api/session",lambda r:r.fulfill(json={"account":{"id":"test","admin":True},"google":True}))
+        self.page.goto(self.url+"#plugins")
+        settings = self.page.get_by_role("article").filter(has_text="Routing")
+        expect(settings.get_by_label("Guest default")).to_be_disabled()
+        expect(settings.get_by_label("Available globally")).to_be_enabled()
+        self.page.once("dialog",lambda d:d.dismiss())
+        self.page.get_by_role("button",name="Disable Park connectors").click()
+        layer = self.page.get_by_role("button",name="Park connectors",exact=True)
+        expect(layer).to_be_visible()
+        self.page.once("dialog",lambda d:d.accept())
+        self.page.get_by_role("button",name="Disable Park connectors").click()
+        expect(layer).to_have_count(0)
+        self.page.once("dialog",lambda d:d.accept())
+        self.page.get_by_role("button",name="Enable Park connectors").click()
+        expect(layer).to_be_visible()
+        self.assertEqual([], self.unexpected)
+
+    def test_plugin_revocation(self):
+        self.page.add_init_script("window.WebSocket = class {constructor(){window.feed=this}}")
+        self.page.goto(self.url)
+        self.page.evaluate("feed.onmessage({data:'{}'})")
+        style = self.page.get_by_label("Map style")
+        style.select_option("dark")
+        layer = self.page.get_by_role("button", name="Park connectors")
+        layer.click(timeout=3000)
+        self.page.evaluate("""feed.onmessage({data:'{"pcn-overlay":{"available":false}}'})""")
+        expect(layer).to_have_count(0)
+        expect(self.page.get_by_role("dialog")).to_have_count(0)
+        self.page.get_by_role("button", name="Plugins", exact=True).click()
+        expect(self.page.get_by_role("dialog")).to_contain_text("suspended")
+        self.page.evaluate("feed.onmessage({data:'{}'})")
+        expect(layer).to_be_visible()
+        expect(style).to_have_value("dark")
+        self.page.get_by_role("button", name="Close panel").click()
+        plan = self.page.get_by_role("button", name="Plan route")
+        plan.click()
+        expect(self.page.get_by_label("Travel mode")).to_be_visible()
+        self.page.evaluate("""feed.onmessage({data:'{"routing":{"available":false}}'})""")
+        expect(plan).to_have_count(0)
+        expect(self.page.get_by_role("dialog")).to_have_count(0)
+        expect(layer).to_be_visible()
+        self.page.evaluate("feed.onmessage({data:'{}'})")
+        expect(plan).to_be_visible()
+        self.assertEqual([], self.unexpected)
+
+    def graph_fixture(self, pcn=True, detour=False):
         import hashlib
         import json
 
         calls = []
-        payload = json.dumps({
+        network = {
+            "attributes": {"schema":"pcn.v1","pcn":True} if pcn else None,
             "schema": "routing.v1", "expires": "2099-01-01",
             "nodes": {"a": [103.822176,1.340493],"b":[103.827931,1.341192]},
             "edges": [{"from":"a","to":"b","metres":645,"modes":["walking","cycling"]}],
             "source": {"attribution":"Test Tracks","sourceUrl":"https://example.org/",
                        "accessed":"2026-12-16","licence":"Test licence","licenceUrl":"https://example.org/"},
             "warning":"Trial only"
-        })
+        }
+        if detour:
+            network["nodes"]["c"] = [103.825, 1.342]
+            network["edges"].extend([
+                {"from":"a","to":"c","metres":350,"modes":["walking"]},
+                {"from":"c","to":"b","metres":350,"modes":["walking"],"attributes":{"pcn":False}},
+            ])
+        payload = json.dumps(network)
         def download(route):
             calls.append(route.request.url)
             if len(calls)>1:
@@ -113,6 +172,8 @@ class GuestMap(unittest.TestCase):
         expect(dialog).to_contain_text("Trial only")
         expect(dialog).to_contain_text("Test Tracks")
         expect(page.get_by_label("Point 1",exact=True)).to_be_visible()
+        page.get_by_text("Highlight PCN").click()
+        expect(page.get_by_text("Highlight PCN")).to_have_attribute("aria-pressed", "true")
         calculate.click()
         expect(dialog).to_contain_text("Cached")
         page.route("**/api/graph*", lambda r: r.fulfill(status=403))
@@ -123,8 +184,23 @@ class GuestMap(unittest.TestCase):
         expect(page.get_by_label("Point 1",exact=True)).to_have_count(0)
         self.assertEqual(self.unexpected,[])
 
+    def test_missing_pcn(self):
+        self.graph_fixture(pcn=False)
+        page = self.page
+        page.goto(self.url)
+        page.get_by_role("button", name="Plan route").click(timeout=2000)
+        page.get_by_text("Prefer PCN", exact=True).click()
+        page.get_by_text("Use Lornie example").click()
+        page.get_by_text("Calculate route").click()
+        dialog = page.get_by_role("dialog")
+        expect(dialog).to_contain_text("645 m unknown")
+        expect(dialog).to_contain_text("PCN preference skipped", timeout=1000)
+        expect(page.get_by_text("Highlight PCN")).to_have_count(0)
+        expect(page.get_by_role("slider",name="Park connectors")).to_have_value("1")
+        self.assertEqual(self.unexpected, [])
+
     def test_plan_without_maplibre(self):
-        self.graph_fixture()
+        self.graph_fixture(detour=True)
         script = subprocess.check_output(
             ["bun", "build", "routing/index.ts", "--loader", ".css:text"]
         )
@@ -137,7 +213,7 @@ class GuestMap(unittest.TestCase):
                 const sketch = {
                     center: () => [103.827931,1.341192],
                     select: callback => window.pick = callback,
-                    draw: (points,line) => window.path = line || [],
+                    draw: (points,line,highlight) => {window.path = line || []; window.highlight=highlight},
                     fit: points => window.bounds = points
                 };
                 window.closeTool = tool.open(document.querySelector("main"),sketch);
@@ -147,12 +223,28 @@ class GuestMap(unittest.TestCase):
         page = self.page
         page.goto(self.url)
         self.assertEqual(self.unexpected, [])
+        page.get_by_text("Prefer PCN",exact=True).click(timeout=1500)
+        slider = page.get_by_role("slider",name="Park connectors")
+        expect(slider).to_have_value("1")
         page.evaluate("pick([103.822176,1.340493])")
         page.get_by_text("Use map centre").click()
+        page.get_by_label("Score tolerance").select_option("100", timeout=1500)
         page.get_by_text("Calculate route").click()
         expect(page.get_by_role("main")).to_contain_text("645 m")
         self.assertEqual(page.evaluate("window.path"), [[103.822176,1.340493],[103.827931,1.341192]])
         self.assertEqual(page.evaluate("window.bounds"), page.evaluate("window.path"))
+        expect(page.get_by_role("main")).to_contain_text("100% PCN · 0 m unknown")
+        page.get_by_text("Highlight PCN").click()
+        self.assertEqual(page.evaluate("window.highlight"), [page.evaluate("window.path")])
+        page.get_by_role("button", name="Route 2").click(timeout=1500)
+        expect(page.get_by_role("main")).to_contain_text("50% PCN")
+        self.assertEqual(page.evaluate("window.path[1]"), [103.825, 1.342])
+        expect(slider).to_have_value("1")
+        slider.press("Home")
+        expect(slider).to_have_value("-1")
+        self.assertEqual(page.evaluate("window.path"), [])
+        page.get_by_text("Neutral",exact=True).click()
+        expect(slider).to_have_value("0")
         page.evaluate("closeTool()")
         self.assertEqual(page.evaluate("window.path"), [])
         self.assertEqual(self.unexpected, [])
@@ -795,21 +887,30 @@ class GuestMap(unittest.TestCase):
             const replacement = {
               id: "notes", name: "Notes", version: "1", permissions: [],
               mount(root, platform) {
-                root.textContent = platform.locate ? "Unexpected location access" : platform.contributions.join(",")
-                return () => {document.title = "Closed"}
+                const stop = platform.subscribe(value => {
+                  const text=document.createTextNode(platform.locate ? "Unexpected location access" : value)
+                  root.append(text)
+                  return () => text.remove()
+                })
+                return () => {stop(); document.title = "Closed"}
               }
             }
-            window.closeWorkspace = openWorkspace(surface, [replacement], "notes", [
+            window.notebook = openWorkspace(surface, [replacement], "notes", [
               {id: "broken", version: "1", dataset: "x", contribute() { throw Error("failed") }},
               {id: "notes-data", version: "1", dataset: "notes", contribute() { return "Notebook" }},
             ])
+            notebook.update(["broken","notes-data"])
             """,
             ),
         )
         self.page.goto(self.url)
         surface = self.page.get_by_role("main")
         expect(surface).to_have_text("Notebook", timeout=1000)
-        self.page.evaluate("closeWorkspace()")
+        self.page.evaluate("notebook.update([])")
+        expect(surface).to_have_text("")
+        self.page.evaluate("notebook.update(['notes-data'])")
+        expect(surface).to_have_text("Notebook")
+        self.page.evaluate("notebook.close()")
         expect(self.page).to_have_title("Closed")
         expect(surface).to_be_empty(timeout=500)
         self.assertEqual(self.tiles, [])

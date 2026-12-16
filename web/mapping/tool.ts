@@ -27,6 +27,7 @@ export function mountTool(
     opened = true;
     const id = "sketch-" + tool.id;
     let markers: Marker[] = [];
+    let highlights: Point[][] = [];
     let line: Point[] = [];
     let select: ((point: Point) => void) | undefined;
     function click(e: { lngLat: { toArray(): Point } }) {
@@ -34,6 +35,7 @@ export function mountTool(
     }
     function clear() {
       markers.forEach((marker) => marker.remove());
+      if (map.getLayer(id + "-highlight")) map.removeLayer(id + "-highlight");
       if (map.getLayer(id)) map.removeLayer(id);
       if (map.getSource(id)) map.removeSource(id);
     }
@@ -42,15 +44,39 @@ export function mountTool(
         return;
       map.addSource(id, {
         type: "geojson",
-        data: { type: "LineString", coordinates: line },
+        data: {
+          type: "FeatureCollection",
+          features: [
+            {
+              type: "Feature",
+              properties: { highlight: false },
+              geometry: { type: "LineString", coordinates: line },
+            },
+            {
+              type: "Feature",
+              properties: { highlight: true },
+              geometry: { type: "MultiLineString", coordinates: highlights },
+            },
+          ],
+        },
       });
       map.addLayer({
         id,
         type: "line",
         source: id,
+        filter: ["==", "highlight", false],
         paint: { "line-color": "#005cc3", "line-width": 6 },
         layout: { "line-join": "round" },
       });
+      if (highlights.length)
+        map.addLayer({
+          id: id + "-highlight",
+          type: "line",
+          source: id,
+          filter: ["==", "highlight", true],
+          paint: { "line-color": "#ffcb38", "line-width": 4 },
+          layout: { "line-cap": "round" },
+        });
     }
     map.on("style.load", paint);
     map.on("click", click);
@@ -72,7 +98,7 @@ export function mountTool(
         if (padding.top + padding.bottom >= innerHeight) padding.bottom = 50;
         map.fitBounds(bounds, { padding, animate: false, maxZoom: 18 });
       },
-      draw(points, path = []) {
+      draw(points, path = [], marked = []) {
         clear();
         markers = points.map((point, i) => {
           const element = document.createElement("div");
@@ -83,6 +109,7 @@ export function mountTool(
           return marker;
         });
         line = path;
+        highlights = marked;
         if (map.isStyleLoaded()) paint();
         else
           map.once("idle", () => {
