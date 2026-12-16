@@ -13,6 +13,59 @@ from playwright.sync_api import sync_playwright, expect
 
 
 class GuestMap(unittest.TestCase):
+    def depart_fixture(self):
+        page = self.page
+        page.add_init_script("""navigator.geolocation.watchPosition = ok => {
+            window.depart = () => {
+                for (const age of [8000, 4000, 0])
+                    ok({timestamp: Date.now() - age, coords: {
+                        longitude: 103.825, latitude: 1.342, accuracy: 5, heading: null
+                    }})
+            }
+            return 17
+        }""")
+        page.goto(self.url)
+        page.get_by_role("button", name="Plan route").click()
+        page.get_by_text("Use Lornie example").click()
+
+    def test_revoked_rerouting(self):
+        page = self.page
+        posts = []
+        def server(route):
+            if route.request.method != "POST":
+                return route.abort()
+            data = route.request.post_data_json
+            posts.append(data)
+            points = [data["origin"], data["destination"]]
+            route.fulfill(json={
+                "graph": {"source": {}, "version": "one"},
+                "routes": [{
+                    "version": "one", "geometry": points, "stops": points, "stopMetres": [0,645],
+                    "segments": [{"attributes": {}, "metres": 645, "original": ["a","b"]}],
+                    "score": 645, "metres": 645, "minutes": 9, "omitted": []
+                }]
+            })
+        page.route("**/api/graph*",server)
+        self.depart_fixture()
+        page.get_by_label("Calculate on server").check()
+        page.get_by_text("Calculate route").click()
+        page.get_by_text("Start navigation").click(timeout=3000)
+        page.evaluate("localStorage.removeItem('alwayspcn.routing.server'); depart()")
+        expect(page.get_by_role("dialog")).to_contain_text("Could not reroute")
+        self.assertEqual(len(posts), 1)
+
+    def test_reroute(self):
+        calls = self.graph_fixture(detour=True)
+        page = self.page
+        self.depart_fixture()
+        page.get_by_text("Calculate route").click()
+        page.get_by_text("Start navigation").click(timeout=3000)
+        page.evaluate("depart()")
+        expect(page.get_by_role("dialog")).to_contain_text("350 m remaining", timeout=2000)
+        expect(page.get_by_text("Destination in 350 m")).to_be_visible()
+        page.get_by_text("End navigation").click()
+        self.assertEqual(len(calls), 2)
+
     def test_voice(self):
         self.graph_fixture()
         page = self.page

@@ -99,3 +99,22 @@ so loss of eligibility for the selected mode stops guidance even on a partial
 edge. A new publication can populate the cache for later calculations.
 The active route stays pinned. This checks published changes only. There is
 no real-time closure feed or guarantee of offline updates.
+
+## Automatic rerouting
+
+Use `recovery(route, request, calculate, render, pinned)` for live navigation.
+Feed its update method the same events as journey. Three accurate off-route
+observations spanning at least eight seconds, with at most ten seconds between
+fixes, trigger one attempt. These thresholds need field validation. A return
+to tracking arms another attempt. A verified withdrawal interrupts guidance
+immediately and can trigger a new calculation even during an existing attempt.
+Without a usable position it waits for GPS. Render receives replacement routes
+with fresh progress so clients can reset directions.
+
+The callback receives a request from the current fix through the remaining
+ordered stops. For on-device routing supply the original graph as pinned and
+solve on the callback's graph, which retains trip costs and excludes withdrawn
+edges for the rest of the journey. For server routing omit pinned and recheck
+device consent on every request. The server serves only the current version.
+If it changed, recovery rejects the result and the traveller must start a new
+plan. Neither calculation method automatically switches to the other.
