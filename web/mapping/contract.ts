@@ -1,0 +1,21 @@
+import type { FeatureCollection, LineString, MultiLineString } from "geojson";
+export interface Publication {
+  version: string;
+  data: FeatureCollection<LineString | MultiLineString>;
+  source: string;
+  url: string;
+  licence: string;
+  licenceUrl: string;
+  accessed: string;
+  freshness: "fresh" | "stale" | "expired";
+}
+export interface LinePlugin {
+  id: string;
+  name: string;
+  color: string;
+  load(bounds: number[], signal: AbortSignal): Promise<Publication | null>;
+  describe(properties: Record<string, string | null>): {
+    title: string;
+    detail: string;
+  };
+}

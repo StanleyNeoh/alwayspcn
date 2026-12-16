@@ -237,7 +237,7 @@
   }
   :is([role="status"], [role="alert"]):not(:empty) {
     position: absolute;
-    bottom: calc(52px + env(safe-area-inset-bottom));
+    bottom: calc(128px + env(safe-area-inset-bottom));
     left: var(--edge);
     max-width: min(300px, 100% - 135px);
     background: white;
@@ -256,4 +256,107 @@
       top: calc(var(--edge) + 66px + env(safe-area-inset-top));
     }
   }
+}
+.mapping {
+  .line-trigger,
+  .line-controls select {
+    background: white;
+    color: inherit;
+    border: none;
+    font:
+      700 14px Manrope,
+      sans-serif;
+    cursor: pointer;
+    min-height: 44px;
+  }
+  .line-trigger {
+    position: absolute;
+    left: var(--edge);
+    bottom: calc(72px + env(safe-area-inset-bottom));
+    padding: 0 15px;
+    box-shadow: var(--lift);
+    border-radius: 14px;
+  }
+  .line-trigger.off {
+    --line: #98aaa7 !important;
+  }
+  .line-trigger::before,
+  .places strong::before {
+    content: "";
+    display: inline-block;
+    width: 24px;
+    height: 5px;
+    margin-right: 9px;
+    background: var(--line);
+    border-radius: 8px;
+    vertical-align: middle;
+  }
+  .places strong {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .line-controls label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+    font-size: 14px;
+    font-weight: 700;
+    border-top: 1px solid #d6e6e0;
+  }
+  .line-controls :is(input, select) {
+    margin-left: auto;
+    accent-color: var(--forest);
+    cursor: pointer;
+  }
+  .line-controls input[type="checkbox"] {
+    width: 22px;
+    height: 22px;
+  }
+  .line-controls input[type="range"] {
+    width: 42%;
+    height: 38px;
+  }
+  .line-controls select {
+    background: #e6f7ee;
+    border-radius: 10px;
+    padding-inline: 8px;
+  }
+  .line-controls span {
+    width: 38px;
+    text-align: right;
+  }
+  .places .line-controls + p {
+    color: #43685f;
+    font-size: 13px;
+    line-height: 1.65;
+  }
+  @media (max-width: 570px) {
+    .credit {
+      font-size: 10px;
+      max-width: calc(100% - 18px);
+    }
+    .credit span:last-child {
+      display: block;
+      text-align: right;
+    }
+    .map .maplibregl-ctrl-scale {
+      margin-bottom: calc(42px + env(safe-area-inset-bottom));
+    }
+  }
+}
+@media (max-width: 720px) {
+  .mapping:has(.workspace-panel) .map .maplibregl-ctrl-scale {
+    visibility: hidden;
+  }
+  .mapping .workspace-panel[open] {
+    bottom: calc(56px + env(safe-area-inset-bottom));
+  }
+}
+.mapping .line-trigger {
+  max-width: calc(100% - 100px);
+}
+.mapping .workspace-panel .places:has(.line-controls) > a {
+  min-height: 36px;
 }

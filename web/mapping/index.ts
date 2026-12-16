@@ -1,3 +1,5 @@
+import type { LinePlugin } from "./contract";
+import { mountLines } from "./lines";
 import { mountPlaces } from "./places";
 import { classic, streets } from "./styles";
 import { Map, Marker, ScaleControl, setWorkerUrl } from "maplibre-gl";
@@ -5,12 +7,12 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import "./map.css";
 import type { WorkspacePlugin } from "../shell";
 
-export const mapping: WorkspacePlugin = {
+export const mapping: WorkspacePlugin<LinePlugin> = {
   id: "mapping",
   name: "Mapping",
   version: "0.1.0",
   permissions: ["location"],
-  mount(surface, { locate, panel }) {
+  mount(surface, { locate, panel, contributions }) {
     surface.className = "mapping";
     surface.innerHTML = `
       <div class="map"></div>
@@ -125,8 +127,12 @@ export const mapping: WorkspacePlugin = {
       }
     };
     mountPlaces(surface, map, panel);
+    const cleanup = contributions.map((plugin) =>
+      mountLines(surface, map, panel, plugin),
+    );
     return () => {
       active = false;
+      cleanup.forEach((remove) => remove());
       pin?.remove();
       map.remove();
     };
