@@ -39,3 +39,17 @@ The [replay](routing/replay.py) filters directed edges by mode. Starting at the 
 Initially 72 of 80 requests passed. Both profiles in both modes on ranks 4 and 5 exceeded the combination limit without any waypoints. An eight-fork synthetic trip reproduced this. Single-leg overflow now switches to Dijkstra. All 80 scores match, including a rank 4 detour from 6,056.539 to 6,057.592 m under Prefer PCN. All four requests across ranks 1 and 2 on their disjoint union failed with a disconnected-path error as required.
 
 Keep the current trial boundary. These checks establish sampled best scores only. Alternative discovery after fallback remains heuristic. Multi-leg enumeration retains its combination limit. This replay cannot establish physical access, snapping accuracy away from nodes or readiness for expanded service.
+
+## Inspect the networks
+
+[Desktop preview](../prototype/networks-desktop.png) · [Mobile preview](../prototype/networks-mobile.png)
+
+This offline figure shows the twenty longest networks in colour and all remaining segments in grey. Select an area to zoom, or filter the twenty to OSM-marked connectors. Names are approximate location cues for this snapshot. Paths without connector evidence disappear in the filtered view. The figure includes a downloadable copy of its plot data. It has no routing, access or planned status authority.
+
+Generate the private figure from the repository root with the same reviewed extract. Keep the output directory dedicated to the research map. Open the resulting HTML locally or use the authenticated code-server path `/proxy/3003/` with the loopback server below.
+
+```sh
+mkdir -p .temp/atlas
+PYTHONPATH=. uv run --offline --no-project --with osmium==4.4.0 python docs/research/plot.py "$OSM_FILE" .temp/atlas/index.html
+uv run --no-project python -m http.server 3003 --bind 127.0.0.1 --directory .temp/atlas
+```
