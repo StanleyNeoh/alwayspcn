@@ -1,7 +1,7 @@
 # 16: Tune and explain a route
 
 Triage: ready-for-agent
-Status: open
+Status: claimed
 Type: implementation
 Blocked by: 15
 

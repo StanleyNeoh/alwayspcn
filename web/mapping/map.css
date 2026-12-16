@@ -379,3 +379,30 @@
 .mapping .workspace-panel .places:has(.line-controls) > a {
   min-height: 36px;
 }
+.mapping .map-tool {
+  position: absolute;
+  left: var(--edge);
+  bottom: calc(132px + env(safe-area-inset-bottom));
+  background: var(--forest);
+  color: white;
+  font: 700 15px Manrope, sans-serif;
+  padding: 0 16px;
+  height: 46px;
+  border-radius: 14px;
+  border: 0;
+  box-shadow: var(--lift);
+  cursor: pointer;
+}
+.mapping .sketch-point {
+  border: 3px solid white;
+  border-radius: 50%;
+  background: #005cc3;
+  box-shadow: var(--lift);
+  color: white;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  pointer-events: none;
+}

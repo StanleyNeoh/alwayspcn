@@ -1,0 +1,43 @@
+.workspace-panel .planner {
+  .route-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .endpoints button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding-inline: 10px;
+  }
+  button[aria-pressed="true"] {
+    background: #e6f7ee;
+    box-shadow: inset 4px 0 #005cc3;
+  }
+  button.calculate {
+    background: #004e40;
+    color: white;
+    padding-inline: 12px;
+  }
+  button:disabled {
+    background: #e4eeec;
+    color: #49615b;
+    cursor: default;
+  }
+  [aria-live]:not(:empty) {
+    margin-top: 14px;
+    font-weight: 800;
+    overflow-wrap: anywhere;
+  }
+  [aria-live] p,
+  small {
+    font-weight: 500;
+  }
+  small {
+    display: block;
+    font-size: 12px;
+  }
+  a {
+    text-decoration: underline;
+  }
+}

@@ -1,0 +1,130 @@
+import type { Sketch, Point } from "../mapping/contract";
+import type { Mode } from "./graph";
+import { load, type Read } from "./load";
+import { solve } from "./solve";
+import "./planner.css";
+
+export function planner(content: HTMLElement, map: Sketch, read: Read) {
+  content.classList.add("planner");
+  content.innerHTML = `
+    <h2>Plan route</h2>
+    <p>On this device · Lornie trial only</p>
+    <div class="route-options">
+      <select aria-label="Travel mode" autofocus><option value="walking">Walking</option><option value="cycling">Cycling</option></select>
+      <button>Use Lornie example</button>
+    </div>
+    <p>Pick a point on the map or use the map centre.</p>
+    <div class="endpoints"><button></button><button></button></div>
+    <button>Use map centre</button>
+    <button class="calculate">Calculate route</button>
+    <div aria-live="polite"></div>`;
+  const [example, start, end, center, calculate] =
+    content.querySelectorAll("button");
+  const mode = content.querySelector("select")!;
+  const result = content.querySelector<HTMLElement>("[aria-live]")!;
+  const points: (Point | undefined)[] = [undefined, undefined];
+  let active = 0;
+  let controller: AbortController | undefined;
+  function choose(index: number) {
+    active = index;
+    [start, end].forEach((button, i) => {
+      button.ariaPressed = String(active === i);
+      const point = points[i];
+      button.textContent =
+        (i === 0 ? "1  Start" : "2  End") +
+        (point
+          ? "  ·  " + point[1].toFixed(5) + ", " + point[0].toFixed(5)
+          : "");
+    });
+  }
+  function reset() {
+    controller?.abort();
+    result.replaceChildren();
+    calculate.disabled = !points[0] || !points[1];
+    map.draw(points.flatMap((p) => (p ? [p] : [])));
+  }
+  function pick(point: Point) {
+    points[active] = point;
+    choose(active === 0 ? 1 : 0);
+    reset();
+  }
+  mode.onchange = reset;
+  start.onclick = () => choose(0);
+  end.onclick = () => choose(1);
+  center.onclick = () => pick(map.center());
+  example.onclick = () => {
+    const sample: Point[] = [
+      [103.822176, 1.340493],
+      [103.827931, 1.341192],
+    ];
+    points.splice(0, 2, ...sample);
+    choose(0);
+    reset();
+    map.fit(sample);
+  };
+  map.select(pick);
+  choose(0);
+  reset();
+  calculate.onclick = async () => {
+    const [origin, destination] = points;
+    if (!origin || !destination) return;
+    calculate.disabled = true;
+    controller = new AbortController();
+    const { signal } = controller;
+    map.draw([origin, destination]);
+    function show(message: string) {
+      if (signal.aborted) return;
+      result.textContent = message;
+      result.scrollIntoView({ block: "nearest" });
+    }
+    try {
+      const { graph, cached } = await load(read, signal, show);
+      if (signal.aborted) return;
+      const route = solve(graph, {
+        origin,
+        destination,
+        mode: mode.value as Mode,
+      });
+      map.draw([route.geometry[0], route.geometry.at(-1)!], route.geometry);
+      const { source } = graph;
+      const credit = document.createElement("a"),
+        licence = document.createElement("a");
+      credit.href = source.sourceUrl;
+      credit.textContent = source.attribution;
+      licence.href = source.licenceUrl;
+      licence.textContent = source.licence;
+      const details = document.createElement("p");
+      details.append(
+        route.warning,
+        " ",
+        credit,
+        " · ",
+        licence,
+        " · Accessed ",
+        source.accessed,
+      );
+      const version = document.createElement("small");
+      version.textContent =
+        (cached ? "Cached graph " : "Graph ") + route.version;
+      result.replaceChildren(
+        Math.round(route.metres) + " m · About " + route.minutes + " min",
+        details,
+        version,
+      );
+      result.scrollIntoView({ block: "nearest" });
+      map.fit(route.geometry);
+    } catch (error) {
+      show(
+        error instanceof Error
+          ? error.message
+          : "Route unavailable. Try again.",
+      );
+    } finally {
+      if (!signal.aborted) calculate.disabled = false;
+    }
+  };
+  return () => {
+    controller?.abort();
+    map.draw([]);
+  };
+}
