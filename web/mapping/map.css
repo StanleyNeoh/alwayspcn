@@ -332,17 +332,26 @@
     font-size: 13px;
     line-height: 1.65;
   }
-  @media (max-width: 570px) {
+  .credit span:last-child:not(:empty)::before {
+    content: " · ";
+  }
+  @media (max-width: 840px) {
+    .tools {
+      bottom: calc(52px + env(safe-area-inset-bottom));
+    }
     .credit {
       font-size: 10px;
       max-width: calc(100% - 18px);
+    }
+    .credit span:last-child:not(:empty)::before {
+      content: none;
     }
     .credit span:last-child {
       display: block;
       text-align: right;
     }
     .map .maplibregl-ctrl-scale {
-      margin-bottom: calc(42px + env(safe-area-inset-bottom));
+      margin-bottom: calc(48px + env(safe-area-inset-bottom));
     }
   }
 }

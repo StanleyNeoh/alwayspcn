@@ -94,6 +94,19 @@ class GuestMap(unittest.TestCase):
         self.expect_map_color(lambda rgb: rgb[0] > 200)
         self.assertEqual([], self.unexpected)
 
+    def test_share_segment_at_coverage_edge(self):
+        data = self.connector()
+        data["features"][0]["geometry"]["coordinates"] = [[104.149, 1.52], [104.15, 1.52]]
+        self.page.route(self.url + "api/pcn?*", lambda r: r.fulfill(json=data))
+        self.page.goto(self.url + "#map=1.52,104.1495,15")
+        self.expect_map_color(lambda rgb: rgb[1] > rgb[0] + 65)
+        self.page.mouse.click(640, 360)
+        link = self.page.get_by_role("link", name="Segment link").get_attribute("href", timeout=1500)
+        self.page.goto("about:blank")
+        self.page.goto(link)
+        expect(self.page.get_by_role("dialog")).to_contain_text("Kallang Park Connector")
+        self.expect_map_color(lambda rgb: rgb[2] > rgb[1] + 90)
+
     def test_segment_link(self):
         self.page.goto(self.url + "#map=1.32154,103.867642,15&pcn=v1.15043")
         dialog = self.page.get_by_role("dialog")
@@ -106,6 +119,16 @@ class GuestMap(unittest.TestCase):
         self.page.wait_for_load_state("networkidle")
         expect(dialog).not_to_be_visible()
         self.assertEqual([], self.unexpected)
+
+    def test_credits(self):
+        for width in (320, 600, 820):
+            self.page.set_viewport_size({"width": width, "height": 568})
+            self.page.goto(self.url)
+            expect(self.page.get_by_text("Accessed 2026-12-16", exact=False).last).to_be_in_viewport(timeout=1500)
+            for name in ("NParks Tracks", "Licence", "OpenStreetMap contributors"):
+                link = self.page.get_by_role("link", name=name)
+                expect(link).to_be_in_viewport(ratio=1)
+                link.click(trial=True, timeout=1000)
 
     def test_layer_settings(self):
         self.page.set_viewport_size({"width": 390, "height": 844})
@@ -219,6 +242,32 @@ class GuestMap(unittest.TestCase):
         self.page.get_by_role("button", name="Close panel").click()
         expect(self.page.get_by_role("dialog")).to_have_count(0)
         self.assertEqual([], self.unexpected)
+
+    def test_replace_place_keeps_camera(self):
+        self.page.goto(self.url + "#place=West%20Coast%20Park")
+        expect(self.page.get_by_role("dialog")).to_contain_text("West Coast Park")
+        self.page.get_by_role("button", name="Park connectors").click()
+        self.page.get_by_role("button", name="Search places").click()
+        href = self.page.get_by_role("link", name="Map link").get_attribute("href")
+        self.assertTrue(href.endswith(",15.00"), href)
+
+    def test_resize_sheet(self):
+        self.page.set_viewport_size({"width": 320, "height": 568})
+        self.page.goto(self.url)
+        self.page.set_default_timeout(1500)
+        self.page.get_by_role("button", name="Search places").click()
+        sheet = self.page.get_by_role("dialog")
+        height = sheet.bounding_box()["height"]
+        sheet.get_by_role("button", name="Collapse").click()
+        self.assertLess(sheet.bounding_box()["height"], height)
+        expect(sheet.get_by_role("button", name="Restore")).to_be_focused()
+        self.page.get_by_role("button", name="Zoom in").click()
+        sheet.get_by_role("button", name="Expand").click()
+        self.assertGreater(sheet.bounding_box()["height"], height)
+        sheet.get_by_role("button", name="Restore").click()
+        self.assertEqual(sheet.bounding_box()["height"], height)
+        sheet.get_by_role("button", name="West Coast Park").click()
+        expect(sheet).to_contain_text("West Coast Park")
 
     def test_phone_back(self):
         self.page.set_viewport_size({"width": 320, "height": 568})
@@ -506,17 +555,20 @@ class GuestMap(unittest.TestCase):
             const replacement = {
               id: "notes", name: "Notes", version: "1", permissions: [],
               mount(root, platform) {
-                root.textContent = platform.locate ? "Unexpected location access" : "Notebook"
+                root.textContent = platform.locate ? "Unexpected location access" : platform.contributions.join(",")
                 return () => {document.title = "Closed"}
               }
             }
-            window.closeWorkspace = openWorkspace(surface, [replacement], "notes")
+            window.closeWorkspace = openWorkspace(surface, [replacement], "notes", [
+              {id: "broken", version: "1", dataset: "x", contribute() { throw Error("failed") }},
+              {id: "notes-data", version: "1", dataset: "notes", contribute() { return "Notebook" }},
+            ])
             """,
             ),
         )
         self.page.goto(self.url)
         surface = self.page.get_by_role("main")
-        expect(surface).to_have_text("Notebook")
+        expect(surface).to_have_text("Notebook", timeout=1000)
         self.page.evaluate("closeWorkspace()")
         expect(self.page).to_have_title("Closed")
         expect(surface).to_be_empty(timeout=500)

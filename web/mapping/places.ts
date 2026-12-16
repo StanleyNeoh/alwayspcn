@@ -1,3 +1,4 @@
+import { mapLink as viewLink, restoreView } from "./view";
 import { Marker, type Map } from "maplibre-gl";
 import type { Panel } from "../panel";
 import "./places.css";
@@ -100,13 +101,8 @@ export function mountPlaces(surface: HTMLElement, map: Map, panel: Panel) {
     '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>Search places';
   surface.append(trigger);
   function open(placeToShow?: Place) {
-    const { lat, lng } = map.getCenter();
     const mapLink = document.createElement("a");
-    mapLink.href = new URL(
-      "#map=" +
-        [lat.toFixed(5), lng.toFixed(5), map.getZoom().toFixed(2)].join(","),
-      location.href,
-    ).href;
+    mapLink.href = viewLink(map);
     mapLink.textContent = "Map link";
     mapLink.target = "_blank";
     const content = document.createElement("div");
@@ -224,30 +220,18 @@ export function mountPlaces(surface: HTMLElement, map: Map, panel: Panel) {
     }
     query.oninput = render;
     render();
-    panel.open(content, trigger, () => {
+    panel.open(content, trigger, (reason) => {
       request?.abort();
       if (pin) {
         pin.remove();
-        map.jumpTo(previous);
+        if (reason === "dismiss") map.jumpTo(previous);
       }
     });
     if (placeToShow) inspect(placeToShow);
   }
   trigger.onclick = () => open();
   const params = new URLSearchParams(location.hash.slice(1));
-  const view = params.get("map")?.split(",").map(Number);
-  if (view?.length === 3) {
-    const [lat, lng, zoom] = view;
-    if (
-      lat >= 1.16 &&
-      lat <= 1.48 &&
-      lng >= 103.59 &&
-      lng <= 104.1 &&
-      zoom >= 1 &&
-      zoom <= 18
-    )
-      map.jumpTo({ center: [lng, lat], zoom });
-  }
+  restoreView(map, params);
   const place = landmarks.find((p) => p.name === params.get("place"));
   if (place) {
     history.replaceState(null, "", location.pathname + location.search);

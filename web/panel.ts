@@ -1,19 +1,20 @@
 export function createPanel(root: HTMLElement) {
-  let dismiss: (() => void) | undefined;
+  type Reason = "dismiss" | "replace";
+  let dismiss: ((reason: Reason) => void) | undefined;
 
   function close() {
     if (dismiss && history.state?.panel) history.back();
-    dismiss?.();
+    dismiss?.("dismiss");
     dismiss = undefined;
   }
 
   function open(
     content: HTMLElement,
     trigger: HTMLElement,
-    onClose: () => void,
+    onClose: (reason: Reason) => void,
   ) {
     if (!dismiss) history.pushState({ panel: true }, "");
-    dismiss?.();
+    dismiss?.("replace");
     const dialog = document.createElement("dialog");
     dialog.className = "workspace-panel";
     dialog.ariaLabel = content.ariaLabel;
@@ -22,7 +23,22 @@ export function createPanel(root: HTMLElement) {
     button.ariaLabel = "Close panel";
     button.textContent = "×";
     button.onclick = close;
-    dialog.append(button, content);
+    const bar = document.createElement("div");
+    bar.className = "panel-bar";
+    const collapse = document.createElement("button");
+    const expand = document.createElement("button");
+    function resize(size: "collapsed" | "expanded" | "medium") {
+      dialog.dataset.size = size;
+      collapse.textContent = size === "collapsed" ? "Restore" : "Collapse";
+      expand.textContent = size === "expanded" ? "Restore" : "Expand";
+    }
+    collapse.onclick = () =>
+      resize(dialog.dataset.size === "collapsed" ? "medium" : "collapsed");
+    expand.onclick = () =>
+      resize(dialog.dataset.size === "expanded" ? "medium" : "expanded");
+    resize("medium");
+    bar.append(collapse, expand, button);
+    dialog.append(bar, content);
     root.append(dialog);
     dialog.show();
     (content.querySelector<HTMLElement>("[autofocus]") ?? button).focus();
@@ -32,16 +48,16 @@ export function createPanel(root: HTMLElement) {
     }
     window.addEventListener("keydown", escape);
     function back() {
-      dismiss?.();
+      dismiss?.("dismiss");
       dismiss = undefined;
     }
     window.addEventListener("popstate", back);
-    dismiss = () => {
+    dismiss = (reason) => {
       window.removeEventListener("keydown", escape);
       window.removeEventListener("popstate", back);
       dialog.remove();
-      onClose();
-      trigger.focus();
+      onClose(reason);
+      if (reason === "dismiss") trigger.focus();
     };
   }
   return { open, close };
