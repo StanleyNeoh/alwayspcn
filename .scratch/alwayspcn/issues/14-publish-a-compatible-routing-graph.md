@@ -18,3 +18,5 @@ Generate a mode-aware graph and compatible attribute artifacts from permitted so
 - [ ] Demonstrate licensed retrieval by clients and server, with provenance, integrity and coverage evidence.
 
 ## Comments
+
+[Research gate 05](../../../docs/research/gate.md) holds graph publication. Before proceeding, document server and client rights for a single-source graph and verify a representative corridor for access and grade separation. Keep engine and delivery choices open until device trials.
