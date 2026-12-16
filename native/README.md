@@ -5,13 +5,14 @@ The Expo development client targets Android and iOS. MapLibre Native and the Goo
 ## Run locally
 
 Use Node 22 and Bun. Install dependencies in both projects. Use an HTTPS origin reachable by the device for the existing application server, including any proxy prefix and a trailing slash. The proxy must forward WebSocket upgrades for plugin availability. Follow [the web account setup](../web/accounts.md) and publish the [Lornie trial](../web/routing/README.md) before testing the corresponding workflows. Without an API origin, only the basemap and local landmarks can be used independently.
+A native client does not share a browser’s code-server login cookie. Use an approved HTTPS test endpoint that returns application responses to the device. Keep the editor private. Never embed editor credentials in a build.
 
 ```sh
 cd web
 bun install --frozen-lockfile
 cd ../native
 bun install --frozen-lockfile
-export EXPO_PUBLIC_API_URL=https://example.org/proxy/3000/
+export EXPO_PUBLIC_API_URL=https://example.org/alwayspcn/
 bunx tsc
 bun test parity.test.ts
 bunx expo prebuild --no-install

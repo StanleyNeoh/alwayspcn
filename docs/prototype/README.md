@@ -60,3 +60,13 @@ Review of tickets 07–09 found one missing lifecycle check and two maintenance 
 Review found four gaps. The publisher now rejects invalid freshness thresholds before activation. Switching from place inspection to another panel preserves the current camera. The visible layer credits include the source, access date and licence link. The phone sheet now supports collapse, restore and expansion.
 
 All three standards findings and four spec findings were addressed. The main risks were a blocked map at startup and an unreadable active publication. Local verification on 16 December 2026 passed TypeScript, 24 Chromium cases, two HTTP tests and five PostGIS tests. A separate authenticated proxy check reopened Kallang segment 15043 with Airflow stopped. The PostGIS fixture tests simulate stale and expired publications. No physical phone or hosted CI run was used.
+
+## Try the Lornie route
+
+[Desktop navigation](navigation.png) · [Phone browser navigation](navigation-phone.png) · [Native development clients](../../native/README.md) · [Release checks](../research/release.md)
+
+Use the [reviewed graph](../../web/routing/README.md) with the local map database. Open **Plan route**, select **Use Lornie example**, choose walking or cycling and press **Calculate route**. The trial covers 656 m. Use **Prefer PCN** to change the score. This corridor has a single path. The wider connector overlays include planning evidence and do not establish navigable access.
+
+For a stationary browser demo, use a simulated geolocation of latitude 1.340493, longitude 103.822176 and accuracy 4 m. Press **Start navigation** and grant foreground location access. The screenshots use this simulated fix through the code-server proxy. Without a reliable fix the app pauses guidance. Speech is off until **Enable voice**. Choose **End navigation** to return to the planner. Server calculation sends stops and preferences when enabled. Leave it off for local calculation.
+
+This is a software trial. No live closure feed or field verification is available. Do not rely on this route for travel.
