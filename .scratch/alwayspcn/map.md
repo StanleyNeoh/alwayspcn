@@ -95,3 +95,4 @@ Use the first open, unclaimed issue whose blockers are resolved. Claim it before
 - [19 · Recover from interrupted routing and opt into server calculation](issues/19-recover-from-interrupted-routing-and-opt-into-server-calculation.md) — [Calculation and recovery](../../../web/routing/README.md) support device consent and interruption detection with browser storage.
 - [22 · Save and recover plugin objects](issues/22-save-and-recover-plugin-objects.md) — Saved objects and profiles require account and plugin authorization.
 - [24 · Request directions from another plugin](issues/24-request-directions-from-another-plugin.md) — Directions opens Routing from the eligible Lornie search result via public place actions.
+- [25 · Verify the responsive web beta](issues/25-verify-the-responsive-web-beta.md) — Local trial passes with a no-go for public beta and retained user data.
