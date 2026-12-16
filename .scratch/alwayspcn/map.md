@@ -69,3 +69,4 @@ Use the first open, unclaimed issue whose blockers are resolved. Claim it before
 
 - [02 · Basemap and search](issues/02-compare-basemaps-and-place-search.md) — OSM raster and Photon worked for a disposable trial. Keep reverse labels separate from selected coordinates. Production hosting and OneMap rights remain open.
 - [01 · Catalogue](issues/01-catalogue-singapore-data-sources.md) — Use NParks Tracks for connectivity research. Of 2,765 connector features, 357 prohibit cycling and 19 lack cycling permission data. Rainfall is a candidate second Layer.
+- [03 · Connectivity](issues/03-validate-pcn-connectivity.md) — 2,497 of 4,759 parts fit one way at 5 m. Seventeen cycling permissions conflict with steps. Withhold automatic enrichment and keep unverified gaps out of routes.
