@@ -1,0 +1,126 @@
+import json
+from hashlib import sha256
+from pathlib import Path
+from uuid import uuid4
+
+import psycopg
+import pytest
+
+from pipelines.publication import TRACKS, publish
+
+BOUNDS = (103, 1, 105, 2)
+
+
+@pytest.fixture
+def db():
+    with psycopg.connect() as conn:
+        schema = "test_" + uuid4().hex
+        conn.execute(f"create schema {schema}")
+        conn.execute(f"set local search_path to {schema}, public")
+        conn.execute(Path(__file__).with_name("publication.sql").read_text())
+        yield conn
+        conn.rollback()
+
+
+def feature(id, park_type="Park Connector"):
+    return {
+        "type": "Feature",
+        "geometry": {"type": "LineString", "coordinates": [[103.6, 1.3], [103.8, 1.3]]},
+        "properties": {
+            "OBJECTID": id,
+            "PARK_TYPE": park_type,
+            "PARK": "Test PC",
+            "TYPE": "Footpath",
+            "ALLOW_WALKING": "Y",
+            "ALLOW_CYCLING": None,
+        },
+    }
+
+
+def sample(*features):
+    return json.dumps({"type": "FeatureCollection", "features": features}).encode()
+
+
+def ingest(db, data, **changes):
+    changes.setdefault(
+        "accessed", db.execute("select current_date").fetchone()[0].isoformat()
+    )
+    definition = dict(TRACKS, sha256=sha256(data).hexdigest(), **changes)
+    return publish(db, data, definition)
+
+
+def read(db, bounds=BOUNDS):
+    return db.execute("select pcn_paths(%s,%s,%s,%s)", bounds).fetchone()[0]
+
+
+def test_publication_identifies_source_and_preserves_unknown_permission(db):
+    data = sample(feature(10, "Park"), feature(11))
+    version = ingest(db, data)
+    result = read(db)
+    assert result["type"] == "FeatureCollection"
+    assert len(result["features"]) == 1
+    path = result["features"][0]
+    assert path["id"] == 11
+    assert path["geometry"] == feature(11)["geometry"]
+    assert path["properties"] == {
+        "name": "Test PC",
+        "walking": "Y",
+        "cycling": None,
+        "pathType": "Footpath",
+    }
+    meta = result["metadata"]
+    assert meta["version"] == version
+    assert meta["lineage"]["sha256"] == sha256(data).hexdigest()
+    assert meta["assessment"]["unknownCycling"] == 1
+    assert meta["schema"] == "pcn.v1"
+    assert meta["attribution"] == "NParks Tracks"
+    assert meta["licenceUrl"] == "https://data.gov.sg/open-data-licence"
+
+
+def test_replay_is_idempotent_and_unapproved_changes_do_not_replace_publication(db):
+    data = sample(feature(1))
+    ingest(db, data)
+    original = read(db)
+    ingest(db, data)
+    for change in [
+        {"accessed": "invalid"},
+        {"schema": "pcn.v2"},
+        {"licence": ""},
+        {"uses": ["retain", "transform", "display"]},
+        {"sha256": "unreviewed"},
+    ]:
+        with pytest.raises(ValueError):
+            publish(db, data, {**TRACKS, "sha256": sha256(data).hexdigest(), **change})
+    assert read(db) == original
+
+
+def test_malformed_replacement_leaves_last_valid_publication(db):
+    ingest(db, sample(feature(1)))
+    original = read(db)
+    malformed = feature(3)
+    malformed["geometry"] = {"type": "Point", "coordinates": [103.8, 1.3]}
+    invalid = feature(4)
+    invalid["properties"]["ALLOW_CYCLING"] = "?"
+    for data in [sample(feature(2), malformed), sample(invalid), sample(), b"{"]:
+        with pytest.raises((ValueError, psycopg.Error)):
+            ingest(db, data)
+        assert read(db) == original
+
+
+def test_viewport_clips_and_simplifies(db):
+    path = feature(1)
+    path["geometry"]["coordinates"].insert(1, [103.7, 1.30001])
+    ingest(db, sample(path))
+    assert read(db, (103, 1, 103.2, 1.2))["features"] == []
+    clipped = db.execute("select pcn_paths(103.65,1,103.75,2,0.001)").fetchone()[0]
+    line = clipped["features"][0]["geometry"]["coordinates"]
+    assert [point[0] for point in line] == [103.65, 103.75]
+
+
+def test_freshness_uses_source_access_date_even_after_replay(db):
+    for age, status in [(0, "fresh"), (30, "stale"), (90, "expired")]:
+        accessed = db.execute("select current_date - %s::int", (age,)).fetchone()[0]
+        ingest(db, sample(feature(1)), accessed=accessed.isoformat())
+        result = read(db)
+        assert result["metadata"]["freshness"] == status
+        assert bool(result["features"]) == (status != "expired")

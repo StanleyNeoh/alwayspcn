@@ -1,0 +1,50 @@
+create table if not exists pcn_versions (
+  version text primary key,
+  metadata jsonb not null,
+  source bytea not null,
+  published_at timestamptz default now()
+);
+
+create table if not exists pcn_active (version text references pcn_versions, singleton boolean primary key default true check (singleton));
+
+create table if not exists pcn_segments (
+  version text references pcn_versions,
+  id integer,
+  name text,
+  path_type text,
+  walking text check (walking in ('Y','N')),
+  cycling text check (cycling in ('Y','N')),
+  geom geometry(Geometry,4326) not null,
+  check (GeometryType(geom) in ('LINESTRING','MULTILINESTRING') and ST_IsValid(geom)
+         and not ST_IsEmpty(geom) and ST_CoveredBy(geom, ST_MakeEnvelope(103,1,105,2,4326))),
+  primary key (version,id)
+);
+
+create index if not exists pcn_spatial on pcn_segments using gist (geom);
+
+create or replace function pcn_paths(west float, south float, east float, north float,
+                                     tolerance float default 0)
+returns jsonb language sql stable as $$
+  with viewport as (select ST_MakeEnvelope(west,south,east,north,4326) as bounds),
+  publication as (
+    select metadata, published_at, case
+      when current_date - (metadata->>'accessed')::date >= (metadata->>'expireDays')::int then 'expired'
+      when current_date - (metadata->>'accessed')::date >= (metadata->>'warnDays')::int then 'stale'
+      else 'fresh' end as freshness
+    from pcn_versions join pcn_active using (version)
+  ), clipped as (
+    select id, name, path_type, walking, cycling,
+           ST_SimplifyPreserveTopology(ST_ClipByBox2D(geom, bounds::box2d), tolerance) as line
+    from pcn_segments join pcn_active using (version) cross join viewport
+    where geom && bounds
+  )
+  select jsonb_build_object(
+    'type', 'FeatureCollection',
+    'metadata', metadata || jsonb_build_object('publishedAt', published_at, 'freshness', freshness),
+    'features', coalesce((select jsonb_agg(jsonb_build_object(
+      'type', 'Feature', 'id', id, 'geometry', ST_AsGeoJSON(line)::jsonb,
+      'properties', jsonb_build_object('name', name, 'pathType', path_type,
+                                       'walking', walking, 'cycling', cycling)
+    ) order by id) from clipped where freshness <> 'expired' and not ST_IsEmpty(line)), '[]'::jsonb)
+  ) from publication
+$$;

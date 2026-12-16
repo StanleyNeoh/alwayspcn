@@ -1,0 +1,104 @@
+import json
+from datetime import date
+from hashlib import sha256
+from pathlib import Path
+
+from psycopg.types.json import Jsonb
+
+HERE = Path(__file__).parent
+TRACKS = json.loads((HERE / "tracks.json").read_text())
+
+
+def publish(db, data: bytes, definition=TRACKS):
+    if (
+        definition["schema"] != "pcn.v1"
+        or definition["processor"] != "tracks_v1"
+        or definition["dependencies"]
+        or definition["id"] != "pcn_paths"
+    ):
+        raise ValueError("Incompatible publication definition")
+    if (
+        definition["licence"] != "Singapore Open Data Licence 1.0"
+        or definition["licenceUrl"] != "https://data.gov.sg/open-data-licence"
+        or not {"retain", "transform", "display", "redistribute"}.issubset(
+            definition["uses"]
+        )
+        or not definition["attribution"]
+        or not definition["sourceUrl"]
+        or definition["sha256"] != sha256(data).hexdigest()
+    ):
+        raise ValueError("Source or use outside reviewed licence")
+    if (
+        date.fromisoformat(definition["accessed"])
+        > db.execute("select current_date").fetchone()[0]
+        or not 0 < definition["warnDays"] < definition["expireDays"]
+    ):
+        raise ValueError("Invalid freshness policy or access date")
+    version = sha256(json.dumps(definition, sort_keys=True).encode()).hexdigest()
+    collection = json.loads(data)
+    features = collection["features"]
+    if collection["type"] != "FeatureCollection" or any(
+        f["type"] != "Feature" for f in features
+    ):
+        raise ValueError("Expected GeoJSON features")
+    paths = [f for f in features if f["properties"]["PARK_TYPE"] == "Park Connector"]
+    if not paths:
+        raise ValueError("No park connectors")
+    metadata = {
+        **definition,
+        "version": version,
+        "lineage": {
+            "sha256": definition["sha256"],
+            "processor": definition["processor"],
+        },
+        "assessment": {
+            "method": "Count permissions on Park Connector features",
+            "sourceFeatures": len(features),
+            "connectors": len(paths),
+            "unknownCycling": sum(
+                f["properties"]["ALLOW_CYCLING"] is None for f in paths
+            ),
+            "noCycling": sum(f["properties"]["ALLOW_CYCLING"] == "N" for f in paths),
+            "conclusion": "Display reported permissions only",
+            "limitations": "Null means unknown. Connectivity and traversability unverified.",
+        },
+    }
+    with db.transaction():
+        inserted = db.execute(
+            "insert into pcn_versions values (%s,%s,%s) on conflict do nothing",
+            (version, Jsonb(metadata), data),
+        ).rowcount
+        if inserted:
+            with db.cursor().copy("copy pcn_segments from stdin") as rows:
+                for feature in paths:
+                    props = feature["properties"]
+                    rows.write_row(
+                        (
+                            version,
+                            props["OBJECTID"],
+                            props["PARK"],
+                            props["TYPE"],
+                            props["ALLOW_WALKING"],
+                            props["ALLOW_CYCLING"],
+                            json.dumps(feature["geometry"]),
+                        )
+                    )
+        db.execute(
+            "insert into pcn_active(version) values (%s) "
+            "on conflict (singleton) do update set version = excluded.version",
+            (version,),
+        )
+    return version
+
+
+def publish_file(path):
+    import psycopg
+
+    with psycopg.connect() as db:
+        return publish(db, Path(path).read_bytes())
+
+
+if __name__ == "__main__":
+    import sys
+
+    print(publish_file(sys.argv[1]))

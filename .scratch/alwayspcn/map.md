@@ -74,3 +74,4 @@ Use the first open, unclaimed issue whose blockers are resolved. Claim it before
 - [05 · Research decision](issues/05-decide-whether-implementation-can-proceed.md) — GO for local foundation. Start 06 and pause for owner review. Hold graph publication, public routing and sustained provider traffic.
 - [06 · Guest map](issues/06-prototype-the-guest-map-as-a-plugin.md) — [Try the prototype and inspect both previews](../../docs/prototype/README.md). Mapping runs independently through ordinary registration. Pause for owner review.
 - [07 · Places](issues/07-find-and-inspect-a-place.md) — Search 16 local landmarks immediately. Photon requires manual submission. Map and local feature links work under the proxy.
+- [08 · PCN publication](issues/08-publish-the-first-pcn-dataset.md) — [Run the pipeline](../../pipelines/README.md). Read 2,765 NParks connectors through PostGIS independently of Airflow. Preserve unknown permissions and restrict expired geometry.
