@@ -275,3 +275,25 @@ test("a pinned graph revalidates without re-downloading or sending the trip", as
   expect((await run())[0].metres).toBe(111);
   expect(calls).toEqual(["compress=gzip", "compress=gzip&known=pinned"]);
 });
+
+test("only cycling highlights sections where riders must walk bikes", () => {
+  const route = {
+    metres: 230,
+    geometry: [
+      [103, 1],
+      [103, 2],
+      [103, 3],
+    ] as [number, number][],
+    segments: [
+      { attributes: { dismount: false }, metres: 140 },
+      { attributes: { dismount: true }, metres: 90 },
+    ],
+  };
+  expect(coverage(route, true).walkBike).toEqual([
+    [
+      [103, 2],
+      [103, 3],
+    ],
+  ]);
+  expect(coverage(route, false).instruction).toBeUndefined();
+});

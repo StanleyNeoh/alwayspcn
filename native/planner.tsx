@@ -1,4 +1,11 @@
 import {
+  pickTip,
+  snapTip,
+  stopName,
+  coordinates,
+  snappedStops,
+} from "../web/routing/stops";
+import {
   connectedExamples,
   trialInfo,
   trialTip,
@@ -21,6 +28,7 @@ import { coverage } from "../web/routing/coverage";
 import type { Tool } from "./contract";
 import * as Store from "expo-secure-store";
 const connected = process.env.EXPO_PUBLIC_GRAPH;
+const singapore = process.env.EXPO_PUBLIC_AREA === "singapore";
 const examples = connectedExamples(connected);
 const site = process.env.EXPO_PUBLIC_API_URL;
 const consentKey = "alwayspcn.routing.server",
@@ -45,11 +53,23 @@ export const planner: DatasetPlugin<Tool, import("./platform").Services> = {
     });
     return {
       name: "Plan route",
-      placeAction: connected ? undefined : placeAction,
+      placeAction: singapore
+        ? () => "Directions"
+        : connected
+          ? undefined
+          : placeAction,
       Panel({ map, at }) {
         const [points, set] = useState<Point[]>(
           trip?.points ?? (at ? [at] : []),
         );
+        const [active, edit] = useState(0);
+        const [destinationOnly, prefilled] = useState(!!at);
+        const pins =
+          points.length >= 2
+            ? points
+            : destinationOnly
+              ? [undefined, points[0]]
+              : [points[0], undefined];
         const [mode, travel] = useState<Mode>(trip?.mode ?? "walking");
         const [tolerance, adjust] = useState(trip?.tolerance ?? "10");
         const [weights, prefer] = useState(trip?.weights ?? { pcn: 0 });
@@ -62,10 +82,16 @@ export const planner: DatasetPlugin<Tool, import("./platform").Services> = {
           graph: Graph;
         }>();
         const [selected, choose] = useState(0);
-        const [lit, highlight] = useState(false);
-        const route = routes[selected];
-        const details = route ? coverage(route) : undefined;
-        const [destinationOnly, prefilled] = useState(!!at);
+        const [lit, highlight] = useState<"pcn" | "walkBike">();
+        const route =
+          routes[selected]?.stops.length === points.length
+            ? routes[selected]
+            : undefined;
+        const planningOnly =
+          singapore ||
+          publication?.source.id === "singapore" ||
+          publication?.source.id === "northeast-shared";
+        const details = route ? coverage(route, mode === "cycling") : undefined;
         const [server, remote] = useState(false);
         const [interrupted, recover] = useState(false);
         const [ready, enable] = useState(false);
@@ -91,10 +117,19 @@ export const planner: DatasetPlugin<Tool, import("./platform").Services> = {
           show([]);
           describe(undefined);
           choose(0);
-          highlight(false);
-          map.draw(points);
+          highlight(undefined);
+          map.draw(singapore ? pins : points);
         }, [points, mode, weights, tolerance, map]);
         function add(point: Point) {
+          if (singapore) {
+            const next = [...pins];
+            if (active === -1) next.splice(-1, 0, point);
+            else next[active] = point;
+            prefilled(!next[0]);
+            set(next.filter((p): p is Point => !!p));
+            edit(active === 0 ? next.length - 1 : 0);
+            return;
+          }
           if (points.length >= 34)
             return Alert.alert("At most 32 intermediate stops");
           set(destinationOnly ? [point, ...points] : [...points, point]);
@@ -102,7 +137,7 @@ export const planner: DatasetPlugin<Tool, import("./platform").Services> = {
         }
         useEffect(() => {
           map.select(loading || journey ? () => {} : add);
-        }, [loading, points, destinationOnly, map, journey]);
+        }, [loading, points, destinationOnly, map, journey, active]);
         async function changeConsent(allowed: boolean) {
           try {
             await Store.setItemAsync(consentKey, allowed ? "yes" : "no");
@@ -115,7 +150,7 @@ export const planner: DatasetPlugin<Tool, import("./platform").Services> = {
           start(true);
           show([]);
           choose(0);
-          highlight(false);
+          highlight(undefined);
           describe(undefined);
           map.draw(points);
           try {
@@ -136,7 +171,7 @@ export const planner: DatasetPlugin<Tool, import("./platform").Services> = {
             );
             if (!controller.signal.aborted) {
               show(results);
-              map.draw(points, results[0].geometry);
+              map.draw(results[0].stops, results[0].geometry);
               map.fit(results[0].geometry);
             }
           } catch (e) {
@@ -164,7 +199,7 @@ export const planner: DatasetPlugin<Tool, import("./platform").Services> = {
             }
             if (graph.version !== route.version) throw Error();
             if (!controller.signal.aborted) {
-              map.draw(points, route.geometry);
+              map.draw(route.stops, route.geometry);
               navigate({
                 graph,
                 request: {
@@ -230,72 +265,144 @@ export const planner: DatasetPlugin<Tool, import("./platform").Services> = {
                 </Action>
               </>
             )}
-            {destinationOnly && (
-              <Text>Destination selected. Tap the map to set your start.</Text>
-            )}
-            <Text>
-              Tap the map to add stops · {points.length} selected.{" "}
-              {connected
-                ? trialInfo(connected) + " " + trialTip
-                : "Trial sections in the northeast and Lornie are separate. Use Serangoon fork with 50% tolerance to compare both paths."}
-            </Text>
-            <Row>
-              {examples.map(({ name, points: pair }) => (
-                <Action
-                  key={name}
-                  run={() => {
-                    prefilled(false);
-                    set([...pair]);
-                    map.fit(pair);
-                  }}
-                >
-                  {name} example
-                </Action>
-              ))}
-              <Action
-                run={() => {
-                  prefilled(false);
-                  set([]);
-                }}
-              >
-                Clear
-              </Action>
-              <Action
-                run={() => {
-                  prefilled(false);
-                  set(points.slice(0, -1));
-                }}
-              >
-                Undo
-              </Action>
-            </Row>
-            <Action run={() => add(map.center())}>Add map centre</Action>
-            {points.map(([x, y], index) => (
-              <Row key={index}>
-                <Text>
-                  {index + 1}. {y.toFixed(5)}, {x.toFixed(5)}
-                </Text>
-                {index > 0 && (
+            {singapore ? (
+              <>
+                <Text>{pickTip}</Text>
+                {pins.map((pin, i) => (
+                  <Row key={i}>
+                    <Action selected={active === i} run={() => edit(i)}>
+                      {i + 1}. {stopName(i, pins.length - 1)}
+                      {pin ? " · " + coordinates(pin) : ""}
+                    </Action>
+                    {i > 0 && i < pins.length - 1 && (
+                      <>
+                        {i > 1 && (
+                          <Action
+                            run={() => {
+                              const next = [...points];
+                              next.splice(i - 1, 0, ...next.splice(i, 1));
+                              set(next);
+                              edit(i - 1);
+                            }}
+                          >
+                            Move up
+                          </Action>
+                        )}
+                        <Action
+                          run={() => {
+                            set(points.filter((_, index) => index !== i));
+                            edit(0);
+                          }}
+                        >
+                          Remove
+                        </Action>
+                      </>
+                    )}
+                  </Row>
+                ))}
+                <Row>
+                  <Action run={() => add(map.center())}>Use map centre</Action>
+                  {points.length >= 2 && (
+                    <>
+                      {points.length < 34 && (
+                        <Action run={() => edit(-1)} selected={active === -1}>
+                          Add waypoint
+                        </Action>
+                      )}
+                      <Action
+                        run={() => {
+                          set([...points].reverse());
+                          edit(0);
+                        }}
+                      >
+                        Swap
+                      </Action>
+                    </>
+                  )}
                   <Action
                     run={() => {
-                      const next = [...points];
-                      next.splice(index - 1, 0, ...next.splice(index, 1));
-                      set(next);
+                      set([]);
+                      prefilled(false);
+                      edit(0);
                     }}
                   >
-                    Move up
+                    Clear
                   </Action>
+                </Row>
+                <Text>{snapTip}</Text>
+              </>
+            ) : (
+              <>
+                {destinationOnly && (
+                  <Text>
+                    Destination selected. Tap the map to set your start.
+                  </Text>
                 )}
-                <Action
-                  run={() => {
-                    prefilled(false);
-                    set(points.filter((_, i) => index !== i));
-                  }}
-                >
-                  Remove
-                </Action>
-              </Row>
-            ))}
+                <Text>
+                  Tap the map to add stops · {points.length} selected.{" "}
+                  {connected
+                    ? trialInfo(connected) + " " + trialTip
+                    : "Trial sections in the northeast and Lornie are separate. Use Serangoon fork with 50% tolerance to compare both paths."}
+                </Text>
+                <Row>
+                  {examples.map(({ name, points: pair }) => (
+                    <Action
+                      key={name}
+                      run={() => {
+                        prefilled(false);
+                        set([...pair]);
+                        map.fit(pair);
+                      }}
+                    >
+                      {name} example
+                    </Action>
+                  ))}
+                  <Action
+                    run={() => {
+                      prefilled(false);
+                      set([]);
+                    }}
+                  >
+                    Clear
+                  </Action>
+                  <Action
+                    run={() => {
+                      prefilled(false);
+                      set(points.slice(0, -1));
+                    }}
+                  >
+                    Undo
+                  </Action>
+                </Row>
+                <Action run={() => add(map.center())}>Add map centre</Action>
+                {points.map(([x, y], index) => (
+                  <Row key={index}>
+                    <Text>
+                      {index + 1}. {y.toFixed(5)}, {x.toFixed(5)}
+                    </Text>
+                    {index > 0 && (
+                      <Action
+                        run={() => {
+                          const next = [...points];
+                          next.splice(index - 1, 0, ...next.splice(index, 1));
+                          set(next);
+                        }}
+                      >
+                        Move up
+                      </Action>
+                    )}
+                    <Action
+                      run={() => {
+                        prefilled(false);
+                        set(points.filter((_, i) => index !== i));
+                      }}
+                    >
+                      Remove
+                    </Action>
+                  </Row>
+                ))}
+              </>
+            )}
             <Row>
               {(["walking", "cycling"] as const).map((m) => (
                 <Action key={m} selected={mode === m} run={() => travel(m)}>
@@ -390,8 +497,8 @@ export const planner: DatasetPlugin<Tool, import("./platform").Services> = {
                 selected={i === selected}
                 run={() => {
                   choose(i);
-                  highlight(false);
-                  map.draw(points, route.geometry);
+                  highlight(undefined);
+                  map.draw(route.stops, route.geometry);
                 }}
               >
                 {Math.round(route.metres)} m · {route.minutes} min · Score{" "}
@@ -400,7 +507,7 @@ export const planner: DatasetPlugin<Tool, import("./platform").Services> = {
             ))}
             {route && details && (
               <>
-                {publication?.source.id !== "northeast-shared" && (
+                {!planningOnly && (
                   <>
                     <Action selected run={begin}>
                       Start navigation · field trial
@@ -411,27 +518,40 @@ export const planner: DatasetPlugin<Tool, import("./platform").Services> = {
                     </Text>
                   </>
                 )}
+                {singapore &&
+                  snappedStops(points, route.stops).map((line, i) => (
+                    <Text key={i}>{line}</Text>
+                  ))}
                 <Text>{details.description}</Text>
                 {route.omitted.map((key) => (
                   <Text key={key}>
                     {key} preference skipped until data returns.
                   </Text>
                 ))}
-                {details.highlights.length > 0 && (
-                  <Action
-                    selected={lit}
-                    run={() => {
-                      highlight(!lit);
-                      map.draw(
-                        points,
-                        route.geometry,
-                        lit ? [] : details.highlights,
-                      );
-                    }}
-                  >
-                    Highlight PCN
-                  </Action>
-                )}
+                {!!details.instruction && <Text>{details.instruction}</Text>}
+                {(["pcn", "walkBike"] as const).map((key) => {
+                  const sections =
+                    key === "pcn" ? details.highlights : details.walkBike;
+                  if (!sections?.length) return null;
+                  return (
+                    <Action
+                      key={key}
+                      selected={lit === key}
+                      run={() => {
+                        highlight(lit === key ? undefined : key);
+                        map.draw(
+                          route.stops,
+                          route.geometry,
+                          lit === key ? [] : sections,
+                        );
+                      }}
+                    >
+                      {key === "pcn"
+                        ? "Highlight PCN"
+                        : "Show walk-bike sections"}
+                    </Action>
+                  );
+                })}
                 <Text>{route.warning}</Text>
                 {publication && (
                   <>
@@ -451,7 +571,7 @@ export const planner: DatasetPlugin<Tool, import("./platform").Services> = {
                     >
                       {publication.source.licence}
                     </Action>
-                    {publication.source.id === "northeast-shared" && site && (
+                    {planningOnly && site && (
                       <Action
                         run={() =>
                           Linking.openURL(
