@@ -140,7 +140,9 @@ def components(nodes, tags, ways, restricted, roads, *, quarantine=None):
 
 
 def build(nodes, tags, ways, restricted, roads):
-    graphs = components(nodes, tags, ways, restricted, roads)
+    graphs = components(
+        nodes=nodes, tags=tags, ways=ways, restricted=restricted, roads=roads
+    )
     largest = max(graphs, key=lambda graph: len(graph["nodes"]), default=None)
     if largest is None:
         raise ValueError("Empty network")
@@ -194,11 +196,17 @@ def read_inputs(path, bounds):
                 restricted.update(m.ref for m in r.members if m.type == "w")
 
     Read().apply_file(str(path), locations=True)
-    return coords, tags, ways, restricted, roads
+    return {
+        "nodes": coords,
+        "tags": tags,
+        "ways": ways,
+        "restricted": restricted,
+        "roads": roads,
+    }
 
 
 def extract(path):
-    return build(*read_inputs(path, SOURCE["bounds"]))
+    return build(**read_inputs(path, SOURCE["bounds"]))
 
 
 def verify_digest(path):
