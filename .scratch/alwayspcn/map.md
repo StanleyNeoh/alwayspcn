@@ -97,3 +97,4 @@ Use the first open, unclaimed issue whose blockers are resolved. Claim it before
 - [24 · Request directions from another plugin](issues/24-request-directions-from-another-plugin.md) — Directions opens Routing from the eligible Lornie search result via public place actions.
 - [25 · Verify the responsive web beta](issues/25-verify-the-responsive-web-beta.md) — Local trial passes with a no-go for public beta and retained user data.
 - [27 · Follow live foreground progress](issues/27-follow-live-foreground-progress.md) — Foreground journeys now pin the route and pause on unreliable fixes or affected graph updates.
+- [28 · Present turn instructions and voice guidance](issues/28-present-turn-instructions-and-voice-guidance.md) — Guidance follows ordered turns with optional speech, recenter and cancellation.
