@@ -17,8 +17,16 @@ export interface Progress {
     | "lost"
     | "denied"
     | "off-route"
+    | "failed"
+    | "rerouting"
     | "closed";
   fix?: Fix;
+}
+
+export function usable(fix: Fix) {
+  return (
+    fix.accuracy >= 0 && fix.accuracy <= 20 && fix.point.every(Number.isFinite)
+  );
 }
 
 function match(route: Route, fix: Fix, travelled: number) {
@@ -81,11 +89,7 @@ export function journey(route: Route, mode: Mode) {
     last = time;
     const previous = pending;
     pending = undefined;
-    if (
-      !(accuracy >= 0 && accuracy <= 20) ||
-      !input.point.every(Number.isFinite)
-    )
-      return hold("uncertain");
+    if (!usable(input)) return hold("uncertain");
     const { metres, distance, opposed } = match(route, input, progress.metres);
     const margin = Math.max(accuracy, 5);
     if (distance > 10 + margin) return hold("off-route", input);
