@@ -379,3 +379,11 @@
 .mapping .workspace-panel .places:has(.line-controls) > a {
   min-height: 36px;
 }
+@media (max-width: 840px) {
+  .mapping .line-trigger {
+    bottom: max(
+      calc(80px + env(safe-area-inset-bottom)),
+      calc(var(--credit-height, 0px) + 32px)
+    );
+  }
+}

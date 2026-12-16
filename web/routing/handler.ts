@@ -20,11 +20,16 @@ export async function serverGraph() {
 
 export const graphHandler: Handler = {
   id: "graph",
+  plugin: "routing",
+  dataset: "graph",
   async get() {
     try {
       const { raw } = await publication();
       return new Response(raw, {
-        headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+        headers: {
+          "Content-Type": "application/json",
+          "Cache-Control": "no-store",
+        },
       });
     } catch {
       return new Response(null, { status: 503 });

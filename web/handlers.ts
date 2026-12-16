@@ -3,6 +3,8 @@ import { pcnPaths } from "./pcn/handler";
 
 export interface Handler {
   id: string;
+  plugin: string;
+  dataset?: string;
   get(params: URLSearchParams): Promise<Response>;
 }
 
