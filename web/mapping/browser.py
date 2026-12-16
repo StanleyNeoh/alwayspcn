@@ -894,6 +894,22 @@ class GuestMap(unittest.TestCase):
         expect(self.page.get_by_role("heading", name="East Coast Park")).to_be_visible()
         self.assertEqual([], self.unexpected)
 
+    def test_directions_by_keyboard(self):
+        page = self.page
+        page.goto(self.url)
+        search = page.get_by_role("button", name="Search places")
+        search.press("Enter")
+        page.get_by_role("searchbox").fill("Lornie")
+        page.get_by_role("button", name="Lornie trial endpoint").press("Enter", timeout=2000)
+        page.get_by_role("button", name="Directions").press("Enter", timeout=2000)
+        expect(page.get_by_label("Selected place")).to_have_count(0)
+        expect(page.get_by_label("Travel mode")).to_be_focused()
+        expect(page.get_by_role("button", name="2 End")).to_contain_text("1.34119, 103.82793")
+        expect(page.get_by_label("Point 2", exact=True)).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(search).to_be_focused()
+        expect(page.get_by_label("Point 2", exact=True)).to_have_count(0)
+
     def test_find_place_by_keyboard(self):
         self.page.goto(self.url)
         self.page.set_default_timeout(2000)

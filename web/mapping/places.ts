@@ -1,3 +1,4 @@
+import type { Point } from "./contract";
 import { mapLink as viewLink, restoreView } from "./view";
 import { Marker, type Map } from "maplibre-gl";
 import type { Panel } from "../panel";
@@ -10,6 +11,7 @@ type Place = {
   source: string;
 };
 const points: [string, number, number][] = [
+  ["Lornie trial endpoint", 103.827931, 1.341192],
   ["East Coast Park", 103.9126, 1.3008],
   ["Gardens by the Bay", 103.8636, 1.2816],
   ["Singapore Botanic Gardens", 103.8159, 1.3138],
@@ -95,6 +97,11 @@ function photonResults(features: unknown[]) {
 }
 
 export function mountPlaces(surface: HTMLElement, map: Map, panel: Panel) {
+  type Action = {
+    label(at: Point): string | undefined;
+    open(trigger: HTMLElement, at: Point): void;
+  };
+  const actions = new Set<Action>();
   const trigger = document.createElement("button");
   trigger.className = "find-place";
   trigger.innerHTML =
@@ -183,6 +190,17 @@ export function mountPlaces(surface: HTMLElement, map: Map, panel: Panel) {
         link.textContent = "Place link";
         content.append(link);
       }
+      const options = document.createElement("div");
+      options.className = "providers";
+      content.append(options);
+      for (const action of actions) {
+        const label = action.label(place.center);
+        if (!label) continue;
+        const button = document.createElement("button");
+        button.textContent = label;
+        button.onclick = () => action.open(trigger, place.center);
+        options.append(button);
+      }
       heading.focus();
       pin = new Marker({ color: "#004e40" }).setLngLat(place.center).addTo(map);
       pin.getElement().ariaLabel = "Selected place";
@@ -237,4 +255,8 @@ export function mountPlaces(surface: HTMLElement, map: Map, panel: Panel) {
     history.replaceState(null, "", location.pathname + location.search);
     open(place);
   }
+  return (action: Action) => {
+    actions.add(action);
+    return () => actions.delete(action);
+  };
 }

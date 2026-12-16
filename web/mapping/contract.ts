@@ -38,13 +38,14 @@ export type Point = [number, number];
 export interface Sketch {
   select(listener: (point: Point) => void): void;
   center(): Point;
-  draw(points: Point[], line?: Point[], highlights?: Point[][]): void;
+  draw(points: (Point | undefined)[], line?: Point[], highlights?: Point[][]): void;
   fit(points: Point[]): void;
 }
 export interface MapTool {
   id: string;
   name: string;
-  open(content: HTMLElement, sketch: Sketch): () => void;
+  placeAction?(at: Point): string | undefined;
+  open(content: HTMLElement, sketch: Sketch, at?: Point): () => void;
 }
 export type MapContribution = MapTool | LinePlugin | PointLayer;
 
