@@ -1,8 +1,11 @@
 import type { Graph, Mode } from "./graph";
 
+import { attributes, score, type Weights } from "./profile";
+
 type Point = [number, number];
 export interface Request {
   mode: Mode;
+  weights?: Weights;
   origin: Point;
   destination: Point;
 }
@@ -49,7 +52,10 @@ function snap(nodes: Graph["nodes"], edges: Edge[], input: Point, id: string) {
   return id;
 }
 
-export function solve(graph: Graph, { mode, origin, destination }: Request) {
+export function solve(
+  graph: Graph,
+  { mode, origin, destination, weights = {} }: Request,
+) {
   const nodes = { ...graph.nodes };
   const edges = graph.edges
     .filter((e) => e.modes.includes(mode))
@@ -59,7 +65,7 @@ export function solve(graph: Graph, { mode, origin, destination }: Request) {
   if (start === end) throw new Error("Choose different points along the path.");
   const pending = new Set(Object.keys(nodes));
   const distance = new Map([[start, 0]]);
-  const previous = new Map<string, string>();
+  const previous = new Map<string, Edge>();
   while (pending.size) {
     let current,
       best = Infinity;
@@ -74,24 +80,41 @@ export function solve(graph: Graph, { mode, origin, destination }: Request) {
     pending.delete(current);
     if (current === end) {
       const geometry = [nodes[end]];
+      let metres = 0;
+      const segments: {
+        metres: number;
+        attributes: ReturnType<typeof attributes>;
+      }[] = [];
       for (let node = end; node !== start;) {
-        node = previous.get(node)!;
+        const edge = previous.get(node)!;
+        metres += edge.metres;
+        segments.unshift({
+          metres: edge.metres,
+          attributes: attributes(graph, edge),
+        });
+        node = edge.from;
         geometry.unshift(nodes[node]);
       }
       return {
         geometry,
-        metres: best,
-        minutes: Math.ceil(best / (mode === "walking" ? 80 : 250)),
+        metres,
+        score: best,
+        segments,
+        omitted: Object.keys(weights).filter(
+          (key) =>
+            weights[key] !== 0 && !Object.hasOwn(segments[0].attributes, key),
+        ),
+        minutes: Math.ceil(metres / (mode === "walking" ? 80 : 250)),
         version: graph.version,
         warning: graph.warning,
       };
     }
     for (const edge of edges) {
       if (edge.from !== current) continue;
-      const cost = best + edge.metres;
+      const cost = best + score(graph, edge, weights);
       if (cost < (distance.get(edge.to) ?? Infinity)) {
         distance.set(edge.to, cost);
-        previous.set(edge.to, current);
+        previous.set(edge.to, edge);
       }
     }
   }

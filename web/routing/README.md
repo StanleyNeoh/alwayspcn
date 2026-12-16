@@ -4,7 +4,7 @@ Open **Plan route**, choose walking or cycling and use the Lornie example.
 Alternatively select each endpoint on the map or pan with the keyboard and
 use the map centre. Only **Calculate route** loads a graph. The browser sends
 an empty graph query and computes locally. Closing the panel cancels the download
-and releases the sketch. Reopening starts fresh.
+and releases the sketch. Reopening clears endpoints and keeps session weights in memory.
 
 The trial uses the [reviewed section](../../docs/research/gate.md) only.
 Graph publication omits closed or unauthorized directions. The solver projects
@@ -18,3 +18,20 @@ On connection failure before a response, the browser can reuse the last
 permitted NParks graph after checking its digest, schema and expiry. An HTTP
 rejection or invalid graph clears that copy. Only graph data is cached by
 Routing. A reload never initializes the graph automatically.
+
+## Route preferences
+
+Neutral starts at zero. Prefer PCN sets the park connector slider to +1.
+Negative values discourage a connector without excluding it. The trial has
+one known connector and no parallel option, so the geometry cannot change
+there. Highlight PCN marks the known sections in yellow. Coverage uses the
+full route distance, with unknown metres reported separately.
+
+Following the [linear benchmark](../../docs/research/routing.md), each edge
+scores its length times `1 - clamp(sum, -1.5, 1.5) / 2`. Sum only signed
+weights in [-1, 1] for attributes known to be present. The cap keeps even
+overlapping rewards positive (at least 25% of length). Apply the published
+attribute defaults unless a segment overrides them, including explicit
+null for unknown evidence. Omit unavailable attributes without changing
+the session weights. Only PCN has reviewed trial data. A second attribute
+(shelter) and alternative paths appear only in synthetic solver tests.
