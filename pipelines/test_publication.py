@@ -162,3 +162,48 @@ def test_loop_supplement_preserves_both_sources_and_never_infers_access(db):
     with pytest.raises(ValueError):
         publish(db, tracks, base, loops + b" ", supplement)
     assert read(db) == result
+
+
+def test_master_plan_keeps_connector_and_cycling_status_separate(db):
+    from pipelines.publication import URA
+
+    def line(i, **fields):
+        return {**feature(i), "properties": {"OBJECTID": i, **fields}}
+
+    tracks = sample(feature(1))
+    files = {
+        "connectors": sample(
+            line(1, CLASSIFCTN="PCN"),
+            line(2, CLASSIFCTN="RIR"),
+            line(3, CLASSIFCTN="RAIL CORRIDOR"),
+        ),
+        "cycling": sample(
+            line(1, PRP_STATUS="EXISTING"), line(2, PRP_STATUS="PLANNED")
+        ),
+    }
+    today = db.execute("select current_date").fetchone()[0].isoformat()
+    base = dict(TRACKS, accessed=today, sha256=sha256(tracks).hexdigest())
+    definitions = {
+        k: dict(URA[k], accessed=today, sha256=sha256(data).hexdigest())
+        for k, data in files.items()
+    }
+    publish(db, tracks, base, plan=files, definitions=definitions)
+    result = read(db)
+    assert result["metadata"]["plan"] == definitions
+    features = result["features"]
+    assert len(set(f["id"] for f in features)) == len(features) == 6
+    assert features[-1]["id"] == 1
+    assert {f["properties"]["source"] for f in features[:-1]} == {
+        "PCN",
+        "RIR",
+        "RAIL CORRIDOR",
+        "EXISTING",
+        "PLANNED",
+    }
+    for f in features[:-1]:
+        assert f["properties"]["walking"] is f["properties"]["cycling"] is None
+    with pytest.raises(ValueError):
+        publish(
+            db, tracks, base, plan={**files, "cycling": b"{}"}, definitions=definitions
+        )
+    assert read(db) == result

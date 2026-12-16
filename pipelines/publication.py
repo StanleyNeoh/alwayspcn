@@ -10,6 +10,14 @@ TRACKS = json.loads((HERE / "tracks.json").read_text())
 LOOP = json.loads((HERE / "loop.json").read_text())
 
 
+URA = json.loads((HERE / "ura.json").read_text())
+# Keep 32-bit Tracks and Loop IDs stable. Each plan dataset has a separate range.
+PLAN = {
+    "connectors": (2**32, "CLASSIFCTN", {"PCN", "RIR", "RAIL CORRIDOR"}),
+    "cycling": (2**33, "PRP_STATUS", {"EXISTING", "PLANNED"}),
+}
+
+
 def validate(db, data, definition, processor):
     if (
         definition["schema"] != "pcn.v1"
@@ -47,7 +55,16 @@ def validate(db, data, definition, processor):
     return features
 
 
-def publish(db, data: bytes, definition=TRACKS, loops=None, supplement=LOOP):
+def publish(
+    db,
+    data: bytes,
+    definition=TRACKS,
+    loops=None,
+    supplement=LOOP,
+    *,
+    plan=None,
+    definitions=URA,
+):
     features = validate(db, data, definition, "tracks_v1")
     references = []
     identity = dict(definition)
@@ -61,6 +78,33 @@ def publish(db, data: bytes, definition=TRACKS, loops=None, supplement=LOOP):
                 "Expected loop lines with matching attribution date and policy"
             )
         identity["supplement"] = supplement
+    plan_rows = []
+    if plan:
+        if plan.keys() != PLAN.keys():
+            raise ValueError("Expected both Master Plan files")
+        for key, (offset, field, allowed) in PLAN.items():
+            source = definitions[key]
+            records = validate(db, plan[key], source, key + "_v1")
+            if not records or any(
+                source[k] != definition[k]
+                for k in ("accessed", "licence", "licenceUrl", "warnDays", "expireDays")
+            ):
+                raise ValueError("Empty plan or incompatible publication policy")
+            for record in records:
+                props = record["properties"]
+                if props[field] not in allowed:
+                    raise ValueError("Unknown Master Plan category")
+                plan_rows.append(
+                    (
+                        offset + positive_id(props),
+                        None,
+                        props[field],
+                        None,
+                        None,
+                        json.dumps(record["geometry"]),
+                    )
+                )
+        identity["plan"] = definitions
     version = sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
     paths = [f for f in features if f["properties"]["PARK_TYPE"] == "Park Connector"]
     if not paths:
@@ -87,6 +131,9 @@ def publish(db, data: bytes, definition=TRACKS, loops=None, supplement=LOOP):
     if references:
         metadata["assessment"]["indicativeLoopFeatures"] = len(references)
         metadata["lineage"]["supplement"] = supplement["sha256"]
+    if plan:
+        metadata["assessment"]["masterPlanFeatures"] = len(plan_rows)
+        metadata["lineage"]["plan"] = {k: definitions[k]["sha256"] for k in plan}
     with db.transaction():
         inserted = db.execute(
             "insert into pcn_versions values (%s,%s,%s) on conflict do nothing",
@@ -97,7 +144,14 @@ def publish(db, data: bytes, definition=TRACKS, loops=None, supplement=LOOP):
                 db.execute(
                     "insert into pcn_loop_sources values (%s,%s)", (version, loops)
                 )
+            for key, raw in (plan or {}).items():
+                db.execute(
+                    "insert into pcn_plan_sources values (%s,%s,%s)",
+                    (version, key, raw),
+                )
             with db.cursor().copy("copy pcn_segments from stdin") as rows:
+                for row in plan_rows:
+                    rows.write_row((version, *row))
                 # Negative keys keep Loop IDs separate from positive Tracks IDs.
                 for feature in references:
                     props = feature["properties"]
@@ -135,18 +189,27 @@ def publish(db, data: bytes, definition=TRACKS, loops=None, supplement=LOOP):
 
 def positive_id(props):
     value = props["OBJECTID"]
-    if type(value) is not int or value <= 0:
+    if type(value) is not int or not 0 < value < 2**31:
         raise ValueError("Expected positive source OBJECTID")
     return value
 
 
-def publish_file(path, loop_path=None):
+def publish_file(path, loop_path=None, connector_path=None, cycling_path=None):
     import psycopg
 
+    plan = {}
+    if connector_path or cycling_path:
+        if not connector_path or not cycling_path:
+            raise ValueError("Expected both Master Plan paths")
+        plan = {
+            "connectors": Path(connector_path).read_bytes(),
+            "cycling": Path(cycling_path).read_bytes(),
+        }
     with psycopg.connect() as db:
         return publish(
             db,
             Path(path).read_bytes(),
+            plan=plan,
             loops=Path(loop_path).read_bytes() if loop_path else None,
         )
 

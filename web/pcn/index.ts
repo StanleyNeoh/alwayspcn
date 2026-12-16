@@ -1,6 +1,29 @@
 import type { LinePlugin } from "../mapping/contract";
 
 import type { DatasetPlugin } from "../shell";
+const planGroups = [
+  {
+    id: "PCN",
+    label: "URA PCN · status unknown",
+    color: "#cc7400",
+    visible: true,
+  },
+  { id: "RIR", label: "Round Island Route", color: "#8752b9", visible: false },
+  {
+    id: "RAIL CORRIDOR",
+    label: "Rail Corridor",
+    color: "#855039",
+    visible: false,
+  },
+  {
+    id: "EXISTING",
+    label: "Existing cycling",
+    color: "#007a98",
+    visible: false,
+  },
+  { id: "PLANNED", label: "Planned cycling", color: "#d12b70", visible: false },
+];
+
 export const pcn: DatasetPlugin<LinePlugin> = {
   id: "pcn-overlay",
   version: "0.1.0",
@@ -33,13 +56,22 @@ export const pcn: DatasetPlugin<LinePlugin> = {
           version: m.version,
           data: { type: "FeatureCollection", features },
           source: m.attribution,
-          supplement: m.supplement && {
-            id: "loop",
-            source: m.supplement.attribution,
-            url: m.supplement.sourceUrl,
-            color: "#2674cd",
-            label: "Indicative loop segments",
-          },
+          credits: [m.supplement, m.plan?.connectors, m.plan?.cycling]
+            .filter(Boolean)
+            .map((item) => ({ source: item.attribution, url: item.sourceUrl })),
+          groups: [
+            ...(m.supplement
+              ? [
+                  {
+                    id: "loop",
+                    label: "Indicative loop segments",
+                    color: "#2674cd",
+                    visible: true,
+                  },
+                ]
+              : []),
+            ...(m.plan ? planGroups : []),
+          ],
           url: m.sourceUrl,
           licence: m.licence,
           licenceUrl: m.licenceUrl,
@@ -48,6 +80,18 @@ export const pcn: DatasetPlugin<LinePlugin> = {
         };
       },
       describe(properties) {
+        const group = planGroups.find((g) => g.id === properties.source);
+        if (group)
+          return {
+            title: group.label,
+            detail:
+              "URA Master Plan 2025 · " +
+              (group.id === "PLANNED"
+                ? "Planned alignment. Do not assume it is open."
+                : group.id === "EXISTING"
+                  ? "Existing in the cycling plan. Current access unverified."
+                  : "Indicative alignment. Opening status and access unknown."),
+          };
         if (properties.source === "loop")
           return {
             title: properties.name || "Park Connector Loop",

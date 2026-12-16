@@ -9,6 +9,8 @@
 
 For the two-source publication append `#map=1.384694,103.878417,16` to the proxy root and select the central blue line. Expect Punggol Park Connector, North Eastern Riverine Loop and unknown walking and cycling permissions. The Park connectors panel distinguishes green Tracks from blue indicative Loop segments. Old versioned links retain their map view but require a new selection after publication changes.
 
+For the four-source publication open `#map=1.437632,103.698232,16` and select the orange line. Expect URA PCN with unknown status. Open **Park connectors** and scroll to toggle each category independently. Existing and planned cycling, Round Island Route and Rail Corridor start hidden. A versioned segment link enables its category. The browser receives all categories for the requested viewport, including hidden ones.
+
 ## Local database access
 
 Set up a separate login role with your local PostgreSQL authentication method. The reader uses the public schema and the existing function with invoker rights. The role needs no source bytes, writes or access to the Airflow database. These grants were tested with a dedicated login named `apcn_viewer`.

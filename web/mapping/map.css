@@ -281,6 +281,7 @@
     --line: #98aaa7 !important;
   }
   .line-trigger::before,
+  .line-groups label::before,
   .places strong::before {
     content: "";
     display: inline-block;
@@ -337,7 +338,10 @@
   }
   @media (max-width: 840px) {
     .tools {
-      bottom: calc(52px + env(safe-area-inset-bottom));
+      bottom: max(
+        calc(52px + env(safe-area-inset-bottom)),
+        calc(var(--credit-height, 0px) + 4px)
+      );
     }
     .credit {
       font-size: 10px;
@@ -351,7 +355,10 @@
       text-align: right;
     }
     .map .maplibregl-ctrl-scale {
-      margin-bottom: calc(48px + env(safe-area-inset-bottom));
+      margin-bottom: max(
+        calc(48px + env(safe-area-inset-bottom)),
+        calc(var(--credit-height, 0px) + 4px)
+      );
     }
   }
 }
@@ -360,7 +367,10 @@
     visibility: hidden;
   }
   .mapping .workspace-panel[open] {
-    bottom: calc(56px + env(safe-area-inset-bottom));
+    bottom: max(
+      calc(56px + env(safe-area-inset-bottom)),
+      calc(var(--credit-height, 0px) + 4px)
+    );
   }
 }
 .mapping .line-trigger {

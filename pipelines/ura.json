@@ -1,0 +1,42 @@
+{
+  "connectors": {
+    "processor": "connectors_v1",
+    "id": "pcn_paths",
+    "schema": "pcn.v1",
+    "dependencies": [],
+    "attribution": "URA MP2025 Park Connector Line",
+    "sourceUrl": "https://data.gov.sg/datasets/d_cebde179d5cd6b85be36d618c8fe3b85/view",
+    "accessed": "2026-12-16",
+    "sha256": "a5f050e7ff2714aaf1a1531888ac549d087a8b4f7c708fda0af4f8d310292fc8",
+    "warnDays": 30,
+    "expireDays": 90,
+    "licence": "Singapore Open Data Licence 1.0",
+    "licenceUrl": "https://data.gov.sg/open-data-licence",
+    "uses": [
+      "retain",
+      "transform",
+      "display",
+      "redistribute"
+    ]
+  },
+  "cycling": {
+    "processor": "cycling_v1",
+    "id": "pcn_paths",
+    "schema": "pcn.v1",
+    "dependencies": [],
+    "attribution": "URA MP2025 Cycling Network",
+    "sourceUrl": "https://data.gov.sg/datasets/d_8fd4e04e7058ee19521d123caf28a855/view",
+    "accessed": "2026-12-16",
+    "sha256": "edf0b57ccd9291121f15b22f48b7c5c299968e6e324ab5f48499419584bfa99c",
+    "warnDays": 30,
+    "expireDays": 90,
+    "licence": "Singapore Open Data Licence 1.0",
+    "licenceUrl": "https://data.gov.sg/open-data-licence",
+    "uses": [
+      "retain",
+      "transform",
+      "display",
+      "redistribute"
+    ]
+  }
+}

@@ -10,11 +10,18 @@ create table if not exists pcn_loop_sources (
   source bytea not null
 );
 
+create table if not exists pcn_plan_sources (
+  version text references pcn_versions,
+  dataset text,
+  source bytea not null,
+  primary key(version, dataset)
+);
+
 create table if not exists pcn_active (version text references pcn_versions, singleton boolean primary key default true check (singleton));
 
 create table if not exists pcn_segments (
   version text references pcn_versions,
-  id integer,
+  id bigint,
   name text,
   path_type text,
   walking text check (walking in ('Y','N')),
@@ -24,6 +31,14 @@ create table if not exists pcn_segments (
          and not ST_IsEmpty(geom) and ST_CoveredBy(geom, ST_MakeEnvelope(103,1,105,2,4326))),
   primary key (version,id)
 );
+
+-- Upgrade existing Tracks-only and Loop installations once.
+do $$ begin
+  if exists (select from pg_attribute where attrelid='pcn_segments'::regclass
+             and attname='id' and atttypid='integer'::regtype) then
+    alter table pcn_segments alter column id type bigint;
+  end if;
+end $$;
 
 create index if not exists pcn_spatial on pcn_segments using gist (geom);
 
@@ -50,7 +65,8 @@ returns jsonb language sql stable as $$
       'type', 'Feature', 'id', case when id < 0 then 2147483648 - id else id end, 'geometry', ST_AsGeoJSON(line)::jsonb,
       'properties', jsonb_build_object('name', name, 'pathType', path_type,
                                        'walking', walking, 'cycling', cycling) ||
-                    case when id < 0 then '{"source":"loop"}'::jsonb else '{}'::jsonb end
-    ) order by id) from clipped where freshness <> 'expired' and not ST_IsEmpty(line)), '[]'::jsonb)
+                    case when id < 0 then '{"source":"loop"}'::jsonb when id >= 4294967296 then jsonb_build_object('source',path_type)
+                         else '{}'::jsonb end
+    ) order by (id >= 4294967296) desc, id) from clipped where freshness <> 'expired' and not ST_IsEmpty(line)), '[]'::jsonb)
   ) from publication
 $$;

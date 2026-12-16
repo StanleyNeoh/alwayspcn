@@ -22,6 +22,20 @@ curl -fsSL "$url" -o "$LOOP_FILE"
 printf '%s  %s\n' "$(jq -r .sha256 pipelines/loop.json)" "$LOOP_FILE" | sha256sum -c -
 ```
 
+For the Master Plan comparison, also retrieve both reviewed URA files. Omit both to replay just NParks. Their definitions share the same licence, access date and freshness policy.
+
+```sh
+export URA_CONNECTORS_FILE="$(dirname "$TRACKS_FILE")/ura-connectors.geojson"
+export URA_CYCLING_FILE="$(dirname "$TRACKS_FILE")/ura-cycling.geojson"
+for key in connectors cycling; do
+  file="$(dirname "$TRACKS_FILE")/ura-$key.geojson"
+  id=$(jq -r ".$key.sourceUrl" pipelines/ura.json | cut -d/ -f5)
+  url=$(curl -fsS "https://api-open.data.gov.sg/v1/public/api/datasets/$id/poll-download" | jq -er '.data.url')
+  curl -fsSL "$url" -o "$file"
+  printf '%s  %s\n' "$(jq -r ".$key.sha256" pipelines/ura.json)" "$file" | sha256sum -c -
+done
+```
+
 ### Run the publisher
 
 From the repository root, set libpq environment variables for a local PostgreSQL database with PostGIS enabled in public. Set TRACKS_FILE to the absolute GeoJSON path. Tests use isolated schemas and need schema creation privileges.
@@ -32,7 +46,7 @@ source /tmp/pcn-publication/bin/activate
 uv pip install 'psycopg[binary]==3.3.10' pytest
 psql -v ON_ERROR_STOP=1 -f pipelines/publication.sql
 python -m pytest -q pipelines
-python -m pipelines.publication "$TRACKS_FILE" "$LOOP_FILE"
+python -m pipelines.publication "$TRACKS_FILE" "${LOOP_FILE:-}" "${URA_CONNECTORS_FILE:-}" "${URA_CYCLING_FILE:-}"
 ```
 
 Airflow needs the same database environment and source path on the task worker. The following runs the manual DAG locally with isolated orchestration metadata.
@@ -58,6 +72,8 @@ psql -c "select p->'metadata', jsonb_array_length(p->'features') from pcn_paths(
 Use `pcn_paths(west,south,east,north[,tolerance])` with validated WGS84 viewport bounds and optional nonnegative simplification tolerance in degrees (default zero). Returns SQL NULL before first publication, then a GeoJSON FeatureCollection with registry metadata. A feature has a clipped line or multiline, numeric ID scoped to the version, name, pathType, walking and cycling (Y, N or null for unknown). Show attribution, source link, access date and licence link with the layer. No routing inference.
 
 Tracks keep their source OBJECTID. Loop records have `properties.source = "loop"`, the loop name in pathType and null permissions. Their API ID is 2³¹ + OBJECTID. PostGIS stores them under negative keys so they draw first. Both definitions determine the version. The Loop bytes are retained in pcn_loop_sources. Display both attribution links with the shared date and licence. [Coverage and limitations](../docs/research/gate.md#punggol-coverage-review).
+
+Reapply publication.sql on existing installations to widen segment IDs. URA connector and cycling IDs add 2³² and 2³³ respectively to OBJECTID. Each retains the original CLASSIFCTN or PRP_STATUS as source and pathType, null permissions and separate original bytes in pcn_plan_sources. The [Master Plan comparison](../docs/research/gate.md#master-plan-comparison) documents interpretation. Display every source link.
 
 For this demo, warn at 30 days from source access and withhold features at 90 days. These are local policy choices. Replaying the same file does not renew it. Version identity hashes the sorted definition including the reviewed source digest. Advance the processor identifier and supported version check when changing transformation or validation semantics. The original bytes, metadata and spatial rows are committed with the active pointer. Historical snapshots are retained locally.
 

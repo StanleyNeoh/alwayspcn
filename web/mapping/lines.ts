@@ -2,7 +2,7 @@ import { mapLink } from "./view";
 import type {
   ExpressionSpecification,
   LngLat,
-  Map,
+  Map as MapLibreMap,
   GeoJSONSource,
 } from "maplibre-gl";
 import type { LinePlugin, Publication } from "./contract";
@@ -10,13 +10,21 @@ import type { Panel } from "../panel";
 
 export function mountLines(
   surface: HTMLElement,
-  map: Map,
+  map: MapLibreMap,
   panel: Panel,
   plugin: LinePlugin,
 ) {
   const id = "overlay-" + plugin.id;
   const credit = document.createElement("span");
-  surface.querySelector(".credit")!.append(credit);
+  const footer = surface.querySelector(".credit")!;
+  footer.append(credit);
+  const size = new ResizeObserver(() => {
+    surface.style.setProperty(
+      "--credit-height",
+      footer.getBoundingClientRect().height + "px",
+    );
+  });
+  size.observe(footer);
   const info = document.createElement("section");
   info.ariaLabel = plugin.name;
   info.className = "places";
@@ -31,7 +39,9 @@ export function mountLines(
   trigger.textContent = plugin.name;
   surface.append(trigger);
   const legend = document.createElement("strong");
-  const extraLegend = document.createElement("strong");
+  const groups = document.createElement("div");
+  groups.className = "line-groups";
+  const choices = new Map<string, boolean>();
   legend.textContent = plugin.name;
   for (const item of [trigger, legend])
     item.style.setProperty("--line", plugin.color);
@@ -40,7 +50,7 @@ export function mountLines(
   controls.innerHTML = `<label>Show paths<input type="checkbox" checked></label>
  <label>Opacity<input type="range" min="0" max="100" value="100"><span>100%</span></label>
  <label>Layer order<select><option value="below">Below labels</option><option value="above">Above labels</option></select></label>`;
-  controls.prepend(extraLegend);
+  controls.firstElementChild!.after(groups);
   const [visible, opacity] = controls.querySelectorAll("input");
   const order = controls.querySelector("select")!;
   function before() {
@@ -70,10 +80,9 @@ export function mountLines(
   trigger.onclick = () => panel.open(info, trigger, reset);
   let selected: string | number | undefined;
   function highlight() {
-    const extra = current?.supplement;
-    const color: string | ExpressionSpecification = extra
-      ? ["case", ["==", ["get", "source"], extra.id], extra.color, plugin.color]
-      : plugin.color;
+    let color: string | ExpressionSpecification = plugin.color;
+    for (const group of current?.groups ?? [])
+      color = ["case", ["==", ["get", "source"], group.id], group.color, color];
     if (map.getLayer(id))
       map.setPaintProperty(
         id,
@@ -89,7 +98,7 @@ export function mountLines(
   }
   function reset() {
     selected = undefined;
-    legend.textContent = current?.supplement ? current.source : plugin.name;
+    legend.textContent = plugin.name;
     highlight();
     heading.textContent = "";
     details.textContent = "";
@@ -109,9 +118,7 @@ export function mountLines(
       (pub?.freshness === "fresh" || !visible.checked ? "" : " · " + state);
     trigger.classList.toggle("off", !pub || pub.freshness === "expired");
 
-    extraLegend.hidden = !pub?.supplement || pub.freshness === "expired";
-    if (selected === undefined)
-      legend.textContent = pub?.supplement ? pub.source : plugin.name;
+    if (!pub || pub.freshness === "expired") groups.replaceChildren();
     credit.replaceChildren();
     evidence.replaceChildren();
     const source = map.getSource<GeoJSONSource>(id);
@@ -132,14 +139,12 @@ export function mountLines(
     link.textContent = pub.source;
     const links = document.createDocumentFragment();
     links.append(link);
-    if (pub.supplement) {
+    for (const item of pub.credits ?? []) {
       const extra = document.createElement("a");
-      extra.href = pub.supplement.url;
+      extra.href = item.url;
       extra.target = "_blank";
-      extra.textContent = pub.supplement.source;
+      extra.textContent = item.source;
       links.append(" · ", extra);
-      extraLegend.textContent = pub.supplement.label;
-      extraLegend.style.setProperty("--line", pub.supplement.color);
     }
     const licence = document.createElement("a");
     licence.href = pub.licenceUrl;
@@ -160,9 +165,38 @@ export function mountLines(
       licence,
       " · Version " + pub.version.slice(0, 10),
     );
-    if (source) source.setData(pub.data);
+    const options = [
+      { id: "", label: pub.source, color: plugin.color, visible: true },
+      ...(pub.groups ?? []),
+    ];
+    const target =
+      pending &&
+      pub.data.features.find((f) => pending === pub.version + "." + f.id);
+    if (target) choices.set(target.properties?.source ?? "", true);
+    const data = () => ({
+      ...pub.data,
+      features: pub.data.features.filter((f) =>
+        choices.get(f.properties?.source ?? ""),
+      ),
+    });
+    groups.replaceChildren();
+    for (const group of options) {
+      if (!choices.has(group.id)) choices.set(group.id, group.visible);
+      const label = document.createElement("label");
+      label.style.setProperty("--line", group.color);
+      const check = document.createElement("input");
+      check.type = "checkbox";
+      check.checked = choices.get(group.id)!;
+      check.onchange = () => {
+        choices.set(group.id, check.checked);
+        map.getSource<GeoJSONSource>(id)?.setData(data());
+      };
+      label.append(group.label, check);
+      groups.append(label);
+    }
+    if (source) source.setData(data());
     else {
-      map.addSource(id, { type: "geojson", data: pub.data });
+      map.addSource(id, { type: "geojson", data: data() });
       map.addLayer(
         {
           id,
@@ -242,6 +276,7 @@ export function mountLines(
 
   map.on("moveend", refresh);
   return () => {
+    size.disconnect();
     clearInterval(timer);
     request?.abort();
   };

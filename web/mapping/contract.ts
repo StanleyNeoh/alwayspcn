@@ -5,13 +5,13 @@ export interface Publication {
   source: string;
   url: string;
   /** Same licence and access date. Matches features by properties.source. */
-  supplement?: {
+  credits?: { source: string; url: string }[];
+  groups?: {
     id: string;
-    source: string;
-    url: string;
+    visible: boolean;
     color: string;
     label: string;
-  };
+  }[];
   licence: string;
   licenceUrl: string;
   accessed: string;

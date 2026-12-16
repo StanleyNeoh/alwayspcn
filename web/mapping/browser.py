@@ -170,6 +170,33 @@ class GuestMap(unittest.TestCase):
         expect(dialog).to_contain_text("Cycling unknown")
         self.assertEqual([], self.unexpected)
 
+    def test_master_plan(self):
+        data = self.connector()
+        data["metadata"]["plan"] = {
+            key: {"attribution": "URA " + key, "sourceUrl": "https://data.gov.sg/" + key}
+            for key in ("connectors", "cycling")
+        }
+        line = data["features"][0]
+        data["metadata"]["supplement"] = {"attribution": "NParks Park Connector Loop", "sourceUrl": "https://data.gov.sg/loop"}
+        self.page.set_viewport_size({"width": 320, "height": 568})
+        line["id"] = 8589934600
+        line["properties"] = {"source": "PLANNED"}
+        self.page.route(self.url + "api/pcn?*", lambda r: r.fulfill(json=data))
+        self.page.goto(self.url + "#map=1.32154,103.867642,15")
+        expect(self.page.get_by_role("link", name="URA cycling")).to_be_in_viewport()
+        self.page.get_by_role("button", name="Park connectors").click()
+        credit = self.page.locator(".credit").bounding_box()
+        panel = self.page.get_by_role("dialog").bounding_box()
+        self.assertLessEqual(panel["y"] + panel["height"], credit["y"])
+        expect(self.page.get_by_label("URA PCN · status unknown")).to_be_checked()
+        expect(self.page.get_by_label("Existing cycling")).not_to_be_checked()
+        self.page.get_by_label("Planned cycling").check()
+        self.page.keyboard.press("Escape")
+        self.expect_map_color(lambda rgb: rgb[0] > rgb[1] + 90)
+        self.page.mouse.click(160, 284)
+        expect(self.page.get_by_role("dialog")).to_contain_text("Planned cycling")
+        self.assertEqual([], self.unexpected)
+
     def test_connector(self):
         prefix = self.url + "proxy/3000/"
         self.page.route(
