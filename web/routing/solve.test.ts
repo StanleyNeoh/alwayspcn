@@ -108,6 +108,7 @@ test("equal weights reward overlapping evidence, never override access or penali
   expect(route.metres).toBe(320);
   expect(route.score).toBe(200);
   expect(route.segments[1]).toEqual({
+    original: ["d", "c"],
     metres: 160,
     attributes: { pcn: null, shelter: null },
   });
@@ -257,4 +258,73 @@ test("server and device agree on eligible paths, ordered stops and score", async
     expect(invalid.status).toBe(422);
     expect(await invalid.text()).not.toContain("103.01789");
   }
+});
+
+import { journey, type Fix } from "./progress";
+
+test("foreground progress holds through jitter, tunnel loss and unreliable fixes", () => {
+  const route = solve(graph, trip);
+  const live = journey(route, "walking");
+  function fix(
+    seconds: number,
+    lng: number,
+    accuracy = 4,
+    heading: number | null = null,
+  ): Fix {
+    return { point: [103 + lng, 1], accuracy, heading, time: seconds * 1000 };
+  }
+  expect(live.update("denied").status).toBe("denied");
+  expect(live.update(fix(1, 0)).metres).toBe(0);
+  expect(live.update(fix(2, 0.00003)).metres).toBe(0);
+  expect(live.update(fix(10, 0.0002)).metres).toBeCloseTo(22);
+  expect(live.update(fix(11, 0.0018)).status).toBe("uncertain");
+  expect(live.update(fix(20, 0.0004, 60)).metres).toBeCloseTo(22);
+  expect(live.update(fix(21, 0.0004, 5, 270)).metres).toBeCloseTo(22);
+  expect(live.update("lost").status).toBe("lost");
+  expect(live.update(fix(99, 0.001)).metres).toBeCloseTo(22);
+  expect(live.update(fix(100, 0.00101)).metres).toBeCloseTo(111.1);
+  expect(live.update(fix(90, 0.0012)).metres).toBeCloseTo(111.1);
+});
+
+test("keeps the pinned journey until a publication withdraws its partially used edge", () => {
+  const route = solve(graph, { ...trip, origin: [103.0005, 1] });
+  const live = journey(route, "walking");
+  const newer = { ...graph, version: "next", edges: graph.edges.slice(0, 2) };
+  expect(live.update(newer).status).toBe("waiting");
+  expect(route.version).toBe("test");
+  expect(
+    live.update({ ...newer, version: "closed", edges: [graph.edges[1]] })
+      .status,
+  ).toBe("closed");
+  expect(live.update(graph).status).toBe("closed");
+  expect(live.update("lost").status).toBe("closed");
+});
+
+test("a retraced leg only advances once direction is established", () => {
+  const route = solve(
+    {
+      ...graph,
+      edges: [graph.edges[0], { ...graph.edges[0], from: "b", to: "a" }],
+    },
+    {
+      mode: "walking",
+      origin: graph.nodes.a,
+      waypoints: [graph.nodes.b],
+      destination: graph.nodes.a,
+    },
+  );
+  const live = journey(route, "walking");
+  const turn = { point: graph.nodes.b, accuracy: 3, time: 1000, heading: 90 };
+  live.update(turn);
+  expect(live.update({ ...turn, time: 2000 }).metres).toBeCloseTo(110);
+  const back: Fix = {
+    point: [103.0008, 1],
+    accuracy: 3,
+    time: 9000,
+    heading: null,
+  };
+  expect(live.update(back).metres).toBeCloseTo(110);
+  expect(
+    live.update({ ...back, time: 10000, heading: 270 }).metres,
+  ).toBeCloseTo(132);
 });

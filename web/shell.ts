@@ -4,6 +4,7 @@ export interface DatasetPlugin<T> {
   id: string;
   version: string;
   dataset: string;
+  permissions?: readonly "location"[];
   contribute(
     read: (
       params: URLSearchParams,
@@ -12,6 +13,7 @@ export interface DatasetPlugin<T> {
     ) => Promise<Response>,
     saved: Saved,
     launch: () => void,
+    location?: Geolocation,
   ): T;
 }
 
@@ -40,6 +42,7 @@ function activate<T>(
       ),
     saved,
     launch,
+    plugin.permissions?.includes("location") ? navigator.geolocation : undefined,
   );
 }
 

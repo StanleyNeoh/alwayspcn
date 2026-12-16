@@ -42,7 +42,7 @@ export const catalog: Manifest[] = [
     mandatoryGuest: true,
     extends: ["mapping"],
     required: [{ id: "mapping", version: "0.1.0" }],
-    permissions: ["dataset", "saved"],
+    permissions: ["dataset", "saved", "location"],
     capabilities: ["Directions"],
     datasets: ["graph"],
   },
