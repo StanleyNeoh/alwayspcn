@@ -22,7 +22,7 @@ import { coverage } from "../web/routing/coverage";
 import type { Tool } from "./contract";
 import * as Store from "expo-secure-store";
 const connected = process.env.EXPO_PUBLIC_GRAPH;
-const examples = connected ? connectedExamples : sections;
+const examples = connected ? connectedExamples(connected) : sections;
 const site = process.env.EXPO_PUBLIC_API_URL;
 const consentKey = "alwayspcn.routing.server",
   pendingKey = "alwayspcn.routing.pending";
@@ -237,7 +237,7 @@ export const planner: DatasetPlugin<Tool, import("./platform").Services> = {
             <Text>
               Tap the map to add stops · {points.length} selected.{" "}
               {connected
-                ? trialInfo + " " + trialTip
+                ? trialInfo(connected) + " " + trialTip
                 : "Trial sections in the northeast and Lornie are separate. Use Serangoon fork with 50% tolerance to compare both paths."}
             </Text>
             <Row>
