@@ -46,4 +46,20 @@ export interface MapTool {
   name: string;
   open(content: HTMLElement, sketch: Sketch): () => void;
 }
-export type MapContribution = MapTool | LinePlugin;
+export type MapContribution = MapTool | LinePlugin | PointLayer;
+
+/** Small, manually loaded snapshots independent of the viewport. */
+export interface PointLayer {
+  id: string;
+  name: string;
+  color: string;
+  hint: string;
+  snapshot(signal: AbortSignal): Promise<{
+    points: { at: Point; label: string; symbol: string; color: string }[];
+    summary: string;
+    source: string;
+    url: string;
+    licenceUrl: string;
+    accessed: string;
+  }>;
+}

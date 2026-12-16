@@ -2,6 +2,7 @@ import type { Manifest, Resource } from "./plugins";
 export const resources: Resource[] = [
   { id: "pcn", audience: "everyone" },
   { id: "graph", audience: "everyone" },
+  { id: "rainfall", audience: "account" },
 ];
 const stock = {
   audience: "everyone" as const,
@@ -44,5 +45,17 @@ export const catalog: Manifest[] = [
     permissions: ["dataset"],
     capabilities: ["Directions"],
     datasets: ["graph"],
+  },
+  {
+    ...stock,
+    id: "weather",
+    name: "Weather",
+    audience: "account",
+    guest: false,
+    extends: ["mapping"],
+    required: [{ id: "mapping", version: "0.1.0" }],
+    permissions: ["dataset"],
+    capabilities: ["Layer"],
+    datasets: ["rainfall"],
   },
 ];

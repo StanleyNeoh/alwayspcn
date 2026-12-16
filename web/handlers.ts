@@ -1,3 +1,4 @@
+import { rainfall } from "./weather/handler";
 import { graphHandler } from "./routing/handler";
 import { pcnPaths } from "./pcn/handler";
 
@@ -9,4 +10,4 @@ export interface Handler {
   post?(request: Request): Promise<Response>;
 }
 
-export const handlers: Handler[] = [pcnPaths, graphHandler];
+export const handlers: Handler[] = [pcnPaths, graphHandler, rainfall];
