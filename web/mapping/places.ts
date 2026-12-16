@@ -1,6 +1,7 @@
+import type { Point } from "./contract";
 import type { Saved } from "../saved";
 import { mapLink as viewLink, restoreView } from "./view";
-import { Marker, type Map } from "maplibre-gl";
+import { Marker, type Map as Renderer } from "maplibre-gl";
 import type { Panel } from "../panel";
 import "./places.css";
 
@@ -69,10 +70,17 @@ function photonResults(features: unknown[]) {
 
 export function mountPlaces(
   surface: HTMLElement,
-  map: Map,
+  map: Renderer,
   panel: Panel,
   saved: Saved,
 ) {
+  type Action = {
+    label(at: Point): string | undefined;
+    open(trigger: HTMLElement, at: Point): void;
+  };
+  const actions = new Set<Action>();
+  let offer: ((action: Action) => void) | undefined;
+  const buttons = new Map<Action, HTMLButtonElement>();
   const trigger = document.createElement("button");
   trigger.className = "find-place";
   trigger.innerHTML =
@@ -164,6 +172,26 @@ export function mountPlaces(
         link.textContent = "Place link";
         content.append(link);
       }
+      const options = document.createElement("div");
+      options.className = "providers";
+      content.append(options);
+      offer = (action) => {
+        let label;
+        try {
+          label = action.label([...place.center]);
+        } catch {
+          return;
+        }
+        if (!label) return;
+        const button = document.createElement("button");
+        button.textContent = label;
+        button.onclick = () => {
+          if (buttons.get(action) === button) action.open(trigger, [...place.center]);
+        };
+        buttons.set(action, button);
+        options.append(button);
+      };
+      actions.forEach(offer);
       const save = document.createElement("button");
       save.textContent = "Save place";
       save.onclick = () => saved.save("Place", place.name, place);
@@ -210,6 +238,8 @@ export function mountPlaces(
     render();
     panel.open(content, trigger, (reason) => {
       request?.abort();
+      offer = undefined;
+      buttons.clear();
       if (pin) {
         pin.remove();
         if (reason === "dismiss") map.jumpTo(previous);
@@ -240,4 +270,15 @@ export function mountPlaces(
     history.replaceState(null, "", location.pathname + location.search);
     open(place);
   }
+  return (action: Action) => {
+    actions.add(action);
+    offer?.(action);
+    return () => {
+      actions.delete(action);
+      const button = buttons.get(action);
+      if (document.activeElement === button) trigger.focus();
+      button?.remove();
+      buttons.delete(action);
+    };
+  };
 }

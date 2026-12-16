@@ -1,7 +1,7 @@
 import os
 from datetime import timedelta
 
-from airflow.sdk import DAG, task, get_current_context
+from airflow.sdk import DAG, get_current_context, task
 
 from pipelines.publication import TRACKS, publish_file
 from pipelines.refresh import DEFINITIONS, levels, refresh
@@ -20,6 +20,7 @@ with DAG(
         version = get_current_context()["dag_run"].conf.get("backfill")
         if version is not None:
             import psycopg
+
             from pipelines.refresh import backfill
 
             with psycopg.connect() as worker:

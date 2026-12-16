@@ -14,6 +14,7 @@ export function planner(
   weights: Record<string, number>,
   saved: Saved,
   initial?: Trip,
+  end?: Point,
 ) {
   content.classList.add("planner");
   content.innerHTML = `
@@ -47,7 +48,7 @@ export function planner(
     content.querySelectorAll("button");
   const mode = content.querySelector("select")!;
   const result = content.querySelector<HTMLElement>("[aria-live]")!;
-  const points: (Point | undefined)[] = [undefined, undefined];
+  const points: (Point | undefined)[] = [undefined, end];
   const saveRoute = document.createElement("button");
   saveRoute.textContent = "Save route";
   if (saved) calculate.after(saveRoute);
@@ -146,7 +147,7 @@ export function planner(
     add.disabled = !points[0];
     saveRoute.disabled = !points[0] || !points.at(-1);
     calculate.disabled = !points[0] || !points.at(-1);
-    map.draw(points.flatMap((p) => (p ? [p] : [])));
+    map.draw(points);
   }
   function pick(point: Point) {
     if (active === -1) {

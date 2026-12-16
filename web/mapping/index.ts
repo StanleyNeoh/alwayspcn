@@ -151,10 +151,10 @@ export const mapping: WorkspacePlugin<MapContribution> = {
         button.disabled = false;
       }
     };
-    mountPlaces(surface, map, panel, saved);
+    const register = mountPlaces(surface, map, panel, saved);
     const cleanup = subscribe((plugin, trigger, settings) =>
       "open" in plugin
-        ? mountTool(trigger, map, panel, plugin)
+        ? mountTool(trigger, map, panel, plugin, register)
         : "snapshot" in plugin
           ? mountPoints(surface, map, panel, plugin, trigger, settings)
           : mountLines(surface, map, panel, plugin, trigger, settings),

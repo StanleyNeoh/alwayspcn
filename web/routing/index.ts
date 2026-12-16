@@ -55,10 +55,12 @@ export const routing: DatasetPlugin<MapTool> = {
     return {
       id: "routing",
       name: "Plan route",
-      open(content, map) {
+      placeAction: ([lng, lat]) =>
+        lng === 103.827931 && lat === 1.341192 ? "Directions" : undefined,
+      open(content, map, at) {
         const initial = trip;
         trip = undefined;
-        return planner(content, map, read, weights, saved, initial);
+        return planner(content, map, read, weights, saved, initial, at);
       },
     };
   },
