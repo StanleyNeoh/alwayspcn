@@ -1,4 +1,5 @@
-import type { LinePlugin } from "./contract";
+import type { MapContribution } from "./contract";
+import { mountTool } from "./tool";
 import { mountLines } from "./lines";
 import { mountPlaces } from "./places";
 import { classic, streets } from "./styles";
@@ -7,7 +8,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import "./map.css";
 import type { WorkspacePlugin } from "../shell";
 
-export const mapping: WorkspacePlugin<LinePlugin> = {
+export const mapping: WorkspacePlugin<MapContribution> = {
   id: "mapping",
   name: "Mapping",
   version: "0.1.0",
@@ -128,7 +129,9 @@ export const mapping: WorkspacePlugin<LinePlugin> = {
     };
     mountPlaces(surface, map, panel);
     const cleanup = contributions.map((plugin) =>
-      mountLines(surface, map, panel, plugin),
+      "open" in plugin
+        ? mountTool(surface, map, panel, plugin)
+        : mountLines(surface, map, panel, plugin),
     );
     return () => {
       active = false;

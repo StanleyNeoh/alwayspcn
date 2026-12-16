@@ -1,0 +1,99 @@
+import { LngLatBounds, Marker, type Map } from "maplibre-gl";
+import type { Panel } from "../panel";
+import type { MapTool, Point } from "./contract";
+
+export function mountTool(
+  surface: HTMLElement,
+  map: Map,
+  panel: Panel,
+  tool: MapTool,
+) {
+  const trigger = document.createElement("button");
+  trigger.className = "map-tool";
+  trigger.textContent = tool.name;
+  surface.append(trigger);
+  let opened = false;
+  trigger.onclick = () => {
+    const content = document.createElement("section");
+    content.className = "places map-sketch";
+    content.ariaLabel = tool.name;
+    panel.open(content, trigger, () => {
+      opened = false;
+      map.off("style.load", paint);
+      map.off("click", click);
+      clear();
+      dispose();
+    });
+    opened = true;
+    const id = "sketch-" + tool.id;
+    let markers: Marker[] = [];
+    let line: Point[] = [];
+    let select: ((point: Point) => void) | undefined;
+    function click(e: { lngLat: { toArray(): Point } }) {
+      select?.(e.lngLat.toArray());
+    }
+    function clear() {
+      markers.forEach((marker) => marker.remove());
+      if (map.getLayer(id)) map.removeLayer(id);
+      if (map.getSource(id)) map.removeSource(id);
+    }
+    function paint() {
+      if (line.length < 2 || !map.getStyle()?.layers || map.getLayer(id))
+        return;
+      map.addSource(id, {
+        type: "geojson",
+        data: { type: "LineString", coordinates: line },
+      });
+      map.addLayer({
+        id,
+        type: "line",
+        source: id,
+        paint: { "line-color": "#005cc3", "line-width": 6 },
+        layout: { "line-join": "round" },
+      });
+    }
+    map.on("style.load", paint);
+    map.on("click", click);
+    const dispose = tool.open(content, {
+      select(listener) {
+        select = listener;
+      },
+      center: () => map.getCenter().toArray(),
+      fit(points) {
+        const bounds = new LngLatBounds();
+        points.forEach((point) => bounds.extend(point));
+        const phone = window.matchMedia("(max-width:720px)").matches;
+        const padding = {
+          top: phone ? 130 : 80,
+          left: phone ? 40 : content.offsetWidth + 84,
+          right: 60,
+          bottom: phone ? Math.round(innerHeight * 0.6) : 100,
+        };
+        if (padding.top + padding.bottom >= innerHeight) padding.bottom = 50;
+        map.fitBounds(bounds, { padding, animate: false, maxZoom: 18 });
+      },
+      draw(points, path = []) {
+        clear();
+        markers = points.map((point, i) => {
+          const element = document.createElement("div");
+          element.className = "sketch-point";
+          element.textContent = String(i + 1);
+          const marker = new Marker({ element }).setLngLat(point).addTo(map);
+          element.ariaLabel = "Point " + (i + 1);
+          return marker;
+        });
+        line = path;
+        if (map.isStyleLoaded()) paint();
+        else
+          map.once("idle", () => {
+            if (opened && content.isConnected) paint();
+          });
+      },
+    });
+    content.querySelector<HTMLElement>("[autofocus]")?.focus();
+  };
+  return () => {
+    if (opened) panel.close();
+    trigger.remove();
+  };
+}
