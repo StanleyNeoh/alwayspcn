@@ -56,7 +56,7 @@ def grade(tags):
     return None
 
 
-def build(nodes, tags, ways, restricted, roads):
+def components(nodes, tags, ways, restricted, roads, *, quarantine=None):
     blocked = {
         i
         for i, t in tags.items()
@@ -109,13 +109,17 @@ def build(nodes, tags, ways, restricted, roads):
             if connector:
                 edge["attributes"] = {"pcn": True}
             if right in links[left]:
-                raise ValueError("Duplicate path needs manual review")
+                if quarantine is None:
+                    raise ValueError("Duplicate path needs manual review")
+                pair = tuple(sorted((left, right)))
+                quarantine.setdefault(pair, {links[left][right]["way"]}).add(way)
+                continue
             links[left][right] = links[right][left] = edge
-    # Keep a single connected study area. Never bridge gaps to a smaller island.
+    for a, b in quarantine or {}:
+        del links[a][b], links[b][a]
     seen = set()
-    largest = []
     for start in links:
-        if start in seen:
+        if start in seen or not links[start]:
             continue
         component = [start]
         seen.add(start)
@@ -124,25 +128,29 @@ def build(nodes, tags, ways, restricted, roads):
                 if b not in seen:
                     seen.add(b)
                     component.append(b)
-        if len(component) > len(largest):
-            largest = component
-    if not largest:
+        yield {
+            "nodes": {n: points[n] for n in component},
+            "edges": [
+                dict(edge, **{"from": a, "to": b})
+                for a in component
+                for b, edge in links[a].items()
+            ],
+            "attributes": {"schema": "pcn.v1", "pcn": None},
+        }
+
+
+def build(nodes, tags, ways, restricted, roads):
+    graphs = components(nodes, tags, ways, restricted, roads)
+    largest = max(graphs, key=lambda graph: len(graph["nodes"]), default=None)
+    if largest is None:
         raise ValueError("Empty network")
-    return {
-        "nodes": {n: points[n] for n in largest},
-        "edges": [
-            dict(edge, **{"from": a, "to": b})
-            for a in largest
-            for b, edge in links[a].items()
-        ],
-        "attributes": {"schema": "pcn.v1", "pcn": None},
-    }
+    return largest
 
 
-def extract(path):
+def read_inputs(path, bounds):
     import osmium
 
-    west, south, east, north = SOURCE["bounds"]
+    west, south, east, north = bounds
     tags = {}
     coords = {}
     ways = {}
@@ -186,13 +194,21 @@ def extract(path):
                 restricted.update(m.ref for m in r.members if m.type == "w")
 
     Read().apply_file(str(path), locations=True)
-    return build(coords, tags, ways, restricted, roads)
+    return coords, tags, ways, restricted, roads
 
 
-def publish(path, directory):
+def extract(path):
+    return build(*read_inputs(path, SOURCE["bounds"]))
+
+
+def verify_digest(path):
     with path.open("rb") as f:
         if hashlib.file_digest(f, "sha256").hexdigest() != SOURCE["version"]:
             raise ValueError("Unreviewed OSM digest")
+
+
+def publish(path, directory):
+    verify_digest(path)
     accessed = date.fromisoformat(SOURCE["accessed"])
     expires = accessed + timedelta(days=SOURCE["expireDays"])
     if not accessed <= date.today() < expires:
