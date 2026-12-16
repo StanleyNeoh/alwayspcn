@@ -1,7 +1,7 @@
 # 24: Request directions from another plugin
 
 Triage: ready-for-agent
-Status: open
+Status: claimed
 Type: implementation
 Blocked by: 07, 15, 20
 

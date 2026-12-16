@@ -91,3 +91,4 @@ Use the first open, unclaimed issue whose blockers are resolved. Claim it before
 - [13 · Recover a failed publication](issues/13-recover-a-failed-publication.md) — [Recovery](../../../web/admin/README.md) passed with disposable PostGIS, a scheduler simulator and an Airflow backfill DAG run.
 - [21 · Restore workspace choices across devices](issues/21-restore-workspace-choices-across-devices.md) — [Account workspace](../../../web/accounts.md) restores settings, plugin choices and ordered pins at login or reload.
 - [18 · Visit ordered waypoints](issues/18-visit-ordered-waypoints.md) — Ordered stops support backtracking and leg-specific errors without losing inputs.
+- [23 · Deliver a second data-backed plugin](issues/23-deliver-a-second-data-backed-plugin.md) — [Rainfall](../../../web/weather/README.md) is an account-only optional point layer with five-minute request spacing per process.
