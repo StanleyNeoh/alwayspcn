@@ -42,6 +42,8 @@ Record the previous compatible build, configuration and publication IDs. Verify 
 
 On regression halt rollout, pause native distribution and suspend affected plugins. Return traffic to the recorded compatible build and configuration after checking schema and client compatibility. For incompatible data changes freeze writes and follow storage recovery above. Recheck installed native clients as well as web before reopening. Record rollback outcome and remaining impact.
 
+See the [integration review and final test results](integration-review.md).
+
 ## Client verification matrix
 
 The integration run exercised the web interface in Chromium. Android and iOS columns describe shared fixtures and build artifacts. Every device row still needs an observed result in the [native field protocol](../../native/README.md).

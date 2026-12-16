@@ -16,3 +16,9 @@ Review of changes since bd962b8 against the local spec and repository rules. The
 - **Story 44**. A closure behind the traveler interrupted the journey. The remaining route needs to include any later traversal of the same segment.
 
 Four standards findings, led by native device access outside the permission boundary. Three spec findings, led by missed turnarounds.
+
+## Verification after fixes
+
+Commit e250073 addresses the seven findings. The registered manifest now controls access to location and speech through the shell. Both planners share one saved-trip decoder and Directions eligibility function. The progress replays confirm a return leg, arrival inside the movement tolerance, and closure handling for passed and repeated segments.
+
+At integration commit 1c3bedf, web and native type checks passed. All 42 web tests including database fixtures, 52 browser tests and 16 native tests passed. A separate code-server proxy run confirmed the desktop and two mobile layouts, with no route submission before opt-in. With Node 24.22.1 on PATH, bunx expo export completed for Android (2.12 MB Hermes bundle) and iOS (2.11 MB). These automated checks do not satisfy the [field and release gates](release.md).
