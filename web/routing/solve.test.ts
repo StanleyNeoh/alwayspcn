@@ -223,3 +223,38 @@ test("reports the failed leg for disconnected or unsnappable waypoints", () => {
   expect(() => plan([b, [103, 1.02]])).toThrow(/Leg 2 .*30 m/);
   expect(() => plan([b, b])).toThrow(/Leg 2 .*different/);
 });
+
+test("server and device agree on eligible paths, ordered stops and score", async () => {
+  const { routingHandler } = await import("./handler");
+  const handler = routingHandler(async () => graph);
+  for (const mode of ["walking", "cycling"] as const) {
+    const input = {
+      mode,
+      origin: graph.nodes.a,
+      destination: graph.nodes.c,
+      waypoints: [graph.nodes.b],
+      weights: { pcn: 1 },
+    };
+    const post = (data: unknown) =>
+      handler.post(
+        new Request("https://example.org/api/graph", {
+          method: "POST",
+          body: JSON.stringify(data),
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+    expect((await post(input)).status).toBe(403);
+    const response = await post({ ...input, serverConsent: true });
+    const body = (await response.json()) as any;
+    expect(body.routes).toEqual(alternatives(graph, input));
+    expect(body.routes[0].score).toBe(mode === "walking" ? 220 : 800);
+    expect(body.graph.nodes).toBeUndefined();
+    const invalid = await post({
+      ...input,
+      serverConsent: true,
+      origin: [103.01789, 1],
+    });
+    expect(invalid.status).toBe(422);
+    expect(await invalid.text()).not.toContain("103.01789");
+  }
+});

@@ -1,3 +1,4 @@
+import { alternatives, type Request as RouteRequest } from "./solve";
 import { SQL } from "bun";
 import type { Handler } from "../handlers";
 import { decodeGraph } from "./graph";
@@ -19,6 +20,7 @@ export async function serverGraph() {
 }
 
 export const graphHandler: Handler = {
+  ...routingHandler(serverGraph),
   id: "graph",
   plugin: "routing",
   dataset: "graph",
@@ -36,3 +38,59 @@ export const graphHandler: Handler = {
     }
   },
 };
+
+export function routingHandler(loadGraph: typeof serverGraph) {
+  return {
+    async post(request: Request) {
+      if (
+        request.headers.get("content-type") !== "application/json" ||
+        Number(request.headers.get("content-length") ?? 0) > 16384
+      )
+        return new Response(null, { status: 400 });
+      let input: RouteRequest;
+      try {
+        input = (await request.json()) as RouteRequest;
+        if (!("serverConsent" in input) || input.serverConsent !== true)
+          return new Response(null, { status: 403 });
+        const {
+          origin,
+          destination,
+          waypoints = [],
+          mode,
+          weights = {},
+          tolerance = 0,
+        } = input;
+        if (
+          !Array.isArray(waypoints) ||
+          waypoints.length > 32 ||
+          ![origin, ...waypoints, destination].every(
+            (p) =>
+              Array.isArray(p) && p.length === 2 && p.every(Number.isFinite),
+          ) ||
+          (mode !== "walking" && mode !== "cycling") ||
+          typeof weights !== "object" ||
+          Array.isArray(weights) ||
+          !Object.values(weights).every(Number.isFinite) ||
+          !Number.isFinite(tolerance) ||
+          tolerance < 0 ||
+          tolerance > 100
+        )
+          throw Error();
+      } catch {
+        return new Response(null, { status: 400 });
+      }
+      const graph = await loadGraph().catch(() => null);
+      if (!graph) return new Response(null, { status: 503 });
+      try {
+        const { source, warning, version } = graph;
+        return Response.json({
+          graph: { source, warning, version },
+          routes: alternatives(graph, input),
+          cached: false,
+        });
+      } catch {
+        return new Response(null, { status: 422 });
+      }
+    },
+  };
+}

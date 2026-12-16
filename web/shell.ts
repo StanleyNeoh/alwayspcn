@@ -5,7 +5,11 @@ export interface DatasetPlugin<T> {
   version: string;
   dataset: string;
   contribute(
-    read: (params: URLSearchParams, signal: AbortSignal) => Promise<Response>,
+    read: (
+      params: URLSearchParams,
+      signal: AbortSignal,
+      body?: unknown,
+    ) => Promise<Response>,
     saved: Saved,
     launch: () => void,
   ): T;
@@ -17,10 +21,23 @@ function activate<T>(
   launch: () => void,
 ) {
   return plugin.contribute(
-    (params, signal) =>
-      fetch("./api/" + encodeURIComponent(plugin.dataset) + "?" + params, {
-        signal,
-      }),
+    (params, signal, body) =>
+      fetch(
+        "./api/" +
+          encodeURIComponent(plugin.dataset) +
+          (body === undefined ? "?" + params : ""),
+        {
+          ...(body === undefined
+            ? {}
+            : {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(body),
+                redirect: "error" as const,
+              }),
+          signal,
+        },
+      ),
     saved,
     launch,
   );

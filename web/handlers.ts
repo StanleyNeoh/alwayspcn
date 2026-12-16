@@ -7,6 +7,7 @@ export interface Handler {
   plugin: string;
   dataset?: string;
   get(params: URLSearchParams): Promise<Response>;
+  post?(request: Request): Promise<Response>;
 }
 
 export const handlers: Handler[] = [pcnPaths, graphHandler, rainfall];

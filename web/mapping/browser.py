@@ -13,6 +13,68 @@ from playwright.sync_api import sync_playwright, expect
 
 
 class GuestMap(unittest.TestCase):
+    def test_interrupted(self):
+        calls = self.graph_fixture()
+        page = self.page
+        page.goto(self.url)
+        plan = page.get_by_role("button",name="Plan route")
+        plan.click()
+        example = page.get_by_text("Use Lornie example")
+        example.click()
+        run = page.get_by_text("Calculate route")
+        run.click()
+        dialog = page.get_by_role("dialog")
+        expect(dialog).to_contain_text("645 m")
+        # Simulate a tab lost midway through checking the cached graph.
+        page.evaluate("() => { crypto.subtle.digest = () => new Promise(() => {}) }")
+        run.click()
+        expect(dialog).to_contain_text("Checking routing graph", timeout=1500)
+        page.reload()
+        plan.click()
+        expect(page.get_by_text("Local calculation was interrupted", exact=False)).to_be_visible(timeout=1000)
+        expect(page.get_by_label("Calculate on server")).not_to_be_checked()
+        self.assertEqual(len(calls),2)
+        example.click()
+        page.get_by_text("Retry on device").click(timeout=1500)
+        expect(dialog).to_contain_text("Cached")
+        self.assertEqual(len(calls),3)
+
+    def test_execution(self):
+        page = self.page
+        calls = []
+        def offline(route):
+            calls.append((route.request.method,route.request.url))
+            route.abort()
+        page.route("**/api/graph*", offline)
+        page.goto(self.url)
+        plan = page.get_by_role("button",name="Plan route")
+        plan.click()
+        option = page.get_by_label("Calculate on server")
+        expect(option).not_to_be_checked(timeout=1000)
+        option.check()
+        page.reload()
+        plan.click()
+        expect(option).to_be_checked()
+        page.get_by_text("Use Lornie example").click()
+        run = page.get_by_text("Calculate route")
+        run.click()
+        expect(page.get_by_role("dialog")).to_contain_text("Server unavailable", timeout=2000)
+        self.assertEqual(calls,[("POST",self.url+"api/graph")])
+        option.uncheck()
+        page.route(self.url+"api/session", lambda r:r.fulfill(json={"account":{"id":"member","admin":False},"google":True}))
+        page.reload()
+        plan.click()
+        expect(option).not_to_be_checked()
+        option.check()
+        page.reload()
+        plan.click()
+        expect(option).to_be_checked()
+        option.uncheck()
+        page.get_by_text("Use Lornie example").click()
+        run.click()
+        expect(page.get_by_role("dialog")).to_contain_text("Graph unavailable")
+        self.assertEqual([method for method,_ in calls],["POST","GET"])
+
     def test_rainfall(self):
         self.assertEqual(self.page.request.get(self.url+"api/rainfall").status, 403)
         page = self.page
