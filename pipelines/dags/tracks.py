@@ -4,6 +4,7 @@ from datetime import timedelta
 from airflow.sdk import DAG, task
 
 from pipelines.publication import TRACKS, publish_file
+from pipelines.refresh import DEFINITIONS, levels, refresh
 
 with DAG(
     dag_id=TRACKS["id"],
@@ -21,6 +22,20 @@ with DAG(
             os.getenv("LOOP_FILE"),
             os.getenv("URA_CONNECTORS_FILE"),
             os.getenv("URA_CYCLING_FILE"),
+            derive=False,
         )
 
-    publish_tracks()
+    @task(execution_timeout=timedelta(seconds=TRACKS["timeoutSeconds"]))
+    def assess(dataset):
+        import psycopg
+
+        with psycopg.connect(autocommit=True) as worker:
+            return refresh(worker, targets={dataset})
+
+    tasks = {TRACKS["id"]: publish_tracks()}
+    for name in levels(DEFINITIONS):
+        if name == TRACKS["id"]:
+            continue
+        tasks[name] = assess.override(task_id=name)(name)
+        for parent in DEFINITIONS[name]["dependencies"]:
+            tasks[parent] >> tasks[name]

@@ -65,6 +65,7 @@ def publish(
     plan=None,
     definitions=URA,
     reviews=(),
+    urgent=False,
 ):
     features = validate(db, data, definition, "tracks_v1")
     references = []
@@ -194,6 +195,10 @@ def publish(
             "on conflict (singleton) do update set version = excluded.version",
             (version,),
         )
+        if urgent:
+            from pipelines.refresh import refresh
+
+            refresh(db)
     return version
 
 
@@ -269,7 +274,9 @@ def positive_id(props):
     return value
 
 
-def publish_file(path, loop_path=None, connector_path=None, cycling_path=None):
+def publish_file(
+    path, loop_path=None, connector_path=None, cycling_path=None, *, derive=True
+):
     import psycopg
 
     plan = {}
@@ -287,13 +294,20 @@ def publish_file(path, loop_path=None, connector_path=None, cycling_path=None):
         or (r["dataset"] == "connectors" and plan)
     ]
     with psycopg.connect() as db:
-        return publish(
+        version = publish(
             db,
             Path(path).read_bytes(),
             plan=plan,
             reviews=reviews,
             loops=Path(loop_path).read_bytes() if loop_path else None,
         )
+
+    if derive:
+        from pipelines.refresh import refresh
+
+        with psycopg.connect(autocommit=True) as worker:
+            refresh(worker)
+    return version
 
 
 if __name__ == "__main__":

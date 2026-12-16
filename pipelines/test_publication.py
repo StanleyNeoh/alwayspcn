@@ -193,7 +193,7 @@ def test_master_plan_keeps_connector_and_cycling_status_separate(db):
     result = read(db)
     assert result["metadata"]["plan"] == definitions
     features = result["features"]
-    assert len(set(f["id"] for f in features)) == len(features) == 6
+    assert len({f["id"] for f in features}) == len(features) == 6
     assert features[-1]["id"] == 1
     assert {f["properties"]["source"] for f in features[:-1]} == {
         "PCN",
@@ -268,16 +268,16 @@ def test_section_review_is_pinned_and_cannot_leak_to_neighbours(db):
     base = dict(TRACKS, accessed=today, sha256=sha256(tracks).hexdigest())
     supplement = dict(LOOP, accessed=today, sha256=sha256(loops).hexdigest())
     original = publish(db, tracks, base, loops, supplement)
-    review = dict(
-        dataset="loop",
-        sha256=supplement["sha256"],
-        ids=[1],
-        status="existing",
-        title="Reviewed section",
-        note="Opened in 2010",
-        checked=today,
-        url="https://pcn.nparks.gov.sg/example",
-    )
+    review = {
+        "dataset": "loop",
+        "sha256": supplement["sha256"],
+        "ids": [1],
+        "status": "existing",
+        "title": "Reviewed section",
+        "note": "Opened in 2010",
+        "checked": today,
+        "url": "https://pcn.nparks.gov.sg/example",
+    }
     version = publish(db, tracks, base, loops, supplement, reviews=[review])
     assert version != original
     result = read(db, (103.65, 1, 103.75, 2))
@@ -296,3 +296,187 @@ def test_section_review_is_pinned_and_cannot_leak_to_neighbours(db):
         with pytest.raises(ValueError):
             publish(db, tracks, base, loops, supplement, reviews=[{**review, **change}])
         assert read(db)["metadata"]["version"] == version
+
+
+def test_dependency_depth_and_preflight():
+    from pipelines.refresh import levels
+
+    source = {"schema": "v1", "dependencies": {}}
+    a = {"schema": "v2", "dependencies": {"source": "v1"}}
+    b = {"schema": "v3", "dependencies": {"source": "v1", "a": "v2"}}
+    assert levels({"b": b, "a": a, "source": source, "other": source}) == {
+        "source": 1,
+        "other": 1,
+        "a": 2,
+        "b": 3,
+    }
+    for invalid in [
+        {"a": a},
+        {"a": a, "source": dict(source, schema="v2")},
+        {"a": a, "source": dict(source, dependencies={"a": "v2"})},
+    ]:
+        with pytest.raises(ValueError):
+            levels(invalid)
+
+
+def test_only_changed_attributes_propagate_to_assessment(db):
+    from pipelines.refresh import current, refresh
+
+    first = ingest(db, sample(feature(1)))
+    assert set(refresh(db)) == {"pcn_permissions", "pcn_reviews", "pcn_summary"}
+    reviews = current(db, "pcn_reviews")
+    permissions = current(db, "pcn_permissions")
+    assert permissions["inputs"] == {"pcn_paths": first}
+    assert permissions["data"] == {"unknown": 1, "prohibited": 0, "allowed": 0}
+    updated = feature(1)
+    updated["properties"]["LAST_EDITED"] = "2026-12-16"
+    ingest(db, sample(updated))
+    assert refresh(db) == []
+    updated["properties"]["ALLOW_CYCLING"] = "N"
+    last = ingest(db, sample(updated))
+    assert refresh(db) == ["pcn_permissions", "pcn_summary"]
+    assert current(db, "pcn_reviews") == reviews
+    permissions = current(db, "pcn_permissions")
+    assert permissions["inputs"] == {"pcn_paths": last}
+    summary = current(db, "pcn_summary")
+    assert summary["inputs"] == {
+        "pcn_permissions": permissions["version"],
+        "pcn_reviews": reviews["version"],
+    }
+    assert summary["data"] == {"connectors": 1, "knownCycling": 1, "reviewed": 0}
+
+
+def test_recipe_changes_force_and_retry_preserve_equal_descendants(db):
+    from pipelines.refresh import DEFINITIONS, current, refresh
+
+    ingest(db, sample(feature(1)))
+    refresh(db)
+    summary = current(db, "pcn_summary")
+    definitions = DEFINITIONS.copy()
+    name = "pcn_permissions"
+    for change in (
+        {"processorVersion": 2},
+        {"validation": "counts.v2"},
+        {"config": {"minimum": 1}},
+    ):
+        definitions[name] = {**definitions[name], **change}
+        assert refresh(db, definitions) == [name]
+        assert refresh(db, definitions) == []
+    before = current(db, name)
+    assert refresh(db, definitions, force={name}) == [name]
+    assert current(db, name) == before
+    assert current(db, "pcn_summary") == summary
+    definitions[name] = dict(definitions[name], config={"minimum": 2})
+    with pytest.raises(ValueError):
+        refresh(db, definitions)
+    assert current(db, name) == before
+
+
+def test_strict_summary_waits_for_same_access_date_without_blocking_other_work(db):
+    from pipelines.refresh import DEFINITIONS, current, refresh
+
+    yesterday = db.execute("select current_date-1").fetchone()[0].isoformat()
+    ingest(db, sample(feature(1)), accessed=yesterday)
+    refresh(db)
+    previous = current(db, "pcn_summary")
+    ingest(db, sample(feature(1), feature(2)))
+    strict = {
+        **DEFINITIONS,
+        "pcn_summary": dict(DEFINITIONS["pcn_summary"], sameAccess=True),
+    }
+    assert refresh(db, strict, targets={"pcn_permissions"}) == ["pcn_permissions"]
+    assert refresh(db, strict, targets={"pcn_summary"}) == []
+    assert current(db, "pcn_summary") == previous
+    assert refresh(db, strict) == ["pcn_reviews", "pcn_summary"]
+    assert current(db, "pcn_summary")["definition"]["sameAccess"]
+    assert (
+        current(db, "pcn_permissions")["accessed"]
+        == current(db, "pcn_reviews")["accessed"]
+    )
+
+
+def test_review_lineage_survives_tracks_refresh(db):
+    from pipelines.publication import LOOP
+    from pipelines.refresh import current, refresh
+
+    today = db.execute("select current_date").fetchone()[0].isoformat()
+    loop = feature(2)
+    loop["properties"]["PCN_LOOP"] = "Loop"
+    loops = sample(loop)
+    supplement = dict(LOOP, accessed=today, sha256=sha256(loops).hexdigest())
+    review = {
+        "dataset": "loop",
+        "sha256": supplement["sha256"],
+        "ids": [2],
+        "status": "existing",
+        "title": "Reviewed",
+        "note": "Opened",
+        "checked": today,
+        "url": "https://pcn.nparks.gov.sg/example",
+    }
+    for tracks in (sample(feature(1)), sample(feature(1), feature(3))):
+        base = dict(TRACKS, accessed=today, sha256=sha256(tracks).hexdigest())
+        publish(db, tracks, base, loops, supplement, reviews=[review])
+        refresh(db)
+        assert current(db, "pcn_summary")["data"]["reviewed"] == 1
+        assert (
+            current(db, "pcn_reviews")["inputs"]["section_reviews"]
+            == sha256(json.dumps([review], sort_keys=True).encode()).hexdigest()
+        )
+
+
+def test_pending_work_coalesces_and_urgent_refresh_publishes_immediately(db):
+    from pipelines.refresh import current, refresh
+
+    ingest(db, sample(feature(1)))
+    last = ingest(db, sample(feature(1), feature(2)))
+    assert len(refresh(db)) == 3
+    assert current(db, "pcn_permissions")["inputs"]["pcn_paths"] == last
+    tracks = sample(feature(3))
+    today = db.execute("select current_date").fetchone()[0].isoformat()
+    base = dict(TRACKS, accessed=today, sha256=sha256(tracks).hexdigest())
+    publish(db, tracks, base, urgent=True)
+    assert current(db, "pcn_summary")["data"]["connectors"] == 1
+    assert refresh(db) == []
+
+
+def test_change_committed_during_processing_is_rechecked():
+    from pipelines.refresh import PROCESSORS, current, refresh
+
+    schema = "test_" + uuid4().hex
+    with psycopg.connect(autocommit=True) as worker, psycopg.connect() as writer:
+        worker.execute(f"create schema {schema}")
+        try:
+            for db in (worker, writer):
+                db.execute(f"set search_path to {schema}, public")
+            worker.execute(Path(__file__).with_name("publication.sql").read_text())
+            ingest(writer, sample(feature(1)))
+            writer.commit()
+
+            def permissions(values):
+                if values[0] == 1:
+                    ingest(writer, sample(feature(1), feature(2)))
+                    writer.commit()
+                return PROCESSORS["permissions"](values)
+
+            refresh(worker, processors={**PROCESSORS, "permissions": permissions})
+            assert current(worker, "pcn_summary")["data"]["connectors"] == 2
+            assert refresh(worker) == []
+        finally:
+            writer.rollback()
+            worker.execute(f"drop schema {schema} cascade")
+
+
+def test_summary_rechecks_direct_publications_during_work(db):
+    from pipelines.refresh import PROCESSORS, current, refresh
+
+    ingest(db, sample(feature(1)))
+    refresh(db, targets={"pcn_permissions", "pcn_reviews"})
+    ingest(db, sample(feature(1), feature(2)))
+
+    def summary(values):
+        refresh(db, targets={"pcn_permissions"})
+        return PROCESSORS["summary"](values)
+
+    refresh(db, targets={"pcn_summary"}, processors={**PROCESSORS, "summary": summary})
+    assert current(db, "pcn_summary")["data"]["connectors"] == 2

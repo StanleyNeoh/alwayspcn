@@ -77,3 +77,16 @@ returns jsonb language sql stable as $$
     ) order by (id >= 4294967296) desc, id) from clipped where freshness <> 'expired' and not ST_IsEmpty(line)), '[]'::jsonb)
   ) from publication
 $$;
+
+create table if not exists pcn_assessments (
+  dataset text,
+  version text,
+  publication jsonb not null,
+  primary key (dataset, version)
+);
+
+create table if not exists pcn_current_assessment (
+  dataset text primary key,
+  version text not null,
+  foreign key (dataset,version) references pcn_assessments
+);
