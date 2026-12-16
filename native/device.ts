@@ -1,3 +1,5 @@
+import * as Speech from "expo-speech";
+import { watch } from "./location";
 import * as Location from "expo-location";
 import * as Store from "expo-secure-store";
 import { GoogleSignin } from "@react-native-google-signin/google-signin";
@@ -55,3 +57,16 @@ export async function locate() {
     })
   ).coords;
 }
+
+export const services = {
+  location: {
+    watch,
+    getForegroundPermissionsAsync: Location.getForegroundPermissionsAsync,
+    getBackgroundPermissionsAsync: Location.getBackgroundPermissionsAsync,
+    requestForegroundPermissionsAsync:
+      Location.requestForegroundPermissionsAsync,
+    requestBackgroundPermissionsAsync:
+      Location.requestBackgroundPermissionsAsync,
+  },
+  speech: { speak: Speech.speak, stop: Speech.stop },
+};

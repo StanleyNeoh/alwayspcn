@@ -1385,7 +1385,7 @@ class GuestMap(unittest.TestCase):
                 + b"""
             const surface = document.querySelector("main")
             const replacement = {
-              id: "notes", name: "Notes", version: "1", permissions: [],
+              id: "notes", name: "Notes", version: "1", permissions: ["location"],
               mount(root, platform) {
                 const stop = platform.subscribe(value => {
                   const text=document.createTextNode(platform.locate ? "Unexpected location access" : value)
@@ -1397,7 +1397,10 @@ class GuestMap(unittest.TestCase):
             }
             window.notebook = openWorkspace(surface, [replacement], "notes", [
               {id: "broken", version: "1", dataset: "x", contribute() { throw Error("failed") }},
-              {id: "notes-data", version: "1", dataset: "notes", contribute() { return "Notebook" }},
+              {id: "notes-data", version: "1", dataset: "notes", permissions: ["location"], contribute(read,saved,launch,services) { return services?.location || services?.speech || services?.getCurrentPosition ? "Unexpected services" : "Notebook" }},
+            ], [
+              {id:"notes", version:"1", workspace:true, platforms:["web"], permissions:[]},
+              ...["broken","notes-data"].map(id=>({id, version:"1", platforms:["web"], extends:["notes"], permissions:["dataset"], datasets:["x","notes"]}))
             ])
             notebook.update(["broken","notes-data"])
             """,

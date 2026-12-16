@@ -1,3 +1,4 @@
+import { registerTrips, placeAction, type Trip } from "../web/routing/restore";
 import { useEffect, useState } from "react";
 import { Alert, Text, Linking } from "react-native";
 import { digestStringAsync, CryptoDigestAlgorithm } from "expo-crypto";
@@ -17,17 +18,11 @@ import * as Store from "expo-secure-store";
 const consentKey = "alwayspcn.routing.server",
   pendingKey = "alwayspcn.routing.pending";
 const consent = async () => (await Store.getItemAsync(consentKey)) === "yes";
-type Trip = {
-  points: Point[];
-  mode: Mode;
-  tolerance: string;
-  weights: Record<string, number>;
-};
-export const planner: DatasetPlugin<Tool> = {
+export const planner: DatasetPlugin<Tool, import("./platform").Services> = {
   id: "routing",
   version: "0.1.0",
   dataset: "graph",
-  contribute(read, saved, launch) {
+  contribute(read, saved, launch, { location, speech }) {
     const calculate = routing(
       read,
       (s) => digestStringAsync(CryptoDigestAlgorithm.SHA256, s),
@@ -35,51 +30,13 @@ export const planner: DatasetPlugin<Tool> = {
       cache,
     );
     let trip: Trip | undefined;
-    saved.register("Profile", (value) => {
-      const { weights } = value as Trip;
-      if (
-        !weights ||
-        Array.isArray(weights) ||
-        typeof weights !== "object" ||
-        !Object.values(weights).every(
-          (w) => Number.isFinite(w) && Math.abs(w) <= 1,
-        )
-      )
-        throw Error();
-      trip = { points: [], mode: "walking", weights, tolerance: "10" };
-      launch();
-    });
-    saved.register("Route", (value) => {
-      const item = value as Trip;
-      if (
-        !Array.isArray(item.points) ||
-        item.points.length < 2 ||
-        item.points.length > 34 ||
-        !item.points.every(
-          (p) =>
-            Array.isArray(p) &&
-            p.length === 2 &&
-            p.every(Number.isFinite) &&
-            Math.abs(p[0]) <= 180 &&
-            Math.abs(p[1]) <= 90,
-        ) ||
-        !["walking", "cycling"].includes(item.mode) ||
-        !["0", "10", "20", "50", "100"].includes(item.tolerance) ||
-        !item.weights ||
-        typeof item.weights !== "object" ||
-        Array.isArray(item.weights) ||
-        !Object.values(item.weights).every(
-          (w) => Number.isFinite(w) && Math.abs(w) <= 1,
-        )
-      )
-        throw Error();
-      trip = item;
+    registerTrips(saved, (weights, route) => {
+      trip = route ?? { points: [], mode: "walking", weights, tolerance: "10" };
       launch();
     });
     return {
       name: "Plan route",
-      placeAction: ([lng, lat]) =>
-        lng === 103.827931 && lat === 1.341192 ? "Directions" : undefined,
+      placeAction,
       Panel({ map, at }) {
         const [points, set] = useState<Point[]>(
           trip?.points ?? (at ? [at] : []),
@@ -181,6 +138,7 @@ export const planner: DatasetPlugin<Tool> = {
           }
         }
         async function begin() {
+          if (!location) return Alert.alert("Location unavailable");
           if (!route || !publication) return;
           start(true);
           try {
@@ -220,9 +178,11 @@ export const planner: DatasetPlugin<Tool> = {
             start(false);
           }
         }
-        if (journey && route)
+        if (journey && route && location)
           return (
             <Navigation
+              location={location}
+              speech={speech}
               {...journey}
               read={read}
               route={route}

@@ -14,7 +14,6 @@ export const mapping: WorkspacePlugin<MapContribution> = {
   name: "Mapping",
   destination: "Map",
   version: "0.1.0",
-  permissions: ["location"],
   mount(surface, { locate, panel, subscribe, preferences, saved }) {
     surface.className = "mapping";
     surface.innerHTML = `

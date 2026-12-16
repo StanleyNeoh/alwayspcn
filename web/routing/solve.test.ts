@@ -496,3 +496,68 @@ test("navigation orders turns and announces each approach once despite jitter an
     announce: true,
   });
 });
+
+function straightTrip(turn = false) {
+  const edge = { ...graph.edges[0], metres: 100 };
+  const route = solve(
+    {
+      ...graph,
+      edges: [edge, { ...edge, from: "b", to: "a" }],
+    },
+    {
+      mode: "walking",
+      origin: graph.nodes.a,
+      waypoints: turn ? [graph.nodes.b] : [],
+      destination: turn ? graph.nodes.a : graph.nodes.b,
+    },
+  );
+  const live = journey(route, "walking");
+  let time = 0;
+  return (x: number, heading = 90) =>
+    live.update({
+      point: [103 + x / 100000, 1],
+      accuracy: turn ? 8 : 5,
+      heading,
+      time: (time += 4000),
+    });
+}
+
+test("turnaround within GPS tolerance permits a confirmed return", () => {
+  const fix = straightTrip(true);
+  fix(94);
+  expect(fix(94).metres).toBeCloseTo(94);
+  fix(100);
+  expect(fix(90, 270).metres).toBeCloseTo(110);
+  expect(fix(80, 270).metres).toBeCloseTo(120);
+});
+
+test("repeated destination fixes confirm arrival inside the jitter margin", () => {
+  const fix = straightTrip();
+  fix(96);
+  expect(fix(96).metres).toBeCloseTo(96);
+  expect(fix(100).metres).toBeCloseTo(96);
+  expect(fix(100).metres).toBeCloseTo(100);
+});
+
+test("withdrawal behind the traveller only matters when traversed again", () => {
+  const published = { ...graph, edges: graph.edges.slice(1) };
+  for (const retrace of [false, true]) {
+    const route = solve(
+      {
+        ...graph,
+        edges: [...graph.edges, { ...graph.edges[0], from: "b", to: "a" }],
+      },
+      { ...trip, waypoints: retrace ? [graph.nodes.b, graph.nodes.a] : [] },
+    );
+    const live = journey(route, "walking");
+    const fix = { point: graph.nodes.b, accuracy: 4, heading: 90 };
+    live.update({ ...fix, time: 1000 });
+    expect(live.update({ ...fix, time: 2000 }).metres).toBeCloseTo(110);
+    expect(
+      live.update({
+        ...published,
+        edges: [...published.edges, { ...graph.edges[0], from: "b", to: "a" }],
+      }).status,
+    ).toBe(retrace ? "closed" : "tracking");
+  }
+});

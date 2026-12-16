@@ -6,7 +6,7 @@ const time = new Intl.DateTimeFormat("en-SG", {
 });
 
 const blue = "#0058ad";
-export const weather: DatasetPlugin<PointLayer> = {
+export const weather: DatasetPlugin<PointLayer, unknown> = {
   id: "weather",
   version: "0.1.0",
   dataset: "rainfall",

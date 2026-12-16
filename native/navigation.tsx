@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AppState, Alert, Text } from "react-native";
-import * as Location from "expo-location";
-import * as Speech from "expo-speech";
+import type { Services } from "./platform";
 import { CryptoDigestAlgorithm, digestStringAsync } from "expo-crypto";
 import { guidance } from "../web/routing/guidance";
 import { recovery } from "../web/routing/recovery";
@@ -10,7 +9,6 @@ import { solve, type Request } from "../web/routing/solve";
 import { decodeGraph, type Graph } from "../web/routing/graph";
 import type { Read } from "../web/routing/load";
 import type { Sketch } from "../web/mapping/contract";
-import { watch } from "./location";
 import { tracking, type Observation } from "./tracking";
 import { Action, Row } from "./ui";
 
@@ -27,6 +25,8 @@ const labels = {
   rerouting: "Recalculating on device…",
 };
 interface Trip {
+  location: NonNullable<Services["location"]>;
+  speech?: Services["speech"];
   route: Route;
   request: Request;
   graph: Graph;
@@ -34,7 +34,16 @@ interface Trip {
   map: Sketch;
   exit: () => void;
 }
-export function Navigation({ route, request, graph, read, map, exit }: Trip) {
+export function Navigation({
+  location,
+  speech,
+  route,
+  request,
+  graph,
+  read,
+  map,
+  exit,
+}: Trip) {
   const [status, show] = useState<Progress>({ status: "waiting", metres: 0 });
   const [distance, remaining] = useState(route.metres);
   const [cue, instruct] = useState<string>();
@@ -59,10 +68,10 @@ export function Navigation({ route, request, graph, read, map, exit }: Trip) {
     let cursor = guidance(route);
     let last = Date.now();
     let unavailable = false;
-    const silence = () => void Speech.stop().catch(() => {});
+    const silence = () => void speech?.stop().catch(() => {});
     function say(text: string) {
       silence();
-      Speech.speak(text, {
+      speech?.speak(text, {
         language: "en-SG",
         onError: () => {
           if (!signal.aborted) Alert.alert("Voice unavailable");
@@ -100,7 +109,7 @@ export function Navigation({ route, request, graph, read, map, exit }: Trip) {
       if (typeof value !== "string") last = value.time;
       void live.update(value);
     }
-    const session = tracking(watch, observe, () => {
+    const session = tracking(location.watch, observe, () => {
       enabled = false;
       display(false);
       Alert.alert(
@@ -125,12 +134,12 @@ export function Navigation({ route, request, graph, read, map, exit }: Trip) {
     }
     async function verify() {
       try {
-        const permission = await Location.getForegroundPermissionsAsync();
+        const permission = await location.getForegroundPermissionsAsync();
         if (signal.aborted || !allowed) return;
         if (!permission.granted) return denied();
         if (
           enabled &&
-          !(await Location.getBackgroundPermissionsAsync()).granted &&
+          !(await location.getBackgroundPermissionsAsync()).granted &&
           !signal.aborted &&
           enabled
         )
@@ -143,7 +152,7 @@ export function Navigation({ route, request, graph, read, map, exit }: Trip) {
       if (signal.aborted || !allowed || pending || enabled) return;
       pending = true;
       try {
-        const permission = await Location.requestBackgroundPermissionsAsync();
+        const permission = await location.requestBackgroundPermissionsAsync();
         if (signal.aborted || !allowed) return;
         if (!permission.granted) throw Error();
         enabled = true;
@@ -226,7 +235,8 @@ export function Navigation({ route, request, graph, read, map, exit }: Trip) {
       void check();
     }, 15000);
     void check();
-    void Location.requestForegroundPermissionsAsync()
+    void location
+      .requestForegroundPermissionsAsync()
       .then((permission) => {
         if (signal.aborted) return;
         if (!permission.granted) return denied();
@@ -243,7 +253,7 @@ export function Navigation({ route, request, graph, read, map, exit }: Trip) {
       silence();
       void session.end();
     };
-  }, [route, request, graph, read, map]);
+  }, [route, request, graph, read, map, location, speech]);
 
   return (
     <>
@@ -251,9 +261,11 @@ export function Navigation({ route, request, graph, read, map, exit }: Trip) {
         <Action selected run={exit}>
           End navigation
         </Action>
-        <Action selected={voice} run={() => controls.current?.voice(!voice)}>
-          {voice ? "Mute voice" : "Enable voice"}
-        </Action>
+        {speech && (
+          <Action selected={voice} run={() => controls.current?.voice(!voice)}>
+            {voice ? "Mute voice" : "Enable voice"}
+          </Action>
+        )}
         {status.fix && (
           <Action run={() => map.fit([status.fix!.point])}>Recenter</Action>
         )}

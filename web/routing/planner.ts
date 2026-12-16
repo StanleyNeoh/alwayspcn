@@ -1,4 +1,4 @@
-import type { Trip } from "./index";
+import type { Trip } from "./restore";
 import type { Saved } from "../saved";
 import type { Sketch, Point } from "../mapping/contract";
 import type { Mode } from "./graph";
@@ -16,7 +16,7 @@ export function planner(
   saved: Saved,
   initial?: Trip,
   end?: Point,
-  location?: Geolocation,
+  services: import("../shell").BrowserServices = {},
 ) {
   content.classList.add("planner");
   content.innerHTML = `
@@ -298,7 +298,7 @@ export function planner(
               (start.isConnected ? start : calculate).focus();
             },
             pinned,
-            location,
+            services,
           );
           content.append(details.cloneNode(true), version.cloneNode(true));
         };
