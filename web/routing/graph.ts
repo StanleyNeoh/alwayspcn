@@ -39,7 +39,8 @@ async function sha256(payload: string) {
 
 export async function decodeGraph(raw: string, hash = sha256): Promise<Graph> {
   const { version, payload } = JSON.parse(raw);
-  if (await hash(payload) !== version) throw new Error("Graph integrity check failed");
+  if ((await hash(payload)) !== version)
+    throw new Error("Graph integrity check failed");
   const graph = JSON.parse(payload);
   if (
     graph.schema !== "routing.v1" ||

@@ -56,7 +56,10 @@ export async function createSessions(
         {
           account: await account(request),
           google: !!options?.socialProviders?.google,
-          audience: typeof options?.socialProviders?.google === "object" ? options.socialProviders.google.clientId : undefined,
+          audience:
+            typeof options?.socialProviders?.google === "object"
+              ? options.socialProviders.google.clientId
+              : undefined,
         },
         {
           headers: { "Cache-Control": "private, no-store" },
@@ -64,8 +67,13 @@ export async function createSessions(
       );
     }
     if (pathname === "/api/auth/installed" && request.method === "POST") {
-      if (!auth || !options || !cookie || !options.socialProviders?.google ||
-        request.headers.get("origin") !== new URL(options.baseURL).origin)
+      if (
+        !auth ||
+        !options ||
+        !cookie ||
+        !options.socialProviders?.google ||
+        request.headers.get("origin") !== new URL(options.baseURL).origin
+      )
         return new Response(null, { status: 403 });
       const token = (await request.json().catch(() => null))?.token;
       if (typeof token !== "string" || !token || token.length > 8192)
@@ -74,11 +82,16 @@ export async function createSessions(
         body: { provider: "google", idToken: { token } },
         asResponse: true,
       });
-      const signed = response.headers.getSetCookie()
-        .find(value => value.startsWith(cookie + "="))
-        ?.split(";")[0]?.slice(cookie.length + 1);
+      const signed = response.headers
+        .getSetCookie()
+        .find((value) => value.startsWith(cookie + "="))
+        ?.split(";")[0]
+        ?.slice(cookie.length + 1);
       return response.ok && signed
-        ? Response.json({ signed }, { headers: { "Cache-Control": "no-store" } })
+        ? Response.json(
+            { signed },
+            { headers: { "Cache-Control": "no-store" } },
+          )
         : new Response(null, { status: 401 });
     }
     const callback =

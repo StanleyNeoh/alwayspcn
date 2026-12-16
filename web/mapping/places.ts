@@ -5,7 +5,13 @@ import { Marker, type Map as Renderer } from "maplibre-gl";
 import type { Panel } from "../panel";
 import "./places.css";
 
-import { landmarks, type Place, photonResults, coordinates, sameLabel } from "./landmarks";
+import {
+  landmarks,
+  type Place,
+  photonResults,
+  coordinates,
+  sameLabel,
+} from "./landmarks";
 
 export function mountPlaces(
   surface: HTMLElement,
@@ -125,7 +131,8 @@ export function mountPlaces(
         const button = document.createElement("button");
         button.textContent = label;
         button.onclick = () => {
-          if (buttons.get(action) === button) action.open(trigger, [...place.center]);
+          if (buttons.get(action) === button)
+            action.open(trigger, [...place.center]);
         };
         buttons.set(action, button);
         options.append(button);

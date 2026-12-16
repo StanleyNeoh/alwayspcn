@@ -89,4 +89,3 @@ export function photonResults(features: unknown[]) {
   }
   return places;
 }
-
