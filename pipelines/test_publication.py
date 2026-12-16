@@ -84,6 +84,10 @@ def test_replay_is_idempotent_and_unapproved_changes_do_not_replace_publication(
     ingest(db, data)
     for change in [
         {"accessed": "invalid"},
+        {"warnDays": True},
+        {"warnDays": 1.5},
+        {"expireDays": 90.5},
+        {"expireDays": 2**31},
         {"schema": "pcn.v2"},
         {"licence": ""},
         {"uses": ["retain", "transform", "display"]},

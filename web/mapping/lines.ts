@@ -1,4 +1,5 @@
-import type { Map, GeoJSONSource } from "maplibre-gl";
+import { mapLink } from "./view";
+import type { LngLat, Map, GeoJSONSource } from "maplibre-gl";
 import type { LinePlugin, Publication } from "./contract";
 import type { Panel } from "../panel";
 
@@ -93,13 +94,13 @@ export function mountLines(
       : reason;
     trigger.textContent =
       plugin.name +
-      (state === "Fresh" || !visible.checked ? "" : " · " + state);
-    trigger.classList.toggle("off", !pub || state === "Expired");
+      (pub?.freshness === "fresh" || !visible.checked ? "" : " · " + state);
+    trigger.classList.toggle("off", !pub || pub.freshness === "expired");
 
     credit.replaceChildren();
     evidence.replaceChildren();
     const source = map.getSource<GeoJSONSource>(id);
-    if (!pub || state === "Expired") {
+    if (!pub || pub.freshness === "expired") {
       if (source) {
         map.removeLayer(id);
         map.removeSource(id);
@@ -114,11 +115,14 @@ export function mountLines(
     link.href = pub.url;
     link.target = "_blank";
     link.textContent = pub.source;
-    credit.append(" · ", link);
     const licence = document.createElement("a");
     licence.href = pub.licenceUrl;
     licence.target = "_blank";
     licence.textContent = pub.licence;
+    const shortLicence = licence.cloneNode(true) as HTMLAnchorElement;
+    shortLicence.textContent = "Licence";
+    shortLicence.title = pub.licence;
+    credit.append(link, " · Accessed " + pub.accessed + " · ", shortLicence);
     evidence.append(
       state + " · Accessed " + pub.accessed + " · ",
       link.cloneNode(true),
@@ -182,20 +186,13 @@ export function mountLines(
     );
     if (hit) inspect(hit.id, event.lngLat);
   });
-  function inspect(fid: unknown, { lat, lng }: { lat: number; lng: number }) {
+  function inspect(fid: unknown, point: LngLat) {
     if (!current || current.freshness === "expired") return;
     const feature = current.data.features.find((f) => f.id === fid);
     if (!feature?.properties) return;
     const { title, detail } = plugin.describe(feature.properties);
-    const view = [
-      lat.toFixed(6),
-      lng.toFixed(6),
-      map.getZoom().toFixed(2),
-    ].join(",");
-    linkToSegment.href = new URL(
-      "#map=" + view + "&" + plugin.id + "=" + current.version + "." + fid,
-      location.href,
-    ).href;
+    linkToSegment.href =
+      mapLink(map, point) + "&" + plugin.id + "=" + current.version + "." + fid;
     linkToSegment.textContent = "Segment link";
     panel.open(info, trigger, reset);
     heading.textContent = title;

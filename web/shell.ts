@@ -50,7 +50,14 @@ export function openWorkspace<T>(
   if (!workspace) throw new Error(`Unknown workspace: ${id}`);
   const root = document.createElement("div");
   const platform: Platform<T> = {
-    contributions: contributions.map(activate),
+    contributions: contributions.flatMap((plugin) => {
+      try {
+        return [activate(plugin)];
+      } catch {
+        console.warn("Dataset plugin unavailable", plugin.id);
+        return [];
+      }
+    }),
     panel: createPanel(root),
   };
   if (workspace.permissions.includes("location") && navigator.geolocation) {

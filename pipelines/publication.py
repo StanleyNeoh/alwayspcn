@@ -31,7 +31,9 @@ def publish(db, data: bytes, definition=TRACKS):
     if (
         date.fromisoformat(definition["accessed"])
         > db.execute("select current_date").fetchone()[0]
-        or not 0 < definition["warnDays"] < definition["expireDays"]
+        or type(definition.get("warnDays")) is not int
+        or type(definition.get("expireDays")) is not int
+        or not 0 < definition["warnDays"] < definition["expireDays"] < 2**31
     ):
         raise ValueError("Invalid freshness policy or access date")
     version = sha256(json.dumps(definition, sort_keys=True).encode()).hexdigest()
