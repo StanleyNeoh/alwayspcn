@@ -1,4 +1,3 @@
-from pipelines.test_publication import db
 from pipelines.graph import compile_graph
 
 
@@ -47,16 +46,18 @@ def test_crossings_require_reviewed_junctions_at_same_grade_and_skip_closures(db
 
 
 def test_real_publication_group(db):
-    import os
     import json
+    import os
     from hashlib import sha256
     from pathlib import Path
+
     import pytest
+
     from pipelines.publication import publish
 
     if not os.getenv("TRACKS_FILE"):
         pytest.skip("Set TRACKS_FILE for reviewed Lornie replay")
-    from pipelines.graph import publish_graph, REVIEW
+    from pipelines.graph import REVIEW, publish_graph
 
     parent = publish(db, Path(os.environ["TRACKS_FILE"]).read_bytes())
     version = publish_graph(db)

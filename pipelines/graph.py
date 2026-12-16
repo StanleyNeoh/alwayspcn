@@ -7,6 +7,15 @@ from pipelines.publication import HERE, TRACKS, record_check, validate
 REVIEW = json.loads((HERE / "lornie.json").read_text())
 
 
+def register_node(nodes, review, points, index):
+    track = review["track"]
+    junction = review.get("junctions", {}).get(str(index))
+    key = f"{track}:{index}" if junction is None else f"j:{review['grade']}:{junction}"
+    if nodes.setdefault(key, points[index]) != points[index]:
+        raise ValueError("Disconnected junction")
+    return key
+
+
 def compile_graph(db, lines, reviews):
     nodes = {}
     edges = []
@@ -21,17 +30,6 @@ def compile_graph(db, lines, reviews):
         if direction not in ("both", "forward", "reverse"):
             raise ValueError("Unreviewed direction")
 
-        def node(index):
-            junction = review.get("junctions", {}).get(str(index))
-            key = (
-                f"{track}:{index}"
-                if junction is None
-                else f"j:{review['grade']}:{junction}"
-            )
-            if nodes.setdefault(key, points[index]) != points[index]:
-                raise ValueError("Disconnected junction")
-            return key
-
         first, last = review.get("vertices", (0, len(points) - 1))
         closed = review.get("closed", [])
         if not 0 <= first < last < len(points) or any(
@@ -41,7 +39,10 @@ def compile_graph(db, lines, reviews):
         for i in range(first, last):
             if i in closed:
                 continue
-            a, b = node(i), node(i + 1)
+            a, b = (
+                register_node(nodes, review, points, i),
+                register_node(nodes, review, points, i + 1),
+            )
             segment = {"type": "LineString", "coordinates": points[i : i + 2]}
             (metres,) = db.execute(
                 "select ST_Length(ST_Transform(ST_GeomFromGeoJSON(%s::text),3414))",

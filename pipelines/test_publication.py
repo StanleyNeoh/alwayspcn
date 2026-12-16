@@ -11,17 +11,6 @@ from pipelines.publication import TRACKS, publish
 BOUNDS = (103, 1, 105, 2)
 
 
-@pytest.fixture
-def db():
-    with psycopg.connect() as conn:
-        schema = "test_" + uuid4().hex
-        conn.execute(f"create schema {schema}")
-        conn.execute(f"set local search_path to {schema}, public")
-        conn.execute(Path(__file__).with_name("publication.sql").read_text())
-        yield conn
-        conn.rollback()
-
-
 def feature(id, park_type="Park Connector"):
     return {
         "type": "Feature",

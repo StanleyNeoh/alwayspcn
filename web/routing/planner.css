@@ -53,6 +53,8 @@
 .workspace-panel .planner .preferences {
   margin-block: 8px;
   input {
+    box-sizing: border-box;
+    padding: 0;
     display: block;
     width: 100%;
     margin: 0;
