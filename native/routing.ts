@@ -1,3 +1,4 @@
+import { routeRejection } from "../web/routing/unreachable";
 import { decodeGraph, type Graph } from "../web/routing/graph";
 import type { Read } from "../web/routing/load";
 import { alternatives, type Request } from "../web/routing/solve";
@@ -32,6 +33,11 @@ export function routing(
         ...input,
         serverConsent: true,
       });
+      if (response.status === 422)
+        throw await routeRejection(
+          response,
+          (input.waypoints?.length ?? 0) + 1,
+        );
       if (!response.ok) throw Error("Server rejected route or unavailable");
       const { routes, graph } = await response.json();
       if (expectedVersion && graph.version !== expectedVersion)

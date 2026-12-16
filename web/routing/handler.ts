@@ -1,3 +1,4 @@
+import { UnreachablePin } from "./unreachable";
 import { alternatives, type Request as RouteRequest } from "./solve";
 import { SQL } from "bun";
 import type { Handler } from "../handlers";
@@ -152,7 +153,9 @@ export function routingHandler(loadGraph: typeof serverGraph) {
           routes: alternatives(graph, input),
           cached: false,
         });
-      } catch {
+      } catch (error) {
+        if (error instanceof UnreachablePin)
+          return Response.json({ unreachablePin: error.index }, { status: 422 });
         return new Response(null, { status: 422 });
       }
     },
