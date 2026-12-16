@@ -4,6 +4,7 @@
     flex-wrap: wrap;
     gap: 6px;
   }
+  .comparison button,
   .endpoints button {
     display: block;
     width: 100%;
