@@ -51,3 +51,20 @@ variation, while 75 m shared allows a quarter of the route to change. The
 This search is for the ten-vertex trial and small fixtures. Enumerating
 simple paths can take exponential space on dense graphs. Revisit the search
 before extending coverage.
+
+## Calculation and recovery
+
+The routing plugin calls `execute(read, input, signal, progress, server)`.
+Guests and signed-in users share the browser's routing choice. Account
+preferences never transfer it. Selecting the server sends stops, mode,
+weights and tolerance in JSON via POST to the graph handler only after
+checking device consent. The handler requires explicit `serverConsent`,
+checks the same publication as GET, and returns routes and attribution
+without graph data. The trial accepts up to 32 intermediate stops on
+the server. Do not record request or response bodies in proxy logs,
+traces or analytics. The handler stores neither.
+
+An unfinished local attempt leaves an opaque marker alongside the graph
+cache when browser storage is available. Reopening the planner offers
+recovery without retaining stops. Both modes wait for a deliberate
+calculation and never fail over to each other.

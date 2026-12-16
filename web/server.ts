@@ -64,15 +64,21 @@ const server = Bun.serve({
         Response.json(user),
       );
     const handler = handlers.find((h) => url.pathname === "/api/" + h.id);
-    if (handler)
-      return request.method === "GET"
-        ? availability.serve(
-            !!(await sessions.account(request)),
-            handler.plugin,
-            handler.dataset,
-            () => handler.get(url.searchParams),
-          )
-        : new Response(null, { status: 405 });
+    if (handler) {
+      const serve =
+        request.method === "GET"
+          ? () => handler.get(url.searchParams)
+          : request.method === "POST" && handler.post
+            ? () => handler.post!(request)
+            : undefined;
+      if (!serve) return new Response(null, { status: 405 });
+      return availability.serve(
+        !!(await sessions.account(request)),
+        handler.plugin,
+        handler.dataset,
+        serve,
+      );
+    }
     const file = files.get(url.pathname);
     return file
       ? new Response(file, { headers: { "Cache-Control": "no-store" } })
