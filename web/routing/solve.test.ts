@@ -328,3 +328,27 @@ test("a retraced leg only advances once direction is established", () => {
     live.update({ ...back, time: 10000, heading: 270 }).metres,
   ).toBeCloseTo(132);
 });
+
+import { guidance } from "./guidance";
+
+test("navigation orders turns and announces each approach once despite jitter and GPS loss", () => {
+  const route = solve(graph, {
+    mode: "cycling",
+    origin: graph.nodes.a,
+    destination: graph.nodes.c,
+  });
+  const next = guidance(route);
+  const at = (metres: number) => next({ status: "tracking", metres });
+  expect(at(0)).toEqual({ instruction: "Turn left in 110 m", announce: false });
+  expect(at(90)?.announce).toBe(true);
+  expect(next({ status: "lost", metres: 90 })).toBeUndefined();
+  expect(at(89)?.announce).toBe(false);
+  expect(at(430)).toEqual({
+    instruction: "Turn right in 20 m",
+    announce: true,
+  });
+  expect(at(795)).toEqual({
+    instruction: "Destination in 5 m",
+    announce: true,
+  });
+});

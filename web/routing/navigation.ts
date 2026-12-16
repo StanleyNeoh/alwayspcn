@@ -1,3 +1,4 @@
+import { mountGuidance } from "./voice";
 import type { Sketch } from "../mapping/contract";
 import { load, type Read } from "./load";
 import type { Request } from "./solve";
@@ -35,12 +36,15 @@ export function navigate(
   const status = content.querySelector<HTMLElement>("[aria-live]")!;
   const distance = content.querySelector("p")!;
   const network = content.querySelector("small")!;
+  const guidance = mountGuidance(content, map, signal);
   let closed = false;
   end.onclick = () => exit(closed);
   end.focus();
 
   function render(progress: Progress) {
-    status.textContent = labels[progress.status];
+    if (status.textContent !== labels[progress.status])
+      status.textContent = labels[progress.status];
+    guidance.render(route, progress);
     distance.textContent =
       Math.round(route.metres - progress.metres) + " m remaining";
     if (progress.status === "closed") {
