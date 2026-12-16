@@ -1,8 +1,8 @@
-def valid: (.datasetId? | type == "string" and length > 0);
-def success: .code == 0 and (.data.datasets|type=="array");
+def valid: type == "object" and (.datasetId | type == "string" and length > 0);
+def success: .code == 0 and (.data|type=="object") and (.data.datasets|type=="array");
 [.[] | select(success) | .data.datasets[] | select(valid)] as $all |
 ($all | unique_by(.datasetId)) as $records |
-.[0].data as $first |
+(.[0].data | objects // {}) as $first |
 [to_entries[] | (.key+1) as $page | .value |
  if success|not then {page:$page,http,code}
  elif any(.data.datasets[]; valid|not) then {page:$page,error:"missing ID"}
