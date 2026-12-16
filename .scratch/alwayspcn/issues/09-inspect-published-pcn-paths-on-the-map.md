@@ -19,6 +19,8 @@ Load published PCN geometry through a stock overlay plugin using public map and 
 
 ## Comments
 
+[Desktop and phone review](../../../docs/prototype/README.md) ready. The final proxy check reopened the versioned Kallang segment and exercised the mobile sheet and local search. Awaiting owner feedback before proceeding.
+
 ## Answer
 
-[Reproduce the source-to-map walkthrough](../../../web/pcn/README.md). A registered stock plugin uses a scoped dataset reader and Mapping's public line contract. The live read-only PostGIS check found Kallang 15043 with Airflow stopped. At 320 × 568, Chromium displayed its source-reported permissions, publication and attribution. Verified TypeScript, two HTTP tests and 20 browser checks, including proxy links, layer controls and a simulated expiry. Classic OSM embeds its labels and cannot reorder them.
+[Reproduce the source-to-map walkthrough](../../../web/pcn/README.md). A registered stock plugin uses a scoped dataset reader and Mapping's public line contract. The live read-only PostGIS check found Kallang 15043 with Airflow stopped. At 320 × 568, Chromium displayed its source-reported permissions, publication and attribution. Verified TypeScript, two HTTP tests and 24 browser checks, including proxy links, layer controls and a simulated expiry. Classic OSM embeds its labels and cannot reorder them.

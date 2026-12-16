@@ -20,6 +20,6 @@ GRANT EXECUTE ON FUNCTION pcn_paths(float, float, float, float, float) TO apcn_v
 
 ## Checks from web/
 
-Run `bunx tsc`, `bun test` and `uv run mapping/browser.py` with Playwright Chromium installed. The real Kallang API test requires the configured URI and an eligible publication. Browser tests use deterministic provider and publication responses, including a stale-to-expired transition and a proxied segment selection.
+Run `bunx tsc`, `bun test` and `uv run mapping/browser.py` with Playwright Chromium installed. The real Kallang API test requires the configured URI and an eligible publication. If you saved the URI in `.env.local`, run `bun --env-file=.env.local test` to include that test. Plain `bun test` skips it unless the variable is exported. Browser tests use deterministic provider and publication responses, including a stale-to-expired transition and a proxied segment selection.
 
 On 16 December 2026, the local read-only API and Chromium at 320 × 568 showed Kallang Park Connector on publication `1c672d4c1f` with Airflow stopped. This checks the path from the pinned file to the map. The synthetic browser checks exercise expiry independently of that live database.

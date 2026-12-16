@@ -48,4 +48,15 @@ uvx --from playwright==1.66.0 playwright install chromium --only-shell
 uv run mapping/browser.py
 ```
 
-The live Kallang HTTP test is skipped without a configured database. The browser suite runs an isolated server on a random loopback port. It intercepts tile requests with synthetic images and exercises location with simulated permissions. It requires no account, routing graph, API or Airflow. The [replacement test](../../web/mapping/browser.py) registers a notebook through [the same interface](../../web/shell.ts) as [the guest entry point](../../web/guest.ts), checks permission scope and closes the workspace.
+For the live Kallang HTTP test, export `PCN_DATABASE_URL` or use `bun --env-file=.env.local test` if you saved the local connection there. Otherwise Bun skips that check. The browser suite runs an isolated server on a random loopback port. It intercepts tile requests with synthetic images and exercises location with simulated permissions. It requires no account, routing graph, API or Airflow. The [replacement test](../../web/mapping/browser.py) registers a notebook through [the same interface](../../web/shell.ts) as [the guest entry point](../../web/guest.ts), checks permission scope and closes the workspace.
+
+
+## Standards
+
+Review of tickets 07–09 found one missing lifecycle check and two maintenance risks. A failing dataset contribution could stop the workspace from opening. The shell now isolates activation failures. Map and segment links now share a viewport format, and expiry enforcement uses the freshness value directly so changing a label cannot expose expired geometry.
+
+## Spec
+
+Review found four gaps. The publisher now rejects invalid freshness thresholds before activation. Switching from place inspection to another panel preserves the current camera. The visible layer credits include the source, access date and licence link. The phone sheet now supports collapse, restore and expansion.
+
+All three standards findings and four spec findings were addressed. The main risks were a blocked map at startup and an unreadable active publication. Local verification on 16 December 2026 passed TypeScript, 24 Chromium cases, two HTTP tests and five PostGIS tests. A separate authenticated proxy check reopened Kallang segment 15043 with Airflow stopped. The PostGIS fixture tests simulate stale and expired publications. No physical phone or hosted CI run was used.
