@@ -145,6 +145,7 @@ class GuestMap(unittest.TestCase):
         dialog = self.page.get_by_role("dialog")
         expect(dialog).to_contain_text("Kallang Park Connector")
         expect(dialog).to_contain_text("Cycling unknown")
+        expect(dialog).to_contain_text("NParks reports", timeout=500)
         expect(dialog).to_contain_text("Singapore Open Data Licence")
         expect(dialog).to_contain_text("Fresh")
         self.expect_map_color(lambda rgb: rgb[2] > rgb[1] + 90)

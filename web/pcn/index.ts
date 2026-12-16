@@ -47,7 +47,7 @@ export const pcn: DatasetPlugin<LinePlugin> = {
           title: properties.name || "Unnamed connector",
           detail:
             (properties.pathType ? properties.pathType + " · " : "") +
-            "Walking " +
+            "NParks reports · Walking " +
             permission(properties.walking) +
             " · Cycling " +
             permission(properties.cycling),
