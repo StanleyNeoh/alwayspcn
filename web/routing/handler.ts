@@ -8,19 +8,43 @@ const sql = process.env.PCN_DATABASE_URL
   : undefined;
 
 const connected = process.env.ALWAYSPCN_PUBLIC_GRAPH;
+const national = process.env.ALWAYSPCN_PUBLIC_AREA === "singapore";
+let current:
+  | {
+      stamp: number;
+      raw: string;
+      graph: Awaited<ReturnType<typeof decodeGraph>>;
+      gzip?: Uint8Array<ArrayBuffer>;
+    }
+  | undefined;
+
 async function publication(version = connected) {
   if (connected) {
     const directory = process.env.APCN_GRAPH_DIRECTORY;
     if (!directory || !version || !/^[a-f0-9]{64}$/.test(version))
       throw Error("Invalid trial version");
-    const raw = await Bun.file(directory + "/" + version + ".json").text();
+    const file = Bun.file(directory + "/" + version + ".json");
+    const stamp = file.lastModified;
+    if (
+      national &&
+      current &&
+      current.graph.version === version &&
+      current.stamp === stamp &&
+      Date.parse(current.graph.expires) > Date.now() &&
+      (await file.exists())
+    )
+      return current;
+    const raw = await file.text();
     const graph = await decodeGraph(raw);
     if (
       graph.version !== version ||
-      graph.source.id !== "northeast-shared" ||
+      !["northeast-shared", "singapore"].includes(graph.source.id ?? "") ||
+      (version === connected &&
+        national !== (graph.source.id === "singapore")) ||
       graph.source.licence !== "ODbL 1.0"
     )
       throw Error("Unexpected trial publication");
+    if (national && version === connected) current = { stamp, raw, graph };
     return { raw, graph };
   }
   if (!sql) throw new Error("No publication database");
@@ -44,10 +68,19 @@ export const graphHandler: Handler = {
     if (version !== null && (!connected || !/^[a-f0-9]{64}$/.test(version)))
       return new Response(null, { status: 404 });
     try {
-      const { raw } = await publication(version ?? connected);
-      return new Response(raw, {
+      const { raw, graph } = await publication(version ?? connected);
+      if (!version && national && params.get("known") === graph.version)
+        return new Response(null, {
+          status: 204,
+          headers: { "Cache-Control": "no-store" },
+        });
+      const compressed =
+        national && !version && params.get("compress") === "gzip" && current;
+      if (compressed) compressed.gzip ??= Bun.gzipSync(raw);
+      return new Response(compressed ? compressed.gzip : raw, {
         headers: {
           "Content-Type": "application/json",
+          ...(compressed ? { "Content-Encoding": "gzip" } : {}),
           "Cache-Control": "no-store",
           ...(version
             ? {
@@ -112,7 +145,7 @@ export function routingHandler(loadGraph: typeof serverGraph) {
             source,
             warning,
             version,
-            ...(source.id === "northeast-shared"
+            ...(source.id === "northeast-shared" || source.id === "singapore"
               ? { download: "./api/graph?version=" + version }
               : {}),
           },
