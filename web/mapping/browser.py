@@ -41,7 +41,7 @@ class GuestMap(unittest.TestCase):
         show.uncheck()
         expect(button("Hill · 0 mm")).to_have_count(0)
         page.route("**/api/rainfall*", lambda r: r.abort())
-        show.check()
+        show.click()
         expect(page.get_by_role("dialog")).to_contain_text("Unavailable")
         expect(show).not_to_be_checked()
         page.unroute("**/api/rainfall*")
