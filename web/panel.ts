@@ -2,9 +2,9 @@ export function createPanel(root: HTMLElement) {
   type Reason = "dismiss" | "replace";
   let dismiss: ((reason: Reason) => void) | undefined;
 
-  function close() {
+  function close(reason: Reason = "dismiss") {
     if (dismiss && history.state?.panel) history.back();
-    dismiss?.("dismiss");
+    dismiss?.(reason);
     dismiss = undefined;
   }
 
@@ -22,7 +22,7 @@ export function createPanel(root: HTMLElement) {
     button.className = "dismiss";
     button.ariaLabel = "Close panel";
     button.textContent = "×";
-    button.onclick = close;
+    button.onclick = () => close();
     const bar = document.createElement("div");
     bar.className = "panel-bar";
     const collapse = document.createElement("button");
@@ -44,7 +44,8 @@ export function createPanel(root: HTMLElement) {
     (content.querySelector<HTMLElement>("[autofocus]") ?? button).focus();
 
     function escape(event: KeyboardEvent) {
-      if (event.key === "Escape") close();
+      if (event.key === "Escape" && !document.querySelector("dialog:modal"))
+        close();
     }
     window.addEventListener("keydown", escape);
     function back() {

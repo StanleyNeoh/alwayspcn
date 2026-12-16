@@ -155,6 +155,84 @@ class GuestMap(unittest.TestCase):
         self.unexpected.append(url)
         route.abort()
 
+    def test_saved(self):
+        page = self.page
+        page.add_init_script("window.WebSocket = class {constructor(){window.feed=this;setTimeout(()=>this.onmessage({data:'{}'}),0)}}")
+        page.set_default_timeout(5000)
+        button = lambda name: page.get_by_role("button", name=name, exact=True)
+        session = {"account": None, "google": True}
+        page.route(self.url+"api/session",lambda r:r.fulfill(json=session))
+        page.goto(self.url)
+        button("Plan route").click()
+        button("Use Lornie example").click()
+        button("Prefer PCN").click()
+        button("Save profile").click()
+        button("Cancel").click()
+        expect(page.get_by_role("slider")).to_have_value("1")
+        expect(button("Calculate route")).to_be_enabled()
+        items = {}
+        def saved(route):
+            account = route.request.headers["x-account"]
+            objects = items.setdefault(account, {})
+            if route.request.method == "PUT":
+                item = route.request.post_data_json
+                objects[item["id"]] = item
+            route.fulfill(json=list(objects.values()))
+        page.route(self.url+"api/saved", saved)
+        session["account"] = {"id":"first", "admin":False}
+        page.reload()
+        expect(page.locator(".signed-in")).to_be_visible()
+        button("Plan route").click()
+        button("Prefer PCN").click()
+        def keep(label, name):
+            page.once("dialog",lambda d:d.accept(name))
+            with page.expect_response(lambda r:r.url.endswith("api/saved") and r.request.method=="PUT"):
+                button(label).click()
+        keep("Save profile","Green")
+        button("Saved").click()
+        keep("Rename","Parks")
+        expect(button("Parks")).to_be_visible()
+        keep("Duplicate","Weekend")
+        page.reload()
+        expect(page.locator(".signed-in")).to_be_visible()
+        button("Saved").click()
+        page.set_viewport_size({"width":390,"height":844})
+        button("Weekend").click()
+        button("Use Lornie example").click()
+        button("Add waypoint").click()
+        button("Use map centre").click()
+        page.get_by_label("Travel mode").select_option("cycling")
+        keep("Save route","Ride")
+        button("Search places").click()
+        button("East Coast Park").click()
+        keep("Save place","Beach")
+        button("Saved").click()
+        page.evaluate("""feed.onmessage({data:'{"routing":{"available":false}}'})""")
+        expect(button("Ride")).to_have_count(0)
+        expect(button("Beach")).to_be_visible()
+        page.evaluate("feed.onmessage({data:'{}'})")
+        expect(button("Ride")).to_be_visible()
+        button("Beach").click()
+        expect(page.get_by_role("heading",name="East Coast Park")).to_be_visible()
+        button("Saved").click()
+        button("Ride").click()
+        expect(page.get_by_label("Travel mode")).to_have_value("cycling")
+        expect(button("Remove waypoint 1")).to_be_visible()
+        expect(page.get_by_role("slider")).to_have_value("1")
+        page.route(self.url+"api/auth/sign-out",lambda r:r.fulfill(json={}))
+        button("Account").click()
+        session["account"] = None
+        button("Log out").click()
+        expect(button("Saved")).to_be_visible()
+        button("Plan route").click()
+        expect(page.get_by_role("slider")).to_have_value("0")
+        session["account"] = {"id":"second","admin":False}
+        page.reload()
+        expect(page.locator(".signed-in")).to_be_visible()
+        button("Saved").click()
+        expect(page.get_by_role("dialog")).to_contain_text("Nothing saved")
+        self.assertEqual([], self.unexpected)
+
     def test_account_workspace(self):
         page = self.page
         page.route(self.url+"api/session",lambda r:r.fulfill(json={"account":{"id":"member","admin":False},"google":True}))
@@ -731,6 +809,13 @@ class GuestMap(unittest.TestCase):
         self.page.get_by_role("button", name="Close panel").click()
         expect(self.page.get_by_role("dialog")).to_have_count(0)
         self.assertEqual([], self.unexpected)
+
+    def test_map_destination_keeps_camera(self):
+        self.page.goto(self.url + "#place=West%20Coast%20Park")
+        self.page.get_by_role("button", name="Map",exact=True).click()
+        self.page.get_by_role("button", name="Search places").click()
+        href = self.page.get_by_role("link", name="Map link").get_attribute("href")
+        self.assertTrue(href.endswith(",15.00"), href)
 
     def test_replace_place_keeps_camera(self):
         self.page.goto(self.url + "#place=West%20Coast%20Park")
