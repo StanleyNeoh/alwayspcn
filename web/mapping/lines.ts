@@ -21,13 +21,6 @@ export function mountLines(
   const credit = document.createElement("span");
   const footer = surface.querySelector(".credit")!;
   footer.append(credit);
-  const size = new ResizeObserver(() => {
-    surface.style.setProperty(
-      "--credit-height",
-      footer.getBoundingClientRect().height + "px",
-    );
-  });
-  size.observe(footer);
   const info = document.createElement("section");
   info.ariaLabel = plugin.name;
   info.className = "places";
@@ -379,10 +372,8 @@ export function mountLines(
     if (info.isConnected) panel.close();
     credit.remove();
     trigger.remove();
-    surface.style.removeProperty("--credit-height");
     if (map.getLayer(id)) map.removeLayer(id);
     if (map.getSource(id)) map.removeSource(id);
-    size.disconnect();
     clearInterval(timer);
     request?.abort();
   };
