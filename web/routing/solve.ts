@@ -1,3 +1,4 @@
+import { compactNetwork } from "./compact";
 import type { Graph, Mode } from "./graph";
 
 import { attributes, score, type Weights } from "./profile";
@@ -11,7 +12,10 @@ export interface Request {
   waypoints?: Point[];
   destination: Point;
 }
-type Edge = Graph["edges"][number] & { original: [string, string] };
+export type Edge = Graph["edges"][number] & {
+  original: [string, string];
+  dismount?: boolean;
+};
 
 // Local tangent plane approximation for the bounded Singapore trial.
 export function project([lng, lat]: Point, [x, y]: Point, [u, v]: Point) {
@@ -117,14 +121,20 @@ export function alternatives(
         : message,
     );
   }
-  const stops = [origin, ...waypoints, destination].map((point, index) => {
-    try {
-      return snap(nodes, edges, point, "@stop" + index);
-    } catch (error) {
-      if (!(error instanceof Error)) throw error;
-      throw failed(Math.max(1, index), error.message);
-    }
-  });
+  const inputs = [origin, ...waypoints, destination];
+  const compact =
+    graph.compact &&
+    compactNetwork(graph.compact, mode, inputs, nodes, project, failed);
+  const stops =
+    compact?.stops ??
+    inputs.map((point, index) => {
+      try {
+        return snap(nodes, edges, point, "@stop" + index);
+      } catch (error) {
+        if (!(error instanceof Error)) throw error;
+        throw failed(Math.max(1, index), error.message);
+      }
+    });
   const outgoing = new Map<string, Edge[]>();
   for (const edge of edges) {
     if (!outgoing.has(edge.from)) outgoing.set(edge.from, []);
@@ -139,11 +149,19 @@ export function alternatives(
     { node: start, path: [] as Edge[], cost: 0, leg: 1, offset: 0 },
   ];
   function describe(path: Edge[], cost: number) {
-    const segments = path.map((edge) => ({
-      metres: edge.metres,
-      original: edge.original,
-      attributes: attributes(graph, edge),
-    }));
+    let dismountMetres = 0;
+    const segments = path.map((edge) => {
+      const details = attributes(graph, edge);
+      if (edge.dismount) {
+        details.dismount = true;
+        dismountMetres += edge.metres;
+      }
+      return {
+        metres: edge.metres,
+        original: edge.original,
+        attributes: details,
+      };
+    });
     let metres = 0;
     const stopMetres = [0];
     for (const edge of path) {
@@ -161,13 +179,20 @@ export function alternatives(
         (key) =>
           weights[key] !== 0 && !Object.hasOwn(segments[0].attributes, key),
       ),
-      minutes: Math.ceil(metres / (mode === "walking" ? 80 : 250)),
+      minutes: Math.ceil(
+        mode === "walking"
+          ? metres / 80
+          : (metres - dismountMetres) / 250 + dismountMetres / 80,
+      ),
       version: graph.version,
       warning: graph.warning,
     };
   }
   const routes: ReturnType<typeof describe>[] = [];
-  const accepted: Edge[][] = [];
+  const accepted: Map<string, number>[] = [];
+  function segmentKey(from: string, to: string) {
+    return JSON.stringify(from < to ? [from, to] : [to, from]);
+  }
   let limit = Infinity;
   function consider(path: Edge[], cost: number) {
     if (!routes.length) limit = cost + (cost * tolerance) / 100;
@@ -175,18 +200,39 @@ export function alternatives(
     const duplicate = accepted.some((other, i) => {
       let shared = 0;
       for (const { from, to, metres } of path) {
-        const match = other.find(
-          (e) =>
-            (e.from === from && e.to === to) ||
-            (e.from === to && e.to === from),
-        );
-        if (match) shared += Math.min(metres, match.metres);
+        const match = other.get(segmentKey(from, to));
+        if (match !== undefined) shared += Math.min(metres, match);
       }
       return shared >= 0.8 * Math.min(candidate.metres, routes[i].metres);
     });
     if (duplicate) return;
-    accepted.push(path);
+    const lengths = new Map<string, number>();
+    for (const { from, to, metres } of path) {
+      const key = segmentKey(from, to);
+      if (!lengths.has(key)) lengths.set(key, metres);
+    }
+    accepted.push(lengths);
     routes.push(candidate);
+  }
+  if (compact) {
+    const rates = [undefined, true].map((pcn) =>
+      score(
+        graph,
+        {
+          from: "",
+          to: "",
+          metres: 1,
+          modes: [mode],
+          attributes: pcn ? { pcn } : undefined,
+        },
+        weights,
+      ),
+    );
+    for (const { path, cost } of compact.candidates(rates)) {
+      if (cost > limit || routes.length === 3) break;
+      consider(path, cost);
+    }
+    return routes;
   }
   function dijkstraRoutes() {
     const costs = new Map(
