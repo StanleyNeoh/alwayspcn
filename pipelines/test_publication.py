@@ -480,3 +480,27 @@ def test_summary_rechecks_direct_publications_during_work(db):
 
     refresh(db, targets={"pcn_summary"}, processors={**PROCESSORS, "summary": summary})
     assert current(db, "pcn_summary")["data"]["connectors"] == 2
+
+
+def test_backfill_keeps_live_publications_and_blocks_invalid_inputs(db):
+    from pipelines.refresh import backfill, current, refresh
+
+    historical = ingest(db, sample(feature(1)))
+    live = ingest(db, sample(feature(2), feature(3)))
+    refresh(db)
+    assert backfill(db, historical)["data"]["connectors"] == 1
+    assert current(db, "pcn_summary")["data"]["connectors"] == 2
+    assert read(db)["metadata"]["version"] == live
+    for patch in [
+        '{"schema":"obsolete"}',
+        '{"uses":["display"]}',
+        '{"accessed":"2000-01-01"}',
+        '{"plan":{"cycling":{}}}',
+    ]:
+        with db.transaction(force_rollback=True):
+            db.execute(
+                "update pcn_versions set metadata=metadata||%s::jsonb where version=%s",
+                (patch, historical),
+            )
+            with pytest.raises(ValueError):
+                backfill(db, historical)

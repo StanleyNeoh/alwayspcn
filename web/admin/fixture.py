@@ -1,4 +1,5 @@
 """Seed a fresh disposable test database with two publications and one replay."""
+
 import os
 from pathlib import Path
 
@@ -17,3 +18,19 @@ with psycopg.connect() as db:
         ingest(db, sample(feature(i)), privateConfig="must-not-appear")
         refresh(db)
         db.commit()
+    # Simulate incompatible legacy packages and incomplete retention.
+    for index, patch in enumerate(
+        [
+            '{"uses":["display"]}',
+            '{"schema":"retired"}',
+            '{"plan":{"connectors":{}}}',
+            '{"accessed":"2000-01-01"}',
+        ],
+        3,
+    ):
+        version = ingest(db, sample(feature(index)))
+        db.execute(
+            "update pcn_versions set metadata=metadata||%s::jsonb where version=%s",
+            (patch, version),
+        )
+    ingest(db, sample(feature(2)), privateConfig="must-not-appear")

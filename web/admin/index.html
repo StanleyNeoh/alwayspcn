@@ -105,6 +105,22 @@
       color: #446463;
       padding-right: 10px;
     }
+    button {
+      background: #006859;
+      color: white;
+      border: 0;
+      border-radius: 6px;
+      padding: 9px 14px;
+      margin: 6px 8px 6px 0;
+      font: inherit;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #123e3e;
+    }
+    button:disabled {
+      opacity: 0.55;
+    }
     figure {
       margin: 0;
       padding: 20px;
@@ -223,13 +239,82 @@
         );
       }
     }
-    function render({ versions, airflow }) {
+    async function controls(article, airflow) {
+      const panel = node("div", "Checking Airflow…");
+      article.append(panel);
+      try {
+        const response = await fetch("./api/admin/airflow");
+        if (!response.ok) throw Error();
+        const { paused, run, state } = await response.json();
+        panel.replaceChildren(node("p", "Last DAG run · " + (state || "none")));
+        if (run) {
+          const href = airflow + "/runs/" + encodeURIComponent(run);
+          panel.append(
+            link("Run ↗", href),
+            " · ",
+            link("Execution logs ↗", href + "/tasks/publish_tracks"),
+            node("br"),
+          );
+        }
+        if (paused)
+          panel.append(
+            "Scheduling suspended. ",
+            actionButton("Resume", "resume"),
+          );
+        else {
+          panel.append(actionButton("Refresh", "refresh"));
+          if (state === "failed")
+            panel.append(actionButton("Retry", "retry", undefined, run));
+          panel.append(actionButton("Suspend", "suspend"));
+        }
+      } catch {
+        panel.textContent =
+          "Airflow unavailable. Check scheduler access. Publications remain independent.";
+      }
+    }
+    function actionButton(label, action, version, expectedRun) {
+      const button = node("button", label);
+      button.onclick = async () => {
+        if (
+          !confirm(
+            label + " for pcn_paths " + (version || expectedRun || "") + "?",
+          )
+        )
+          return;
+        button.disabled = true;
+        try {
+          const response = await fetch("./api/admin/recovery", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action, version, expectedRun }),
+          });
+          const { message } = await response.json();
+          await load();
+          document.querySelector("[role=status]").textContent = message;
+        } catch {
+          document.querySelector("[role=status]").textContent =
+            "Cannot confirm action. Check session and recovery history.";
+          button.disabled = false;
+        }
+      };
+      return button;
+    }
+    function render({ versions, airflow, recovery, lastAction }) {
       if (airflow)
         document
           .querySelector("#airflow")
           .replaceChildren(link("Airflow ↗", airflow));
       const sources = view === "Sources";
       main.replaceChildren(node("h1", sources ? "Sources" : "Datasets"));
+      const status = node(
+        "p",
+        lastAction &&
+          [lastAction.requested, lastAction.action, lastAction.outcome].join(
+            " · ",
+          ),
+      );
+      status.setAttribute("role", "status");
+      main.append(status);
       if (!versions.length) {
         main.append("No publications yet.");
         return;
@@ -286,12 +371,41 @@
         nav.append(link(name, route(row, name), name === view));
       }
       if (view === "Versions") {
-        for (const v of versions.filter((v) => v.dataset === row.dataset))
+        article.append(
+          node(
+            "p",
+            row.dataset === "pcn_paths"
+              ? "Roll back the complete display publication or backfill historical assessments without changing live reports. Both require a permitted, compatible package."
+              : row.dataset === "routing_graph"
+                ? "Topology and eligibility require a complete reviewed graph. Republish through the graph pipeline."
+                : "Rebuild assessments from Tracks. Independent rollback is disabled.",
+          ),
+        );
+        for (const v of versions.filter((v) => v.dataset === row.dataset)) {
           article.append(
             node("p", v.active ? "Active" : "Retained"),
             link(v.version, route(v)),
             node("small", v.published || "Publication date unknown"),
           );
+          if (
+            !v.active &&
+            v.dataset === "pcn_paths" &&
+            v.freshness === "expired"
+          ) {
+            article.append("Expired. Recovery unavailable.");
+            continue;
+          }
+          if (!v.active && v.dataset === "pcn_paths" && recovery && airflow)
+            article.append(
+              actionButton("Backfill assessments", "backfill", v.version),
+            );
+          if (!v.active && v.dataset === "pcn_paths")
+            article.append(
+              recovery
+                ? actionButton("Roll back", "rollback", v.version)
+                : "Recovery disabled",
+            );
+        }
       } else if (view === "Lineage") {
         article.append(
           node("h3", "Declared inputs"),
@@ -340,6 +454,10 @@
               row.bytes,
           }),
         );
+        if (row.dataset === "pcn_paths") {
+          if (recovery && airflow) controls(article, airflow);
+          else article.append("Airflow controls disabled.");
+        }
         article.append(node("h3", "Quality evidence"), details(row.evidence));
         if (row.dataset === "pcn_paths")
           article.append(
@@ -348,13 +466,16 @@
         sourceList(article, row);
       }
     }
-    try {
-      const response = await fetch("./api/admin/datasets");
-      if (!response.ok) throw Error();
-      render(await response.json());
-    } catch {
-      main.textContent =
-        "Cannot load publications. Check your admin session and registry connection.";
+    async function load() {
+      try {
+        const response = await fetch("./api/admin/datasets");
+        if (!response.ok) throw Error();
+        render(await response.json());
+      } catch {
+        main.textContent =
+          "Cannot load publications. Check your admin session and registry connection.";
+      }
     }
+    await load();
   </script>
 </html>

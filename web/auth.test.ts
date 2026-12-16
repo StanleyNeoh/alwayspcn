@@ -125,3 +125,22 @@ test("direct console and inspection links require administrator access", async (
     expect((await admin(request(path, cookie), sessions)).status).toBe(403);
   }
 });
+
+test("recovery requires an administrator and matching origin", async () => {
+  const { admin } = await import("./admin");
+  const cookie = await signIn();
+  const { account } = await (
+    await sessions.handle(request("/api/session", cookie))
+  ).json();
+  const privileged = await createSessions(options, [account.id]);
+  const action = (origin: string) =>
+    new Request("http://localhost/api/admin/recovery", {
+      method: "POST",
+      headers: { origin, cookie },
+      body: '{"action":"suspend"}',
+    });
+  expect((await admin(action(origin), sessions)).status).toBe(403);
+  expect(
+    (await admin(action("https://other.example"), privileged)).status,
+  ).toBe(403);
+});
