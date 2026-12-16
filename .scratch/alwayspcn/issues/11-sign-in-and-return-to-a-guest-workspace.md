@@ -1,7 +1,7 @@
 # 11: Sign in and return to a guest workspace
 
 Triage: ready-for-agent
-Status: open
+Status: claimed
 Type: implementation
 Blocked by: 06
 
