@@ -144,3 +144,12 @@ test("recovery requires an administrator and matching origin", async () => {
     (await admin(action("https://other.example"), privileged)).status,
   ).toBe(403);
 });
+
+test("installed session can open account data and revoke its signed token", async () => {
+  const cookie = await signIn();
+  const headers = {origin, authorization:"Bearer " + cookie.split("=")[1],"content-type":"application/json"};
+  const req = new Request(origin+"/api/session",{headers});
+  expect(await sessions.account(req)).toBeTruthy();
+  expect((await sessions.handle(new Request(origin+"/api/auth/sign-out",{headers,method:"POST",body:"{}"}))).ok).toBeTrue();
+  expect(await sessions.account(req)).toBeNull();
+});

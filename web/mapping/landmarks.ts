@@ -1,0 +1,30 @@
+export type Place = {
+  name: string;
+  detail?: string;
+  center: [number, number];
+  source: string;
+};
+const points: [string, number, number][] = [
+  ["East Coast Park", 103.9126, 1.3008],
+  ["Gardens by the Bay", 103.8636, 1.2816],
+  ["Singapore Botanic Gardens", 103.8159, 1.3138],
+  ["Marina Barrage", 103.8711, 1.2805],
+  ["Bishan–Ang Mo Kio Park", 103.8465, 1.3633],
+  ["Jurong Lake Gardens", 103.7284, 1.3344],
+  ["Pasir Ris Park", 103.9515, 1.3819],
+  ["Punggol Waterway Park", 103.9022, 1.4109],
+  ["West Coast Park", 103.7639, 1.2931],
+  ["MacRitchie Reservoir Park", 103.8347, 1.3416],
+  ["Kallang Riverside Park", 103.8678, 1.3075],
+  ["Fort Canning Park", 103.8466, 1.295],
+  ["Labrador Nature Reserve", 103.8023, 1.2668],
+  ["Merlion Park", 103.8545, 1.2868],
+  ["Bedok Reservoir Park", 103.9256, 1.3394],
+  ["Changi Beach Park", 103.9917, 1.3905],
+];
+export const landmarks: Place[] = points.map(([name, lng, lat]) => ({
+  name,
+  center: [lng, lat],
+  source: "AlwaysPCN landmarks · Approximate pin",
+}));
+
