@@ -1,0 +1,14 @@
+# Inspect a published connector
+
+1. Follow [Publish NParks Tracks](../../pipelines/README.md) with the reviewed 16 December 2026 file. Let the DAG test exit. Leave PostGIS running with the active publication. The checksum rejection exercise in that guide leaves the valid publication in place.
+2. In `web/`, set `PCN_DATABASE_URL` to a local PostgreSQL connection URI for a read-only role with access to the publication function and underlying tables. Keep the URI on the server. Run `bun install --frozen-lockfile`, then `bun run dev`.
+3. Open [Kallang](http://127.0.0.1:3000/#map=1.32154,103.867642,15) or append `#map=1.32154,103.867642,15` to the proxy root ending in a slash. Click the green path at the centre. The selected line turns blue. On the reviewed publication, 15043 is Kallang Park Connector, a Cycle Track with walking and cycling reported as allowed. Check the NParks Tracks link, access date, licence, version and freshness. These are source attributes. Check posted signs before using paths.
+4. Open **Segment link** in a new tab. The fragment identifies the map view, publication version and source feature ID. Only a match in the current viewport and publication opens the inspector. Closing the inspector preserves the view.
+5. Open **Park connectors**. Hide the paths, set 50% opacity, choose **Above labels**, and show them again. Switch between Light and Dark. Classic OSM has labels baked into raster tiles, so order is unavailable there. The layer remains registered when hidden.
+6. Reload while Airflow is stopped. Inspect the same connector. In the network panel, look for a relative GET to `api/pcn?bbox=west,south,east,north`. The request stays within Singapore bounds, and simplification scales with viewport span. Geometry is checked again on settled map movement, style changes and once per minute while enabled and visible. PostGIS decides freshness. Stale paths carry a warning. Expired or unavailable data clears paths and segment details. Missing database configuration or publication returns HTTP 503 and leaves map controls available.
+
+## Checks from web/
+
+Run `bunx tsc`, `bun test` and `uv run mapping/browser.py` with Playwright Chromium installed. The real Kallang API test requires the configured URI and an eligible publication. Browser tests use deterministic provider and publication responses, including a stale-to-expired transition and a proxied segment selection.
+
+On 16 December 2026, the local read-only API and Chromium at 320 × 568 showed Kallang Park Connector on publication `1c672d4c1f` with Airflow stopped. This checks the path from the pinned file to the map. The synthetic browser checks exercise expiry independently of that live database.

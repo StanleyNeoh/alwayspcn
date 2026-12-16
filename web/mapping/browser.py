@@ -45,6 +45,8 @@ class GuestMap(unittest.TestCase):
 
     def respond(self, route):
         url = route.request.url
+        if url.startswith(self.url + "api/pcn?"):
+            return route.fulfill(json=self.connector())
         if url.partition("?")[0] in {
             self.url + path for path in ("", "guest.css", "guest.js", "tiles.worker.js")
         }:
@@ -73,6 +75,112 @@ class GuestMap(unittest.TestCase):
         self.unexpected.append(url)
         route.abort()
 
+    def test_publication_transition(self):
+        data = self.connector()
+        data["metadata"]["freshness"] = "stale"
+        self.page.route(self.url + "api/pcn?*", lambda r: r.fulfill(json=data))
+        self.page.goto(self.url + "#map=1.32154,103.867642,15")
+        self.expect_map_color(lambda rgb: rgb[1] > rgb[0] + 65)
+        expect(self.page.get_by_role("button", name="Park connectors")).to_contain_text(
+            "Stale", timeout=1500
+        )
+        self.page.mouse.click(640, 360)
+        dialog = self.page.get_by_role("dialog")
+        expect(dialog).to_contain_text("v1")
+        data["metadata"]["freshness"] = "expired"
+        self.page.get_by_role("button", name="Zoom in").click()
+        expect(dialog).to_contain_text("Expired")
+        expect(dialog).not_to_contain_text("Kallang")
+        self.expect_map_color(lambda rgb: rgb[0] > 200)
+        self.assertEqual([], self.unexpected)
+
+    def test_segment_link(self):
+        self.page.goto(self.url + "#map=1.32154,103.867642,15&pcn=v1.15043")
+        dialog = self.page.get_by_role("dialog")
+        expect(dialog).to_contain_text("Kallang Park Connector", timeout=2000)
+        href = dialog.get_by_role("link", name="Segment link").get_attribute("href")
+        self.assertIn("pcn=v1.15043", href)
+        self.page.goto(href.replace("v1.", "v2."))
+        self.page.reload()
+        expect(self.page.get_by_role("button", name="Park connectors")).to_be_visible()
+        self.page.wait_for_load_state("networkidle")
+        expect(dialog).not_to_be_visible()
+        self.assertEqual([], self.unexpected)
+
+    def test_layer_settings(self):
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.page.goto(self.url + "#map=1.32154,103.867642,15")
+        self.expect_map_color(lambda rgb: rgb[1] > rgb[0] + 65)
+        trigger = self.page.get_by_role("button", name="Park connectors")
+        trigger.click(timeout=2000)
+        self.page.get_by_label("Show paths").uncheck()
+        self.expect_map_color(lambda rgb: rgb[0] > 200)
+        self.page.get_by_label("Layer order").select_option("above")
+        self.page.get_by_label("Opacity").fill("50")
+        self.page.get_by_label("Show paths").check()
+        self.page.keyboard.press("Escape")
+        self.expect_map_color(lambda rgb: 100 < rgb[0] < 155)
+        self.page.get_by_label("Map style").select_option("dark")
+        self.expect_map_color(lambda rgb: 10 < rgb[0] < 28)
+        trigger.click()
+        expect(self.page.get_by_label("Layer order")).to_have_value("above")
+        expect(self.page.get_by_label("Opacity")).to_have_value("50")
+        self.assertEqual([], self.unexpected)
+
+    def test_connector(self):
+        prefix = self.url + "proxy/3000/"
+        self.page.route(
+            prefix + "**",
+            lambda r: r.fulfill(
+                response=r.fetch(url=self.url + r.request.url.removeprefix(prefix))
+            ),
+        )
+        self.page.route(
+            prefix + "api/pcn?*", lambda r: r.fulfill(json=self.connector())
+        )
+        self.page.goto(prefix + "#map=1.32154,103.867642,15")
+        expect(self.page.get_by_role("link", name="NParks Tracks")).to_be_in_viewport()
+        self.expect_map_color(lambda rgb: rgb[1] > rgb[0] + 65)
+        self.page.mouse.click(640, 360)
+        dialog = self.page.get_by_role("dialog")
+        expect(dialog).to_contain_text("Kallang Park Connector")
+        expect(dialog).to_contain_text("Cycling unknown")
+        expect(dialog).to_contain_text("NParks reports", timeout=500)
+        expect(dialog).to_contain_text("Singapore Open Data Licence")
+        expect(dialog).to_contain_text("Fresh")
+        self.expect_map_color(lambda rgb: rgb[2] > rgb[1] + 90)
+        self.assertEqual([], self.unexpected)
+
+    def connector(self):
+        return {
+            "type": "FeatureCollection",
+            "metadata": {
+                "freshness": "fresh",
+                "attribution": "NParks Tracks",
+                "sourceUrl": "https://data.gov.sg/",
+                "accessed": "2026-12-16",
+                "licenceUrl": "https://data.gov.sg/open-data-licence",
+                "licence": "Singapore Open Data Licence 1.0",
+                "version": "v1",
+                "schema": "pcn.v1",
+            },
+            "features": [
+                {
+                    "id": 15043,
+                    "type": "Feature",
+                    "geometry": {
+                        "type": "LineString",
+                        "coordinates": [[103.867, 1.32154], [103.868, 1.32154]],
+                    },
+                    "properties": {
+                        "name": "Kallang Park Connector",
+                        "walking": "Y",
+                        "cycling": None,
+                    },
+                }
+            ],
+        }
+
     def test_search_after_tile_failure(self):
         self.page.set_viewport_size({"width": 320, "height": 568})
         self.page.route("https://tiles.openfreemap.org/**", lambda r: r.abort())
@@ -93,6 +201,9 @@ class GuestMap(unittest.TestCase):
             lambda r: r.fulfill(
                 response=r.fetch(url=self.url + r.request.url.removeprefix(prefix))
             ),
+        )
+        self.page.route(
+            prefix + "api/pcn?*", lambda r: r.fulfill(json=self.connector())
         )
         self.page.goto(prefix + "#map=1.336,103.833,13")
         self.page.wait_for_load_state("networkidle")
@@ -322,6 +433,9 @@ class GuestMap(unittest.TestCase):
             route.fulfill(response=route.fetch(url=self.url + path))
 
         self.page.route(prefix + "**", proxy)
+        self.page.route(
+            prefix + "api/pcn?*", lambda r: r.fulfill(json=self.connector())
+        )
         self.page.goto(prefix)
         self.page.wait_for_load_state("networkidle")
         for asset in ("guest.js", "guest.css", "tiles.worker.js"):

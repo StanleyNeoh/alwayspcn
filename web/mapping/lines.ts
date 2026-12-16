@@ -1,0 +1,220 @@
+import type { Map, GeoJSONSource } from "maplibre-gl";
+import type { LinePlugin, Publication } from "./contract";
+import type { Panel } from "../panel";
+
+export function mountLines(
+  surface: HTMLElement,
+  map: Map,
+  panel: Panel,
+  plugin: LinePlugin,
+) {
+  const id = "overlay-" + plugin.id;
+  const credit = document.createElement("span");
+  surface.querySelector(".credit")!.append(credit);
+  const info = document.createElement("section");
+  info.ariaLabel = plugin.name;
+  info.className = "places";
+  const heading = document.createElement("h2");
+  const details = document.createElement("p");
+  let pending = new URLSearchParams(location.hash.slice(1)).get(plugin.id);
+  const linkToSegment = document.createElement("a");
+  linkToSegment.target = "_blank";
+  const evidence = document.createElement("p");
+  const trigger = document.createElement("button");
+  trigger.className = "line-trigger";
+  trigger.textContent = plugin.name;
+  surface.append(trigger);
+  const legend = document.createElement("strong");
+  legend.textContent = plugin.name;
+  for (const item of [trigger, legend])
+    item.style.setProperty("--line", plugin.color);
+  const controls = document.createElement("div");
+  controls.className = "line-controls";
+  controls.innerHTML = `<label>Show paths<input type="checkbox" checked></label>
+ <label>Opacity<input type="range" min="0" max="100" value="100"><span>100%</span></label>
+ <label>Layer order<select><option value="below">Below labels</option><option value="above">Above labels</option></select></label>`;
+  const [visible, opacity] = controls.querySelectorAll("input");
+  const order = controls.querySelector("select")!;
+  function before() {
+    const labels = map
+      .getStyle()
+      .layers.find((layer) => layer.type === "symbol");
+    order.disabled = !labels;
+    order.title = labels ? "" : "Labels are part of the basemap image";
+    return order.value === "below" ? labels?.id : undefined;
+  }
+  order.onchange = () => {
+    if (map.getLayer(id)) map.moveLayer(id, before());
+  };
+  opacity.oninput = () => {
+    controls.querySelector("span")!.textContent = opacity.value + "%";
+    if (map.getLayer(id))
+      map.setPaintProperty(id, "line-opacity", opacity.valueAsNumber / 100);
+  };
+  visible.onchange = () => {
+    trigger.classList.toggle("off", !visible.checked);
+    if (visible.checked) refresh();
+    else {
+      request?.abort();
+      render(null);
+    }
+  };
+  trigger.onclick = () => panel.open(info, trigger, reset);
+  let selected: string | number | undefined;
+  function highlight() {
+    if (map.getLayer(id))
+      map.setPaintProperty(
+        id,
+        "line-color",
+        selected === undefined
+          ? plugin.color
+          : ["case", ["==", ["id"], selected], "#4450e6", plugin.color],
+      );
+    legend.style.setProperty(
+      "--line",
+      selected === undefined ? plugin.color : "#4450e6",
+    );
+  }
+  function reset() {
+    selected = undefined;
+    highlight();
+    heading.textContent = "";
+    details.textContent = "";
+    linkToSegment.remove();
+    controls.hidden = false;
+  }
+  info.append(legend, heading, details, controls, evidence);
+  let current: Publication | null = null;
+  function render(pub: Publication | null, reason = "Outside coverage") {
+    if (current?.version !== pub?.version) reset();
+    current = pub;
+    const state = pub
+      ? { fresh: "Fresh", stale: "Stale", expired: "Expired" }[pub.freshness]
+      : reason;
+    trigger.textContent =
+      plugin.name +
+      (state === "Fresh" || !visible.checked ? "" : " · " + state);
+    trigger.classList.toggle("off", !pub || state === "Expired");
+
+    credit.replaceChildren();
+    evidence.replaceChildren();
+    const source = map.getSource<GeoJSONSource>(id);
+    if (!pub || state === "Expired") {
+      if (source) {
+        map.removeLayer(id);
+        map.removeSource(id);
+      }
+      reset();
+      evidence.textContent = visible.checked
+        ? state + " · Paths hidden."
+        : "Paths hidden.";
+      return;
+    }
+    const link = document.createElement("a");
+    link.href = pub.url;
+    link.target = "_blank";
+    link.textContent = pub.source;
+    credit.append(" · ", link);
+    const licence = document.createElement("a");
+    licence.href = pub.licenceUrl;
+    licence.target = "_blank";
+    licence.textContent = pub.licence;
+    evidence.append(
+      state + " · Accessed " + pub.accessed + " · ",
+      link.cloneNode(true),
+      " · ",
+      licence,
+      " · Version " + pub.version.slice(0, 10),
+    );
+    if (source) source.setData(pub.data);
+    else {
+      map.addSource(id, { type: "geojson", data: pub.data });
+      map.addLayer(
+        {
+          id,
+          type: "line",
+          source: id,
+          layout: { "line-join": "round", "line-cap": "round" },
+          paint: {
+            "line-opacity": opacity.valueAsNumber / 100,
+            "line-color": plugin.color,
+            "line-width": ["interpolate", ["linear"], ["zoom"], 10, 2, 15, 6],
+          },
+        },
+        before(),
+      );
+      highlight();
+    }
+  }
+  let request: AbortController | undefined;
+  async function refresh() {
+    if (!visible.checked) return;
+    request?.abort();
+    const controller = (request = new AbortController());
+    const b = map.getBounds();
+    try {
+      const pub = await plugin.load(
+        [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()],
+        AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
+      );
+      if (controller.signal.aborted) return;
+      render(pub);
+      if (pending && pub) {
+        const feature = pub.data.features.find(
+          (f) => pending === pub.version + "." + f.id,
+        );
+        pending = null;
+        if (feature) inspect(feature.id, map.getCenter());
+      }
+    } catch {
+      if (!controller.signal.aborted) render(null, "Unavailable");
+    }
+  }
+  map.on("click", (event) => {
+    if (!map.getLayer(id) || !opacity.valueAsNumber) return;
+    const { x, y } = event.point;
+    const [hit] = map.queryRenderedFeatures(
+      [
+        [x - 5, y - 5],
+        [x + 5, y + 5],
+      ],
+      { layers: [id] },
+    );
+    if (hit) inspect(hit.id, event.lngLat);
+  });
+  function inspect(fid: unknown, { lat, lng }: { lat: number; lng: number }) {
+    if (!current || current.freshness === "expired") return;
+    const feature = current.data.features.find((f) => f.id === fid);
+    if (!feature?.properties) return;
+    const { title, detail } = plugin.describe(feature.properties);
+    const view = [
+      lat.toFixed(6),
+      lng.toFixed(6),
+      map.getZoom().toFixed(2),
+    ].join(",");
+    linkToSegment.href = new URL(
+      "#map=" + view + "&" + plugin.id + "=" + current.version + "." + fid,
+      location.href,
+    ).href;
+    linkToSegment.textContent = "Segment link";
+    panel.open(info, trigger, reset);
+    heading.textContent = title;
+    details.textContent = detail;
+    details.after(linkToSegment);
+    controls.hidden = true;
+    selected = feature.id;
+    highlight();
+  }
+  map.on("style.load", () => {
+    before();
+    if (current) render(current);
+    refresh();
+  });
+  const timer = setInterval(refresh, 60000);
+
+  map.on("moveend", refresh);
+  return () => {
+    clearInterval(timer);
+    request?.abort();
+  };
+}

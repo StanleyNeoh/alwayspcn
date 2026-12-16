@@ -1,7 +1,7 @@
 # 09: Inspect published PCN paths on the map
 
 Triage: ready-for-agent
-Status: open
+Status: resolved
 Type: implementation
 Blocked by: 06, 08
 
@@ -13,8 +13,12 @@ Load published PCN geometry through a stock overlay plugin using public map and 
 
 ## Acceptance criteria
 
-- [ ] Inspect a segment, attribution, legend, freshness and source. Exercise visibility, supported layer order and opacity independently of activation.
-- [ ] Use bounded spatial requests. Verify that a stopped scheduler leaves eligible data visible. Warn on staleness and restrict expired data.
-- [ ] Record a reproducible source-to-map walkthrough with a real permitted sample.
+- [x] Inspect a segment, attribution, legend, freshness and source. Exercise visibility, supported layer order and opacity independently of activation.
+- [x] Use bounded spatial requests. Verify that a stopped scheduler leaves eligible data visible. Warn on staleness and restrict expired data.
+- [x] Record a reproducible source-to-map walkthrough with a real permitted sample.
 
 ## Comments
+
+## Answer
+
+[Reproduce the source-to-map walkthrough](../../../web/pcn/README.md). A registered stock plugin uses a scoped dataset reader and Mapping's public line contract. The live read-only PostGIS check found Kallang 15043 with Airflow stopped. At 320 × 568, Chromium displayed its source-reported permissions, publication and attribution. Verified TypeScript, two HTTP tests and 20 browser checks, including proxy links, layer controls and a simulated expiry. Classic OSM embeds its labels and cannot reorder them.
