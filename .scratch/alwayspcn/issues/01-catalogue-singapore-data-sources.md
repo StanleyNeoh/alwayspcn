@@ -19,6 +19,8 @@ Run repeatable discovery and produce a searchable inventory plus a human report 
 
 ## Comments
 
+Discovery now reports malformed page data and entries without usable IDs as partial while retaining valid records. Pagination requires a single JSON object on page one. All eight offline checks in `bash test.sh` passed from `docs/research/catalogue`.
+
 ## Answer
 
 [Research and reproduction](../../../docs/research/catalogue.md) cover 5,611 distinct IDs, provider gaps and permitted samples. Use NParks Tracks for connectivity evaluation and keep missing permissions unresolved. Four fixture checks passed. Live checks are separate.

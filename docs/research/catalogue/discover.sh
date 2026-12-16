@@ -9,6 +9,9 @@ fetch() {
     -o "$dir/#1" -w '%{http_code}\n' >> "$dir/status" || :
 }
 fetch 1 1
-pages=$(jq -er '.data.pages | select(type=="number" and .>=1 and floor==.)' "$dir/1" || echo 1)
+pages=$(jq -es '
+  select(length==1) | .[0] | objects | .data | objects | .pages |
+  numbers | select(.>=1 and .<=2147483647 and floor==.) | floor
+' "$dir/1" 2>/dev/null || echo 1)
 if ((pages>1)); then fetch 2 "$pages"; fi
 bash assemble.sh "$dir" "$pages"
