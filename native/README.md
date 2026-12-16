@@ -46,3 +46,22 @@ Reviewed on 16 December 2026. [Apple’s App Review Guidelines](https://develope
 For [installed Google clients](https://developers.google.com/identity/protocols/oauth2/native-app), use external system browser authorization with PKCE and platform redirects. Never embed a client secret in a mobile build. Verify installed app callback handling, cancellation, token revocation and secure storage on actual builds.
 
 [Android background location](https://developer.android.com/develop/sensors-and-location/location/permissions/background) depends on OS and target versions. On Android 11+ use Settings for all-the-time permission and preserve core workflows on denial. Approximate permission limits accuracy. Review [iOS location updates in the background](https://developer.apple.com/documentation/corelocation/handling-location-updates-in-the-background) and demonstrate app lifecycle, permission and battery behavior before release.
+
+## Ticket 30 field protocol
+
+**Open. Neither Android nor iOS has been field-tested.** First complete ticket 26 on both platforms. Rebuild development clients after adding TaskManager, Speech and background permissions. On 16 December 2026 Linux prebuild generated Android background location and location foreground service permissions, plus iOS location background mode and usage descriptions. Both Hermes exports succeeded. Simulated watches cover late registration, opt-out, suspension, denial and startup failure. These checks give no evidence about locked-screen delivery, voice playback or energy use.
+
+Use a supervised Lornie trial with an independent observer. Do not rely on the prototype for directions. Record each platform separately with date, build commit, device, OS, battery settings, travel mode, duration, permission states, observed behavior and pass/fail. Omit coordinates, precise times of travel, traces, screenshots of positions and account identifiers.
+
+| Check | Android | iOS |
+| --- | --- | --- |
+| Launch, foreground access and revocation | Unverified | Unverified |
+| Lock, suspend, return, opt-out and teardown | Unverified | Unverified |
+| Speech, GPS interruption, closures and reroute | Unverified | Unverified |
+| Power use and privacy inspection | Unverified | Unverified |
+
+1. Plan the Lornie example and choose Start navigation. Deny access, retry with approximate and precise location, check uncertain fixes and recenter. Lock or switch apps before opting in. Verify guidance pauses and waits for fresh fixes on return.
+2. Cancel and deny Allow background guidance, then grant it. Check Android service notification or iOS location indicator. Repeat lock, app switch and return. Revoke background access and then all location access in Settings. Confirm foreground-only fallback or stopped tracking respectively. Repeat under battery saver and after force quit. A cold launch must discard the previous journey.
+3. Exercise voice on, mute and unmute, including silent mode and locked screen. Record missing, repeated or late cues. Simulate GPS silence over 15 seconds and network interruption separately. Check stale fixes never trigger voice, fresh fixes restore progress and connectivity restores closure checks. In an isolated fixture withdraw an active edge and verify guidance stops. Test jitter and sustained deviation with a routable alternative and with no match. The limited trial graph may only demonstrate failure in the field.
+4. Turn off background guidance, end navigation, close the sheet and suspend Routing in separate runs including during startup. Check speech stops and inspect OS location activity for orphan work. Compare equal-duration idle, foreground and locked runs with the same brightness and radios. Record elapsed minutes, start/end battery percentage, heat and OS energy report. Inspect storage, network and routine logs for location history.
+5. Background access applies to one journey. End navigation explicitly even after reaching the destination. JS timers, callbacks and speech can be suspended by the OS. No journey reconstruction after process death is intended. The plugin asks the OS to unregister orphaned work at startup. Verify OS cleanup and task delivery on each build. Rerouting requires the matching graph locally even for a server-planned route. Only public graph refreshes are needed for closure checks. Recentring may disclose the viewed area through tile requests.

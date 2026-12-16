@@ -3,7 +3,9 @@ import { Alert, Text, Linking } from "react-native";
 import { digestStringAsync, CryptoDigestAlgorithm } from "expo-crypto";
 import type { DatasetPlugin } from "../web/shell";
 import type { Point } from "../web/mapping/contract";
-import type { Mode } from "../web/routing/graph";
+import { Navigation } from "./navigation";
+import type { Request } from "../web/routing/solve";
+import { decodeGraph, type Graph, type Mode } from "../web/routing/graph";
 import { Action, Row } from "./ui";
 import { routing, type Publication } from "./routing";
 import { cache } from "./cache";
@@ -89,6 +91,10 @@ export const planner: DatasetPlugin<Tool> = {
           [],
         );
         const [publication, describe] = useState<Publication>();
+        const [journey, navigate] = useState<{
+          request: Request;
+          graph: Graph;
+        }>();
         const [selected, choose] = useState(0);
         const [lit, highlight] = useState(false);
         const route = routes[selected];
@@ -129,8 +135,8 @@ export const planner: DatasetPlugin<Tool> = {
           prefilled(false);
         }
         useEffect(() => {
-          map.select(loading ? () => {} : add);
-        }, [loading, points, destinationOnly, map]);
+          map.select(loading || journey ? () => {} : add);
+        }, [loading, points, destinationOnly, map, journey]);
         async function changeConsent(allowed: boolean) {
           try {
             await Store.setItemAsync(consentKey, allowed ? "yes" : "no");
@@ -174,6 +180,61 @@ export const planner: DatasetPlugin<Tool> = {
             start(false);
           }
         }
+        async function begin() {
+          if (!route || !publication) return;
+          start(true);
+          try {
+            let graph = publication.graph;
+            if (!graph) {
+              const response = await read(
+                new URLSearchParams(),
+                controller.signal,
+              );
+              if (!response.ok) throw Error();
+              graph = await decodeGraph(await response.text(), (s) =>
+                digestStringAsync(CryptoDigestAlgorithm.SHA256, s),
+              );
+            }
+            if (graph.version !== route.version) throw Error();
+            if (!controller.signal.aborted) {
+              map.draw(points, route.geometry);
+              navigate({
+                graph,
+                request: {
+                  origin: points[0],
+                  destination: points[points.length - 1],
+                  waypoints: points.slice(1, -1),
+                  mode,
+                  weights,
+                  tolerance: Number(tolerance),
+                },
+              });
+            }
+          } catch {
+            if (!controller.signal.aborted)
+              Alert.alert(
+                "Matching navigation graph unavailable",
+                "Reconnect and calculate again.",
+              );
+          } finally {
+            start(false);
+          }
+        }
+        if (journey && route)
+          return (
+            <Navigation
+              {...journey}
+              read={read}
+              route={route}
+              map={map}
+              exit={() => {
+                navigate(undefined);
+                show([]);
+                describe(undefined);
+                map.draw(points);
+              }}
+            />
+          );
         if (loading)
           return (
             <Text>
@@ -369,6 +430,12 @@ export const planner: DatasetPlugin<Tool> = {
             ))}
             {route && details && (
               <>
+                <Action selected run={begin}>
+                  Start navigation · field trial
+                </Action>
+                <Text>
+                  Reroutes use the local graph. Live positions stay on device.
+                </Text>
                 <Text>{details.description}</Text>
                 {route.omitted.map((key) => (
                   <Text key={key}>

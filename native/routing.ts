@@ -8,6 +8,7 @@ export interface Cache {
   clear(): void;
 }
 export interface Publication {
+  graph?: Graph;
   cached: boolean;
   source: Graph["source"];
 }
@@ -53,7 +54,7 @@ export function routing(
     }
     if (signal.aborted) throw Error("Cancelled");
     if (data) cache?.put(raw);
-    describe?.({ cached: !data, source: graph.source });
+    describe?.({ cached: !data, source: graph.source, graph });
     return alternatives(graph, input);
   };
 }
