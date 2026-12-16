@@ -248,3 +248,51 @@ def test_plan_reconciles_exact_repeats_and_quarantines_conflicting_status(db):
         if "sourceIds" in f["properties"]
     }
     assert merged == {"CONFLICT": [5, 9], "EXISTING": [3, 4]}
+
+
+def test_section_review_is_pinned_and_cannot_leak_to_neighbours(db):
+    tracks = sample(feature(1))
+    loops = sample(
+        *[
+            {
+                "type": "Feature",
+                "geometry": feature(i)["geometry"],
+                "properties": {"OBJECTID": i, "PARK": "Same name", "PCN_LOOP": "Loop"},
+            }
+            for i in (1, 2)
+        ]
+    )
+    today = db.execute("select current_date").fetchone()[0].isoformat()
+    from pipelines.publication import LOOP
+
+    base = dict(TRACKS, accessed=today, sha256=sha256(tracks).hexdigest())
+    supplement = dict(LOOP, accessed=today, sha256=sha256(loops).hexdigest())
+    original = publish(db, tracks, base, loops, supplement)
+    review = dict(
+        dataset="loop",
+        sha256=supplement["sha256"],
+        ids=[1],
+        status="existing",
+        title="Reviewed section",
+        note="Opened in 2010",
+        checked=today,
+        url="https://pcn.nparks.gov.sg/example",
+    )
+    version = publish(db, tracks, base, loops, supplement, reviews=[review])
+    assert version != original
+    result = read(db, (103.65, 1, 103.75, 2))
+    tagged = [f for f in result["features"] if "review" in f["properties"]]
+    assert len(tagged) == 1
+    assert tagged[0]["properties"]["review"] == review
+    assert tagged[0]["properties"]["source"] == "loop"
+    assert tagged[0]["properties"]["cycling"] is None
+    for change in (
+        {"sha256": "stale"},
+        {"ids": [3]},
+        {"status": "open"},
+        {"url": "javascript:alert(1)"},
+        {"ids": [1, 1]},
+    ):
+        with pytest.raises(ValueError):
+            publish(db, tracks, base, loops, supplement, reviews=[{**review, **change}])
+        assert read(db)["metadata"]["version"] == version

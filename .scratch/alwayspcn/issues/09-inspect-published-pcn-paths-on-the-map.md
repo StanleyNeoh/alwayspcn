@@ -27,6 +27,8 @@ Owner suggested URA for missing lines and planned versus existing status. [Maste
 
 Owner requested status filters and research on overlap. [Replay and section evidence](../../../docs/research/pcn-status-sources.md) support reversible status presets, whole-feature URA reconciliation and a separate conflict category. Verified 8 publication tests, 2 HTTP tests, 27 browser checks and the conflict through the authenticated proxy at desktop and phone widths. No automatic PCN status transfer or access inference.
 
+Owner approved section reconciliation. [First three corridors](../../../docs/research/pcn-status-sources.md#section-review) have versioned source evidence. Existing PCN and Planned PCN isolate reviewed records. Verified 9 publication, 2 HTTP and 28 browser tests plus live proxy inspections. Keep the routing hold and the remaining backlog provisional.
+
 ## Answer
 
 [Reproduce the source-to-map walkthrough](../../../web/pcn/README.md). A registered stock plugin uses a scoped dataset reader and Mapping's public line contract. The live read-only PostGIS check found Kallang 15043 with Airflow stopped. At 320 × 568, Chromium displayed its source-reported permissions, publication and attribution. Verified TypeScript, two HTTP tests and 24 browser checks, including proxy links, layer controls and a simulated expiry. Classic OSM embeds its labels and cannot reorder them.

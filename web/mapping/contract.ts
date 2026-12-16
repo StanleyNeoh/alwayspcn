@@ -30,5 +30,6 @@ export interface LinePlugin {
   describe(properties: Record<string, string | null>): {
     title: string;
     detail: string;
+    evidence?: { label: string; url: string };
   };
 }

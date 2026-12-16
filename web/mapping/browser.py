@@ -227,6 +227,32 @@ class GuestMap(unittest.TestCase):
         expect(self.page.get_by_role("dialog")).to_contain_text("36366, 36367")
         self.assertEqual([], self.unexpected)
 
+    def test_section_evidence(self):
+        data = self.connector()
+        review = {"title":"PIE crossing","note":"Bridge under construction","status":"planned",
+                  "checked":"2026-12-16","url":"https://www.ura.gov.sg/bridge"}
+        data["metadata"]["sectionReviews"] = [review]
+        data["metadata"]["plan"] = {
+            key: {"attribution": "URA " + key, "sourceUrl": "https://data.gov.sg/" + key}
+            for key in ("connectors", "cycling")
+        }
+        data["features"][0]["properties"] = {"source":"PCN","review":review}
+        self.page.route(self.url + "api/pcn?*", lambda r: r.fulfill(json=data))
+        self.page.goto(self.url + "#map=1.32154,103.867642,15")
+        expect(self.page.get_by_role("link", name="URA cycling")).to_be_visible()
+        self.page.get_by_role("button", name="Park connectors").click()
+        status = self.page.get_by_label("Status",exact=True)
+        status.select_option(label="Unverified")
+        self.expect_map_color(lambda rgb: min(rgb)>200)
+        status.select_option(label="Planned")
+        self.page.keyboard.press("Escape")
+        self.expect_map_color(lambda rgb: rgb[0]>rgb[1]+90)
+        self.page.mouse.click(640,360)
+        dialog = self.page.get_by_role("dialog")
+        expect(dialog).to_contain_text("Bridge under construction")
+        expect(dialog.get_by_role("link",name="Project evidence")).to_have_attribute("href",review["url"])
+        self.assertEqual([], self.unexpected)
+
     def test_connector(self):
         prefix = self.url + "proxy/3000/"
         self.page.route(

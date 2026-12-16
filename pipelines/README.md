@@ -80,3 +80,7 @@ For this demo, warn at 30 days from source access and withhold features at 90 da
 ## Verification on 16 December 2026
 
 Local execution and Airflow 3.1.8 DAG test run `manual__2026-12-16T05:02:46.303953+00:00` returned version `1c672d4c1fa0432c4d9b70c88fffc7687796bd38ec5eb182a6640a3065fb3778`. Of 15,425 source features, 2,765 were connectors, 357 prohibited cycling and 19 had unknown cycling status. After a checksum rejection with Airflow stopped, both full and simplified reads still returned 2,765 connectors. The synthetic replay test also supplies matching fixture hashes to exercise parser rejection and transaction rollback on malformed geometry.
+
+## Reviewed sections
+
+Reapply publication.sql before publishing to add the nullable review column. The CLI and Airflow read [sections.json](sections.json) for each supplied Loop or Master Plan snapshot. This separate file pins original dataset hashes and OBJECTIDs. Its applicable entries participate in the publication hash. A mismatch, missing representative ID, duplicate assignment or invalid status rejects the transaction. Reassess entries against new source versions and check for newer announcements before changing the digest. See the [review record](../docs/research/pcn-status-sources.md#section-review). The original files, classifications, geometry and permissions are unchanged.

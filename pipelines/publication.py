@@ -64,6 +64,7 @@ def publish(
     *,
     plan=None,
     definitions=URA,
+    reviews=(),
 ):
     features = validate(db, data, definition, "tracks_v1")
     references = []
@@ -106,6 +107,8 @@ def publish(
                 )
         identity["plan"] = definitions
         identity["reconciliation"] = "exact_plan_v1"
+    if reviews:
+        identity["sectionReviews"] = reviews
     version = sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
     paths = [f for f in features if f["properties"]["PARK_TYPE"] == "Park Connector"]
     if not paths:
@@ -184,12 +187,53 @@ def publish(
                     )
             if plan:
                 reconcile_plan(db, version)
+            for review in reviews:
+                apply_review(db, version, identity, review)
         db.execute(
             "insert into pcn_active(version) values (%s) "
             "on conflict (singleton) do update set version = excluded.version",
             (version,),
         )
     return version
+
+
+def apply_review(db, version, identity, review):
+    from urllib.parse import urlsplit
+
+    dataset = review["dataset"]
+    if dataset == "loop":
+        source = identity.get("supplement")
+    elif dataset == "connectors":
+        source = identity.get("plan", {}).get("connectors")
+    else:
+        raise ValueError("Expected Loop or PCN")
+    url = urlsplit(review["url"])
+    if (
+        not source
+        or source["sha256"] != review["sha256"]
+        or review["status"] not in ("existing", "planned")
+        or not review["ids"]
+        or not review["title"]
+        or not review["note"]
+        or url.scheme != "https"
+        or url.hostname
+        not in ("pcn.nparks.gov.sg", "www.nparks.gov.sg", "www.ura.gov.sg")
+        or date.fromisoformat(review["checked"])
+        > db.execute("select current_date").fetchone()[0]
+    ):
+        raise ValueError("Invalid or mismatched section evidence")
+    for oid in review["ids"]:
+        if type(oid) is not int or not 0 < oid < 2**31:
+            raise ValueError("Invalid section ID")
+        key = -oid if dataset == "loop" else PLAN["connectors"][0] + oid
+        changed = db.execute(
+            """update pcn_segments set review=%s
+            where version=%s and id=%s and review is null
+              and (id<0 or path_type='PCN')""",
+            (Jsonb(review), version, key),
+        )
+        if changed.rowcount != 1:
+            raise ValueError("Missing or repeated reviewed section")
 
 
 def reconcile_plan(db, version):
@@ -236,11 +280,18 @@ def publish_file(path, loop_path=None, connector_path=None, cycling_path=None):
             "connectors": Path(connector_path).read_bytes(),
             "cycling": Path(cycling_path).read_bytes(),
         }
+    reviews = [
+        r
+        for r in json.loads((HERE / "sections.json").read_text())
+        if (r["dataset"] == "loop" and loop_path)
+        or (r["dataset"] == "connectors" and plan)
+    ]
     with psycopg.connect() as db:
         return publish(
             db,
             Path(path).read_bytes(),
             plan=plan,
+            reviews=reviews,
             loops=Path(loop_path).read_bytes() if loop_path else None,
         )
 

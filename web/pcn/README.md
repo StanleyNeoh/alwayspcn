@@ -7,11 +7,13 @@
 5. Open **Park connectors**. Hide the paths, set 50% opacity, choose **Above labels**, and show them again. Switch between Light and Dark. Classic OSM has labels baked into raster tiles, so order is unavailable there. The layer remains registered when hidden.
 6. Reload while Airflow is stopped. Inspect the same connector. In the network panel, look for a relative GET to `api/pcn?bbox=west,south,east,north`. The request stays within Singapore bounds, and simplification scales with viewport span. Geometry is checked again on settled map movement, style changes and once per minute while enabled and visible. PostGIS decides freshness. Stale paths carry a warning. Expired or unavailable data clears paths and segment details. Missing database configuration or publication returns HTTP 503 and leaves map controls available.
 
-For the two-source publication append `#map=1.384694,103.878417,16` to the proxy root and select the central blue line. Expect Punggol Park Connector, North Eastern Riverine Loop and unknown walking and cycling permissions. The Park connectors panel distinguishes green Tracks from blue indicative Loop segments. Old versioned links retain their map view but require a new selection after publication changes.
+For a reviewed publication append `#map=1.384694,103.878417,16` to the proxy root and select the central line. Expect Punggol Park Connector, the 2010 opening statement and a Project evidence link. Walking and cycling permissions remain unknown. Green indicates Tracks or reviewed existing sections. Blue indicates other Loop segments. Old versioned links retain their map view but require a new selection after publication changes.
 
 For the four-source publication open `#map=1.437632,103.698232,16` and select the orange line. Expect URA PCN with unknown status. Open **Park connectors** and scroll to toggle each category independently. Existing and planned cycling, Round Island Route and Rail Corridor start hidden. A versioned segment link enables its category. The browser receives all categories for the requested viewport, including hidden ones.
 
 In **Park connectors**, use **Status** to switch between Existing, Planned, Unverified, Conflicting and Default. Toggle individual sources for a custom selection. Test Conflicting at `#map=1.336402,103.943704,16`. Selecting the line shows both URA source IDs. [Status limits and overlap measurements](../../docs/research/pcn-status-sources.md) explain why an existing connector may have sections visible only in the default view.
+
+For the four-source view, choose **Existing PCN** for the reviewed sections in Punggol and at Yishun Dam (`#map=1.4236247,103.8604442,17`). Choose **Planned PCN** at `#map=1.3294748,103.863538,17` for the Kallang PIE crossing. These two filters isolate reviewed sections only. Select a line and open **Project evidence** for the official account. Other lines can overlap a reviewed section in the broader views.
 
 ## Local database access
 

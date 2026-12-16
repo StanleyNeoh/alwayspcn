@@ -1,6 +1,21 @@
 import type { LinePlugin } from "../mapping/contract";
 
 import type { DatasetPlugin } from "../shell";
+const reviewed = [
+  {
+    id: "existing",
+    label: "Reviewed PCN · existing",
+    color: "#00794f",
+    visible: true,
+  },
+  {
+    id: "planned",
+    label: "Reviewed PCN · planned",
+    color: "#bd296c",
+    visible: true,
+  },
+];
+
 const planGroups = [
   {
     id: "CONFLICT",
@@ -58,6 +73,24 @@ export const pcn: DatasetPlugin<LinePlugin> = {
           !["fresh", "stale", "expired"].includes(m.freshness)
         )
           throw Error();
+        const sections = reviewed.filter((group) =>
+          m.sectionReviews?.some(
+            (r: { status: string }) => r.status === group.id,
+          ),
+        );
+        for (const feature of features) {
+          const props = feature.properties;
+          const review = props.review;
+          if (!review) continue;
+          feature.properties = {
+            ...props,
+            source: review.status,
+            name: review.title,
+            note: review.note,
+            checked: review.checked,
+            url: review.url,
+          };
+        }
         return {
           version: m.version,
           data: { type: "FeatureCollection", features },
@@ -71,16 +104,23 @@ export const pcn: DatasetPlugin<LinePlugin> = {
                 options: [
                   {
                     label: "Existing",
-                    ids: ["", "EXISTING"],
+                    ids: ["", "EXISTING", "existing"],
                     detail:
-                      "NParks mapped tracks and URA existing cycling paths. Current access unverified.",
+                      "Reviewed connectors, NParks mapped tracks and URA existing cycling paths. Current access unverified.",
                   },
                   {
                     label: "Planned",
-                    ids: ["PLANNED"],
+                    ids: ["PLANNED", "planned"],
                     detail:
-                      "URA planned cycling paths only. The connector plan does not specify status.",
+                      "Reviewed PCN projects and URA planned cycling paths.",
                   },
+                  ...sections.map((group) => ({
+                    label:
+                      group.id === "existing" ? "Existing PCN" : "Planned PCN",
+                    ids: [group.id],
+                    detail:
+                      "Reviewed sections only. Coverage is partial. Select a line for evidence.",
+                  })),
                   {
                     label: "Unverified",
                     ids: ["loop", "PCN", "RIR", "RAIL CORRIDOR"],
@@ -95,7 +135,7 @@ export const pcn: DatasetPlugin<LinePlugin> = {
                   },
                   {
                     label: "Default",
-                    ids: ["", "loop", "PCN"],
+                    ids: ["", "loop", "PCN", "existing", "planned"],
                     detail:
                       "NParks tracks and loops with URA connector alignments.",
                   },
@@ -103,6 +143,7 @@ export const pcn: DatasetPlugin<LinePlugin> = {
               }
             : undefined,
           groups: [
+            ...sections,
             ...(m.supplement
               ? [
                   {
@@ -123,6 +164,17 @@ export const pcn: DatasetPlugin<LinePlugin> = {
         };
       },
       describe(properties) {
+        if (properties.source === "existing" || properties.source === "planned")
+          return {
+            title: properties.name || "Park connector",
+            detail:
+              (properties.source === "existing" ? "Existing" : "Planned") +
+              " · " +
+              properties.note +
+              " Access unverified. Checked " +
+              properties.checked,
+            evidence: { label: "Project evidence", url: properties.url || "" },
+          };
         if (properties.source === "CONFLICT")
           return {
             title: "Conflicting status",

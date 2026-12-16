@@ -33,6 +33,9 @@ export function mountLines(
   let pending = new URLSearchParams(location.hash.slice(1)).get(plugin.id);
   const linkToSegment = document.createElement("a");
   linkToSegment.target = "_blank";
+  const citation = document.createElement("a");
+  citation.target = "_blank";
+  citation.rel = "noopener noreferrer";
   const evidence = document.createElement("p");
   const trigger = document.createElement("button");
   trigger.className = "line-trigger";
@@ -103,6 +106,7 @@ export function mountLines(
     heading.textContent = "";
     details.textContent = "";
     linkToSegment.remove();
+    citation.remove();
     controls.hidden = false;
   }
   info.append(legend, heading, details, controls, evidence);
@@ -294,7 +298,11 @@ export function mountLines(
     if (!current || current.freshness === "expired") return;
     const feature = current.data.features.find((f) => f.id === fid);
     if (!feature?.properties) return;
-    const { title, detail } = plugin.describe(feature.properties);
+    const {
+      title,
+      detail,
+      evidence: reference,
+    } = plugin.describe(feature.properties);
     linkToSegment.href =
       mapLink(map, point) + "&" + plugin.id + "=" + current.version + "." + fid;
     linkToSegment.textContent = "Segment link";
@@ -303,6 +311,12 @@ export function mountLines(
     heading.textContent = title;
     details.textContent = detail;
     details.after(linkToSegment);
+    citation.remove();
+    if (reference && reference.url.startsWith("https://")) {
+      citation.href = reference.url;
+      citation.textContent = reference.label;
+      linkToSegment.before(citation);
+    }
     controls.hidden = true;
     selected = feature.id;
     highlight();

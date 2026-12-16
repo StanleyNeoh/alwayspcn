@@ -1,0 +1,43 @@
+[
+  {
+    "dataset": "loop",
+    "sha256": "83c1838bea9ee355d2ba52c2060eb185612dd0e2e3fdb113aff9cdd6e5c27efd",
+    "ids": [
+      77956,
+      77979,
+      77980,
+      78343,
+      78516
+    ],
+    "status": "existing",
+    "title": "Punggol Park Connector",
+    "note": "NParks reports the Gerald Drive to Punggol Promenade corridor opened in 2010. Loop geometry is indicative.",
+    "url": "https://pcn.nparks.gov.sg/explore-park-connectors/punggol-pc/",
+    "checked": "2026-12-16"
+  },
+  {
+    "dataset": "connectors",
+    "sha256": "a5f050e7ff2714aaf1a1531888ac549d087a8b4f7c708fda0af4f8d310292fc8",
+    "ids": [
+      3904
+    ],
+    "status": "existing",
+    "title": "Yishun Avenue 1 Park Connector",
+    "note": "NParks reports the Yishun Dam crossing opened on 8 February 2026. URA alignment is indicative.",
+    "url": "https://www.nparks.gov.sg/portals/annualreport/chapters/transforming-singapore-into-a-city-in-nature/",
+    "checked": "2026-12-16"
+  },
+  {
+    "dataset": "connectors",
+    "sha256": "a5f050e7ff2714aaf1a1531888ac549d087a8b4f7c708fda0af4f8d310292fc8",
+    "ids": [
+      4846,
+      4158
+    ],
+    "status": "planned",
+    "title": "Kallang River \u00b7 PIE crossing",
+    "note": "URA describes a bridge under construction with a 2027 target. Indicative corridor only. Do not assume it is open.",
+    "url": "https://www.ura.gov.sg/land-planning/shaping-our-city/identity-corridors/kallang-river/",
+    "checked": "2026-12-16"
+  }
+]
