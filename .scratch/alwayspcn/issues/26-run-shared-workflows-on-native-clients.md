@@ -20,3 +20,5 @@ Launch development builds on Android and iOS using shared plugin contracts and t
 ## Comments
 
 Native development projects, parity fixtures and both Hermes bundles are available. See native/README.md. Remains open for actual Android and iOS launch, renderer, gestures, installed sign-in and device checks. No hardware or signing setup available here.
+
+16 December 2026 · Both Singapore Hermes bundles exported and 20 native tests passed. Installed app, gestures, rendering and sign-in need Android and iOS devices. See [release evidence](../../../docs/research/release.md).

@@ -1,0 +1,21 @@
+8e049f29ac2bed3159b069bfc22c5c7ed8337517a0ef341bf8621e222262baeb 601621 681539
+3 12324.888 677386
+12 6940.741 385957
+16 282.001 12926
+from to mode shortest_m pushed_m riding_m pushed_m prefer_pcn_m
+jurong bay walking 15424 0 15424 0 16002
+punggol woodlands walking 16891 0 16891 0 20328
+bedok changi walking 11272 0 11272 0 11282
+tampines sentosa walking Error: Move End within 250 m of an eligible path.
+west waterway walking 4116 0 4116 0 4116
+tuas orchard walking 26971 0 26971 0 30213
+bukit bugis walking 16438 0 16438 0 16654
+kallang bay walking 4362 0 4362 0 4362
+jurong bay cycling 16209 7636 20386 796 16732
+punggol woodlands cycling 17053 7514 18556 470 18042
+bedok changi cycling Error: Move End within 250 m of an eligible path.
+tampines sentosa cycling Error: Move End within 250 m of an eligible path.
+west waterway cycling 4293 230 4367 76 4293
+tuas orchard cycling 29643 20147 34477 7211 33480
+bukit bugis cycling 17872 12803 22022 1749 19037
+kallang bay cycling 5525 1068 5848 97 5525

@@ -1,5 +1,7 @@
 # Local routing trials
 
+For arbitrary pins, see [Singapore planning](../../docs/prototype/README.md#choose-two-points-in-singapore) and the [engineering checks](../../docs/research/singapore.md). The examples below use earlier publications.
+
 See the [northeast comparison](../../docs/prototype/README.md#northeast-review--ticket-32) for the expanded trial and separate publication setup.
 
 Search for **Lornie trial endpoint**, select the local result and choose

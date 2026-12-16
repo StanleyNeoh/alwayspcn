@@ -1,3 +1,5 @@
+For the independent OSM walking and cycling graph, see [Singapore planning](national.md). The following pipeline publishes map layers and earlier trial sections.
+
 # Publish NParks Tracks
 
 Use the [reviewed sample](../docs/research/catalogue.md) from [NParks Tracks](https://data.gov.sg/datasets/d_306cc1018cb733346681883ee6d73054/view), accessed 16 December 2026 under the [Singapore Open Data Licence 1.0](https://data.gov.sg/open-data-licence). Keep the original GeoJSON bytes. A new download can differ. Review rights, schema and coverage before changing the hash and access date in [the operational definition](tracks.json). This manual local trial accepts only the reviewed file. No provider polling or automated rights verification.

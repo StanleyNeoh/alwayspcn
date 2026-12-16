@@ -49,20 +49,33 @@ def probes(path):
         order = keys.argsort()
         offsets = np.r_[0, np.flatnonzero(np.diff(keys[order])) + 1]
         rows, cols = divmod(keys[order[offsets]], len(xy))
-        for pcn in (0, 1):
+        for pcn, riding in (
+            [(0, 0), (1, 0), (0, 1), (1, 1)] if mode == "cycling" else [(0, 0), (1, 0)]
+        ):
             costs = links[:, 2] * np.where(flags & 16, 1 - pcn / 2, 1)
+            if riding:
+                costs *= np.where(flags & 32, 250 / 80, 1)
             minima = np.minimum.reduceat(np.r_[costs[f], costs[r]][order], offsets)
             matrix = csr_matrix((minima, (rows, cols)), shape=(len(xy), len(xy)))
             for name, start, end in pairs:
                 expected = dijkstra(matrix, directed=True, indices=start)[end]
                 if not np.isfinite(expected):
                     raise ValueError(f"{name} disconnected for {mode}")
-                yield dict(name=name, mode=mode, start=start, end=end,
-                           pcn=pcn, expected=float(expected))
+                yield dict(
+                    name=name,
+                    mode=mode,
+                    start=start,
+                    end=end,
+                    riding=riding,
+                    pcn=pcn,
+                    expected=float(expected),
+                )
 
 
 path = Path(sys.argv[1])
 subprocess.run(
     ["bun", Path(__file__).with_suffix(".ts"), path],
-    input=json.dumps(list(probes(path))), text=True, check=True,
+    input=json.dumps(list(probes(path))),
+    text=True,
+    check=True,
 )

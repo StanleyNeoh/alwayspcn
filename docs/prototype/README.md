@@ -1,3 +1,35 @@
+# Choose two points in Singapore
+
+[Desktop preview](singapore-desktop.png) · [Phone preview](singapore-mobile.png) · [Coverage and test results](../research/singapore.md)
+
+Refresh **/proxy/3002/**, including the trailing slash. Choose **Plan route**. Tap the map once for the start and again for the destination, then **Calculate route**. You can also search for a place and choose **Directions**. Select a stop to move it, swap the endpoints or add waypoints. On a phone, collapse the panel to reach more of the map and restore it to edit.
+
+Choose **Cycling** to see where you may need to walk your bike. **Prefer riding** starts on for new cycling trips. Turn it off and choose **Neutral** for shortest distance. **Prefer PCN** can add distance to follow more marked connectors. The PCN percentages come from OSM, independently of the optional NParks and URA layers.
+
+The first local calculation downloads about 11 MB compressed. Subsequent calculations can reuse the graph. **Calculate on server** sends the stops and preferences when you calculate. This choice persists until switched off.
+
+Check the distance from each pin to the mapped path. The planner leaves that part of the journey to you. Move any named stop without a path within 250 m. Barriers, access rights and closures need separate checks. This private trial offers planning only.
+
+## Restart on the VPS
+
+From the repository root with Bun and the web dependencies installed, keep the existing read-only map database settings for overlays. The prepared graph is local to this checkout. To recreate it from the [pinned input](../../pipelines/national.md), run these two commands once with the path to that file.
+
+```sh
+mkdir -p .temp/singapore
+uv run pipelines/national.py "$OSM_FILE" .temp/singapore > .temp/singapore/next && mv .temp/singapore/next .temp/singapore/version
+```
+
+Launch from the root with the prepared graph.
+
+```sh
+export APCN_GRAPH_DIRECTORY="$PWD/.temp/singapore"
+export ALWAYSPCN_PUBLIC_GRAPH="$(cat "$APCN_GRAPH_DIRECTORY/version")"
+export ALWAYSPCN_PUBLIC_AREA=singapore
+(cd web && PORT=3002 bun run dev)
+```
+
+For the earlier trials below, restart with their own publication settings and unset `ALWAYSPCN_PUBLIC_AREA`. Unset `ALWAYSPCN_PUBLIC_GRAPH` too for database-backed sections. Port 3003 is optional for the [historical audit](../research/components.md#inspect-the-networks).
+
 # West Sengkang to Punggol
 
 [Desktop preview](riverbank-desktop.png) · [Mobile preview](riverbank-mobile.png) · [Junction review and rebuild](../research/sengkang.md#private-riverbank-experiment)

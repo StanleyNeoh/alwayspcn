@@ -60,3 +60,7 @@ The integration run exercised the web interface in Chromium. Android and iOS col
 The integrated desktop and phone [previews](../prototype/README.md#try-the-lornie-route) show a simulated fix at the start of the trial. At 1280, 390 and 320 CSS pixels the code-server checks saw a 656 m route and one POST only after deliberate server opt-in. The observed graph contained a 23 cm reversal. A regression test checks both directions for a false turn instruction. This check leaves the source and graph unchanged.
 
 A separate replay of the synthetic recovery drill restored a 28,496-byte archive in 0.509 s for pg_restore. Stale, expired and unavailable alarms each fired in the local console, and the probe recovered. The isolated administration browser test passed. Repeating the catalogue fixtures and pgRouting checks used no production providers or live data changes.
+
+## Singapore planning follow-up · 16 December 2026
+
+[Planning checks and limitations](singapore.md) cover the new private publication. The repeat isolated restore took 0.974 seconds for pg_restore. Documents and the publication snapshot matched. Stale remained visible with an alert, expired was hidden with an alert, and unavailable raised an alert before recovery. This synthetic drill used no production credentials. Both Expo Hermes exports completed with the private digest. The Linux VPS has no attached Android or iOS device, installed sign-in evidence or field battery measurements. Tickets 26, 30 and 31 remain open. Release stays on hold.

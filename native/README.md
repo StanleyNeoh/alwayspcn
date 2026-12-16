@@ -2,6 +2,8 @@
 
 The Expo development client targets Android and iOS. MapLibre Native and the Google SDK require a custom binary. The admin console stays on web.
 
+For [Singapore planning](../docs/prototype/README.md#choose-two-points-in-singapore), build with `EXPO_PUBLIC_AREA=singapore` and `EXPO_PUBLIC_GRAPH` equal to the server publication digest. Use an approved device API origin. Verify two map taps, Directions, changing modes, dismount sections, stop offsets, distant points and consent on each OS. No navigation in this trial.
+
 ## Run locally
 
 Use Node 22 or 24 and Bun. Confirm `node --version` works before invoking Expo. With the Bun fallback alone the export process lingered after writing artifacts. Install dependencies in both projects. Use an HTTPS origin reachable by the device for the existing application server, including any proxy prefix and a trailing slash. The proxy must forward WebSocket upgrades for plugin availability. Follow [the web account setup](../web/accounts.md) and publish the [Lornie trial](../web/routing/README.md) before testing the corresponding workflows. Without an API origin, only the basemap and local landmarks can be used independently.
@@ -25,7 +27,7 @@ Register Android package `sg.alwayspcn.app` and the signing certificate fingerpr
 
 ## Contracts
 
-The configured workspace and dataset plugins live in App.tsx. The shell checks the shared catalogue, platform, dependencies, dataset declarations and access flags before connecting contributions through DatasetPlugin. Mapping owns MapLibre, Sketch and place actions. Routing uses the same graph decoder and solver as web, with Expo SHA-256. Stop coordinates stay local unless a user saves them or enables server calculation explicitly. A pending flag survives process loss without recording stops. Revoking permission returns the planner to local execution. Server failure never silently switches modes. Local planning stores the public NParks graph in the device cache, subject to OS eviction. A network failure before the response permits reuse after a fresh digest, schema and expiry check. Rejection or invalid data clears the cache. Map links share only centre and zoom via the device share sheet. Tile requests can disclose the area viewed.
+The configured workspace and dataset plugins live in App.tsx. The shell checks the shared catalogue, platform, dependencies, dataset declarations and access flags before connecting contributions through DatasetPlugin. Mapping owns MapLibre, Sketch and place actions. Routing uses the same graph decoder and solver as web, with Expo SHA-256. Stop coordinates stay local unless a user saves them or enables server calculation explicitly. A pending flag survives process loss without recording stops. Revoking permission returns the planner to local execution. Server failure never silently switches modes. Local planning stores the selected public graph in the device cache, subject to OS eviction. A network failure before the response permits reuse after a fresh digest, schema and expiry check. Rejection or invalid data clears the cache. Map links share only centre and zoom via the device share sheet. Tile requests can disclose the area viewed.
 
 ## Evidence and open checks
 

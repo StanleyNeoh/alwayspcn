@@ -20,3 +20,5 @@ Produce a release decision supported by client parity and operational recovery e
 ## Comments
 
 The isolated recovery rehearsal succeeded and the release decision is hold. See docs/research/release.md for restoration evidence, simulated alerts, unresolved operational checks and the rollback procedure. Pending ticket 30, device parity, real provider checks and explicit release clearance.
+
+16 December 2026 · The repeated recovery drill restored matching documents and publication state in 0.974 seconds of pg_restore time. Device evidence, provider verification and launch authorization remain pending. See [release evidence](../../../docs/research/release.md).

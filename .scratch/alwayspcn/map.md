@@ -6,7 +6,7 @@ This is a provisional backlog. Reassess scope and sequencing after the first run
 
 ## Current checkpoint
 
-The owner approved proceeding through the remaining tickets. [33 · Connected northeast](issues/33-connected-northeast.md) adds a [private planning trial](../../docs/research/connected.md) alongside the separate section trials. The [wider audit](../../docs/research/components.md) supports offline comparison across twenty networks. The [private riverbank experiment](../../docs/research/sengkang.md) tests a single junction correction. Public launch, islandwide routing and native field sign-off remain gated.
+The [Singapore planner](../../docs/prototype/README.md) now accepts arbitrary map pins across the connected network. See the [coverage and test results](../../docs/research/singapore.md). Physical device and field verification remain open under 26 and 30. Ticket 31 holds public release.
 
 ## What to review first
 
@@ -109,3 +109,10 @@ Use the first open, unclaimed issue whose blockers are resolved. Claim it before
 - [36 · Replay Routing](issues/36-offline-routing.md) — Single-leg fallback now matches all 80 sampled reference scores and rejects disconnected trips.
 - [37 · Trace the Sengkang gap](issues/37-sengkang.md) — An incident construction spur blocked two Punggol PC segments at their shared endpoint.
 - [38 · Test the riverbank junction](issues/38-riverbank.md) — The [private trial](../../docs/prototype/README.md) connects 52.219 km while excluding the closed spur.
+- [39 · National graph](issues/39-national-ingest.md) — The pinned OSM build keeps the largest connected network per mode.
+- [40 · Arbitrary stops](issues/40-national-solver.md) — All 30 reference scores matched.
+- [41 · Map planner](issues/41-point-planner.md) — Both clients offer map selection and search Directions.
+- [42 · Delivery](issues/42-delivery.md) — The compressed graph takes 11,012,997 bytes.
+- [43 · Prefer riding](issues/43-riding.md) — The Jurong East bicycle example drops from 7,636 m pushing to 796 m at the cost of a longer journey.
+- [44 · Planner controls](issues/44-controls.md) — Both planner browser scenarios and 53 mapping browser tests passed.
+- [45 · Unreachable stops](issues/45-endpoint-errors.md) — Local errors and validated server responses name the failed stop.
