@@ -115,6 +115,7 @@ def publish(
     if not paths:
         raise ValueError("No park connectors")
     metadata = {
+        "sourceBytes": len(data),
         **identity,
         "version": version,
         "lineage": {
@@ -195,11 +196,20 @@ def publish(
             "on conflict (singleton) do update set version = excluded.version",
             (version,),
         )
+        record_check(db, "pcn_paths", version)
         if urgent:
             from pipelines.refresh import refresh
 
             refresh(db)
     return version
+
+
+def record_check(db, dataset, version):
+    db.execute(
+        """insert into dataset_checks(dataset,version) values (%s,%s)
+           on conflict(dataset,version) do update set checked=clock_timestamp()""",
+        (dataset, version),
+    )
 
 
 def apply_review(db, version, identity, review):

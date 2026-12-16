@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
+  <title>AlwaysPCN · Administration</title>
+  <style>
+    body {
+      margin: 0;
+      background: #f3f7f6;
+      color: #153636;
+      font:
+        15px/1.55 system-ui,
+        sans-serif;
+      overflow-wrap: anywhere;
+    }
+    header,
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 1.4rem;
+      flex-wrap: wrap;
+    }
+    header {
+      padding: 16px 4%;
+      background: #123e3e;
+      color: white;
+    }
+    header a {
+      color: white;
+    }
+    header b {
+      margin-right: auto;
+    }
+    a {
+      color: #006859;
+      text-underline-offset: 4px;
+    }
+    main {
+      max-width: 1240px;
+      margin: auto;
+      padding: 1rem 4%;
+    }
+    h1,
+    h2 {
+      letter-spacing: -0.035em;
+    }
+    section {
+      display: grid;
+      grid-template-columns: minmax(245px, 28%) minmax(0, 1fr);
+      gap: 2rem;
+      align-items: start;
+    }
+    input {
+      box-sizing: border-box;
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #a1b9b5;
+      border-radius: 6px;
+      font: inherit;
+    }
+    aside a {
+      display: block;
+      padding: 14px;
+      text-decoration: none;
+      border-bottom: 1px solid #ccdcda;
+    }
+    aside a:hover,
+    aside [aria-current] {
+      background: #d7eee8;
+      box-shadow: inset 4px 0 #007a64;
+    }
+    small {
+      display: block;
+      color: #446463;
+    }
+    article {
+      background: white;
+      padding: 0 5% 24px;
+      border-radius: 10px;
+    }
+    nav {
+      margin: 20px 0;
+      border-bottom: 1px solid #ccdcda;
+    }
+    nav a {
+      padding-bottom: 10px;
+      text-decoration: none;
+    }
+    nav [aria-current] {
+      box-shadow: inset 0 -3px #007a64;
+      font-weight: bold;
+    }
+    dl {
+      display: grid;
+      grid-template-columns: 30% 1fr;
+    }
+    dt,
+    dd {
+      padding: 6px 0;
+      margin: 0;
+      border-bottom: 1px solid #edf3f2;
+    }
+    dt {
+      color: #446463;
+      padding-right: 10px;
+    }
+    figure {
+      margin: 0;
+      padding: 20px;
+      background: #fff4df;
+    }
+    svg {
+      width: 100%;
+      max-width: 430px;
+      display: block;
+    }
+    @media (max-width: 760px) {
+      section {
+        display: block;
+      }
+      aside {
+        max-height: 220px;
+        overflow: auto;
+      }
+      article {
+        padding-top: 4px;
+        margin-top: 16px;
+      }
+      nav,
+      header {
+        gap: 12px;
+      }
+    }
+  </style>
+  <header>
+    <b>AlwaysPCN / Admin</b><a href="./admin">Datasets</a
+    ><a href="?view=Sources">Sources</a><a href="./#plugins">Plugins</a
+    ><span id="airflow">Airflow unavailable</span><a href="./">Map</a>
+  </header>
+  <main>Loading publications…</main>
+  <template id="gap">
+    <figure>
+      <strong>Alexandra · Unverified connection</strong>
+      <svg
+        viewBox="0 0 400 80"
+        role="img"
+        aria-label="Unverified 13.565 metre gap between a connector and a footway, schematic"
+      >
+        <path
+          d="M0 68L68 34H122 M278 34H335L400 58"
+          stroke="#006859"
+          stroke-width="5"
+          fill="none"
+        />
+        <path
+          d="M122 34H278"
+          stroke="#a54410"
+          stroke-width="4"
+          stroke-dasharray="9 6"
+        />
+        <text x="200" y="24" text-anchor="middle">13.565 m</text>
+      </svg>
+      <figcaption>
+        Research schematic only. Excluded from routing. The selected network has
+        no shared node on this footway.
+        <a href="https://www.openstreetmap.org/way/161136214">Connector</a> and
+        <a href="https://www.openstreetmap.org/way/546406719">footway</a> ©
+        <a href="https://www.openstreetmap.org/copyright"
+          >OpenStreetMap contributors</a
+        >.
+      </figcaption>
+    </figure>
+  </template>
+  <script type="module">
+    const main = document.querySelector("main");
+    const params = new URLSearchParams(location.search);
+    const view = params.get("view") || "Overview";
+    function node(tag, label) {
+      const el = document.createElement(tag);
+      if (label != null) el.textContent = label;
+      return el;
+    }
+    function link(label, url, current = false) {
+      const a = node("a", label);
+      a.href = url;
+      if (current) a.setAttribute("aria-current", "page");
+      return a;
+    }
+    function route(row, view = "Overview") {
+      return (
+        "?" +
+        new URLSearchParams({
+          dataset: row.dataset,
+          version: row.version,
+          view,
+        })
+      );
+    }
+    function details(values) {
+      const dl = node("dl");
+      for (const [key, value] of Object.entries(values)) {
+        if (value == null) continue;
+        const dd = node("dd");
+        dd.append(Array.isArray(value) ? value.join(", ") : value);
+        dl.append(node("dt", key.replace(/([a-z])([A-Z])/g, "$1 $2")), dd);
+      }
+      return dl;
+    }
+    function sourceList(article, row) {
+      for (const s of row.sources) {
+        article.append(
+          node("h3", s.attribution),
+          details({
+            Adapter: s.processor,
+            Endpoint: s.url && link(s.url, s.url),
+            "Source access": s.accessed,
+            Connectivity: "Reviewed file · no live probe",
+            Licence: s.licenceUrl ? link(s.licence, s.licenceUrl) : s.licence,
+            Uses: s.uses,
+            SHA256: s.sha256,
+          }),
+        );
+      }
+    }
+    function render({ versions, airflow }) {
+      if (airflow)
+        document
+          .querySelector("#airflow")
+          .replaceChildren(link("Airflow ↗", airflow));
+      const sources = view === "Sources";
+      main.replaceChildren(node("h1", sources ? "Sources" : "Datasets"));
+      if (!versions.length) {
+        main.append("No publications yet.");
+        return;
+      }
+      const active = versions.filter((v) => v.active);
+      const row = sources
+        ? active.find((v) => v.dataset === "pcn_paths")
+        : (versions.find(
+            (v) =>
+              v.dataset === params.get("dataset") &&
+              v.version === params.get("version"),
+          ) ?? active[0]);
+      if (!row) {
+        main.append("No active publication.");
+        return;
+      }
+      const layout = node("section"),
+        aside = node("aside"),
+        article = node("article");
+      main.append(layout);
+      layout.append(aside, article);
+      const search = node("input");
+      search.type = "search";
+      search.placeholder = "Search datasets";
+      search.setAttribute("aria-label", search.placeholder);
+      if (!sources) aside.append(search);
+      for (const v of active) {
+        if (sources && !v.sources.length) continue;
+        const a = link(v.dataset, route(v), v.dataset === row.dataset);
+        a.append(node("small", v.freshness + " · " + v.version.slice(0, 10)));
+        aside.append(a);
+      }
+      search.oninput = () => {
+        for (const a of aside.querySelectorAll("a"))
+          a.style.display = a.textContent
+            .toLowerCase()
+            .includes(search.value.toLowerCase())
+            ? ""
+            : "none";
+      };
+      article.append(
+        node("h2", row.dataset),
+        node("strong", row.active ? "Active" : "Retained"),
+        node("small", row.version),
+      );
+      if (sources) {
+        sourceList(article, row);
+        return;
+      }
+      const nav = node("nav");
+      article.append(nav);
+      for (const name of ["Overview", "Lineage", "Preview", "Versions"]) {
+        if (name === "Preview" && !row.preview.length) continue;
+        nav.append(link(name, route(row, name), name === view));
+      }
+      if (view === "Versions") {
+        for (const v of versions.filter((v) => v.dataset === row.dataset))
+          article.append(
+            node("p", v.active ? "Active" : "Retained"),
+            link(v.version, route(v)),
+            node("small", v.published || "Publication date unknown"),
+          );
+      } else if (view === "Lineage") {
+        article.append(
+          node("h3", "Declared inputs"),
+          details(row.dependencies),
+          node("h3", "Actual inputs"),
+        );
+        for (const [dataset, version] of Object.entries(row.inputs)) {
+          const parent = versions.find(
+            (v) => v.dataset === dataset && v.version === version,
+          );
+          const p = node("p");
+          p.append(
+            parent
+              ? link(dataset + " " + version, route(parent))
+              : dataset + " " + version,
+          );
+          article.append(p);
+        }
+        sourceList(article, row);
+        article.append(node("h3", "Used by"));
+        const children = versions.filter(
+          (v) => v.inputs[row.dataset] === row.version,
+        );
+        if (!children.length) article.append("No recorded consumers.");
+        for (const v of children)
+          article.append(
+            node("p"),
+            link(v.dataset + " " + v.version, route(v, "Lineage")),
+          );
+      } else if (view === "Preview") {
+        for (const sample of row.preview) article.append(details(sample));
+        sourceList(article, row);
+      } else {
+        article.append(
+          details({
+            Freshness: row.freshness,
+            "Latest successful check": row.checked || "Not recorded",
+            "Last change": row.published || "Not recorded",
+            "Source access": row.accessed,
+            Policy: row.policy,
+            "Next refresh": "Manual",
+            Schema: row.schema,
+            Processor: row.processor,
+            Validation: row.validation,
+            [row.sources.length ? "Tracks input bytes" : "Payload bytes"]:
+              row.bytes,
+          }),
+        );
+        article.append(node("h3", "Quality evidence"), details(row.evidence));
+        if (row.dataset === "pcn_paths")
+          article.append(
+            document.querySelector("#gap").content.cloneNode(true),
+          );
+        sourceList(article, row);
+      }
+    }
+    try {
+      const response = await fetch("./api/admin/datasets");
+      if (!response.ok) throw Error();
+      render(await response.json());
+    } catch {
+      main.textContent =
+        "Cannot load publications. Check your admin session and registry connection.";
+    }
+  </script>
+</html>

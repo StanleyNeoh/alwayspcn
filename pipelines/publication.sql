@@ -108,3 +108,15 @@ create or replace function routing_graph() returns jsonb language sql stable as 
   from routing_versions join routing_active using(version)
   where current_date < expires
 $$;
+
+-- Successful local validations do not advance upstream access or publication dates.
+create table if not exists dataset_checks (
+  dataset text,
+  version text,
+  checked timestamptz not null default clock_timestamp(),
+  primary key(dataset, version)
+);
+alter table pcn_assessments add column if not exists published_at timestamptz;
+alter table pcn_assessments alter column published_at set default now();
+alter table routing_versions add column if not exists published_at timestamptz;
+alter table routing_versions alter column published_at set default now();
