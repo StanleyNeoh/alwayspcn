@@ -13,7 +13,7 @@ export const mapping: WorkspacePlugin<MapContribution> = {
   name: "Mapping",
   version: "0.1.0",
   permissions: ["location"],
-  mount(surface, { locate, panel, subscribe }) {
+  mount(surface, { locate, panel, subscribe, preferences }) {
     surface.className = "mapping";
     surface.innerHTML = `
       <div class="map"></div>
@@ -64,14 +64,28 @@ export const mapping: WorkspacePlugin<MapContribution> = {
     const alert = surface.querySelector<HTMLElement>("[role=alert]")!;
     const styles = surface.querySelector<HTMLSelectElement>("select")!;
     const credit = surface.querySelector<HTMLElement>(".credit span")!;
-    styles.onchange = () => {
+    function applyStyle() {
       alert.textContent = "";
       credit.hidden = styles.value === "classic";
       map.setStyle(
         styles.value === "classic" ? classic : streets(styles.value === "dark"),
         { diff: false },
       );
+    }
+    styles.onchange = () => {
+      applyStyle();
+      preferences.save({ style: styles.value });
     };
+    const stop = preferences.onRestore(({ style }) => {
+      if (
+        typeof style === "string" &&
+        ["light", "dark", "classic"].includes(style) &&
+        styles.value !== style
+      ) {
+        styles.value = style;
+        applyStyle();
+      }
+    });
     map.on("error", () => {
       alert.textContent =
         "Map tiles unavailable. Try another map style or reload.";
@@ -128,13 +142,14 @@ export const mapping: WorkspacePlugin<MapContribution> = {
       }
     };
     mountPlaces(surface, map, panel);
-    const cleanup = subscribe((plugin) =>
+    const cleanup = subscribe((plugin, trigger, settings) =>
       "open" in plugin
-        ? mountTool(surface, map, panel, plugin)
-        : mountLines(surface, map, panel, plugin),
+        ? mountTool(trigger, map, panel, plugin)
+        : mountLines(surface, map, panel, plugin, trigger, settings),
     );
     return () => {
       active = false;
+      stop();
       cleanup();
       pin?.remove();
       map.remove();

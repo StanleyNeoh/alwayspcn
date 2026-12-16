@@ -1,3 +1,4 @@
+import type { Preferences } from "../shell";
 import { mapLink } from "./view";
 import type {
   ExpressionSpecification,
@@ -13,6 +14,8 @@ export function mountLines(
   map: MapLibreMap,
   panel: Panel,
   plugin: LinePlugin,
+  trigger: HTMLButtonElement,
+  preferences: Preferences,
 ) {
   const id = "overlay-" + plugin.id;
   const credit = document.createElement("span");
@@ -37,10 +40,10 @@ export function mountLines(
   citation.target = "_blank";
   citation.rel = "noopener noreferrer";
   const evidence = document.createElement("p");
-  const trigger = document.createElement("button");
+
   trigger.className = "line-trigger";
   trigger.textContent = plugin.name;
-  surface.append(trigger);
+
   const legend = document.createElement("strong");
   const groups = document.createElement("div");
   groups.className = "line-groups";
@@ -56,6 +59,29 @@ export function mountLines(
   controls.firstElementChild!.after(groups);
   const [visible, opacity] = controls.querySelectorAll("input");
   const order = controls.querySelector("select")!;
+  function restore({
+    visible: show,
+    order: position,
+    opacity: amount,
+    groups: stored,
+  }: Record<string, unknown>) {
+    if (typeof show === "boolean") visible.checked = show;
+    if (position === "above" || position === "below") order.value = position;
+    if (typeof amount === "number" && amount >= 0 && amount <= 100)
+      opacity.valueAsNumber = amount;
+    controls.querySelector("span")!.textContent = opacity.value + "%";
+    if (stored && typeof stored === "object")
+      for (const [key, value] of Object.entries(stored))
+        if (typeof value === "boolean") choices.set(key, value);
+  }
+  controls.addEventListener("change", () =>
+    preferences.save({
+      visible: visible.checked,
+      order: order.value,
+      opacity: opacity.valueAsNumber,
+      groups: Object.fromEntries(choices),
+    }),
+  );
   function before() {
     const labels = map
       .getStyle()
@@ -327,11 +353,26 @@ export function mountLines(
     if (current) render(current);
     refresh();
   });
+  function apply(settings: Record<string, unknown>) {
+    restore(settings);
+    if (!visible.checked) {
+      request?.abort();
+      render(null);
+    } else if (map.getStyle()?.layers?.length) {
+      if (map.getLayer(id)) {
+        map.setPaintProperty(id, "line-opacity", opacity.valueAsNumber / 100);
+        map.moveLayer(id, before());
+      }
+      refresh();
+    }
+  }
+  const stop = preferences.onRestore(apply);
   const timer = setInterval(refresh, 60000);
 
   const move = map.on("moveend", refresh);
-  if (map.getStyle()?.layers?.length) refresh();
+  apply(preferences.read());
   return () => {
+    stop();
     click.unsubscribe();
     move.unsubscribe();
     style.unsubscribe();

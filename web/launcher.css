@@ -59,3 +59,10 @@
   background: #e6f7ee;
   color: var(--forest);
 }
+.library .overflow:not(:empty),
+.library > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}

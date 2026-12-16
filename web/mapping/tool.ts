@@ -3,15 +3,14 @@ import type { Panel } from "../panel";
 import type { MapTool, Point } from "./contract";
 
 export function mountTool(
-  surface: HTMLElement,
+  trigger: HTMLButtonElement,
   map: Map,
   panel: Panel,
   tool: MapTool,
 ) {
-  const trigger = document.createElement("button");
   trigger.className = "map-tool";
   trigger.textContent = tool.name;
-  surface.append(trigger);
+
   let opened = false;
   trigger.onclick = () => {
     const content = document.createElement("section");
