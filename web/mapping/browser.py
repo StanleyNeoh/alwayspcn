@@ -48,7 +48,7 @@ class GuestMap(unittest.TestCase):
         if url.startswith(self.url + "api/pcn?"):
             return route.fulfill(json=self.connector())
         if url.partition("?")[0] in {
-            self.url + path for path in ("", "guest.css", "guest.js", "tiles.worker.js")
+            self.url + path for path in ("", "api/session", "guest.css", "guest.js", "tiles.worker.js")
         }:
             return route.continue_()
         if url == "https://tiles.openfreemap.org/planet":
@@ -74,6 +74,61 @@ class GuestMap(unittest.TestCase):
             )
         self.unexpected.append(url)
         route.abort()
+
+    def test_cancel_sign_in(self):
+        self.page.goto(self.url)
+        style = self.page.get_by_label("Map style")
+        style.select_option("dark")
+        account = self.page.get_by_role("button", name="Account", exact=True)
+        account.click(timeout=2500)
+        expect(self.page.get_by_role("dialog")).to_contain_text("Google")
+        self.page.get_by_role("button", name="Cancel").click()
+        expect(style).to_have_value("dark")
+        expect(account).to_be_focused()
+        self.assertEqual([], self.unexpected)
+
+    def test_sign_in_preserves_active_map(self):
+        session = {"account": None, "google": True}
+        self.page.route(self.url + "api/session", lambda r: r.fulfill(json=session))
+
+        def login(route):
+            session["account"] = {"id": "new-account", "admin": False}
+            route.fulfill(json={"url": self.url + "auth-return"})
+
+        self.page.route(self.url + "api/auth/sign-in/social", login)
+        self.page.goto(self.url)
+        style = self.page.get_by_label("Map style")
+        expect(style).to_have_value("light")
+        style.select_option("dark")
+        trigger = self.page.get_by_role("button", name="Account", exact=True)
+        trigger.click()
+        self.page.get_by_role("button", name="Sign in with Google").click()
+        expect(self.page.get_by_role("dialog")).not_to_be_visible()
+        expect(style).to_have_value("dark")
+        trigger.click()
+        expect(self.page.get_by_role("dialog")).to_contain_text("new-account")
+        self.assertEqual([], self.unexpected)
+
+    def test_logout_shared_device(self):
+        session = {"account": {"id": "first-person", "admin": False}, "google": True}
+        self.page.route(self.url + "api/session", lambda r: r.fulfill(json=session))
+
+        def logout(route):
+            session["account"] = None
+            route.fulfill(json={"success": True})
+
+        self.page.route(self.url + "api/auth/sign-out", logout)
+        self.page.goto(self.url)
+        self.page.get_by_label("Map style").select_option("dark")
+        trigger = self.page.get_by_role("button", name="Account", exact=True)
+        trigger.click()
+        expect(self.page.get_by_role("dialog")).to_contain_text("first-person")
+        self.page.get_by_role("button", name="Log out").click()
+        expect(self.page.get_by_label("Map style")).to_have_value("light")
+        trigger.click()
+        expect(self.page.get_by_role("dialog")).to_contain_text("Sign in with Google")
+        expect(self.page.locator("body")).not_to_contain_text("first-person")
+        self.assertEqual([], self.unexpected)
 
     def test_publication_transition(self):
         data = self.connector()

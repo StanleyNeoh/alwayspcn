@@ -1,0 +1,118 @@
+import { test, expect } from "bun:test";
+import { Database } from "bun:sqlite";
+import { betterAuth } from "better-auth";
+import { createSessions } from "./auth";
+
+const origin = "https://example.org";
+const options = {
+  baseURL: origin + "/proxy/3000/api/auth",
+  secret: crypto.randomUUID(),
+  database: new Database(":memory:"),
+  emailAndPassword: { enabled: true },
+  session: { expiresIn: 2, disableSessionRefresh: true },
+};
+const sessions = await createSessions(options, []);
+function request(path: string, cookie = "") {
+  return new Request(origin + path, { headers: { cookie } });
+}
+test("guests cannot open account links or access admin APIs", async () => {
+  for (const path of ["/account", "/api/admin"]) {
+    const response = await sessions.protect(
+      request(path),
+      path === "/account" ? "account" : "admin",
+      () => Response.json("private"),
+    );
+    expect(response.status).toBe(401);
+  }
+});
+
+async function signIn() {
+  const response = await betterAuth(options).api.signUpEmail({
+    body: {
+      email: crypto.randomUUID() + "@example.org",
+      name: "Test",
+      password: crypto.randomUUID(),
+    },
+    asResponse: true,
+  });
+  expect(response.status).toBe(200);
+  const cookie = response.headers.getSetCookie()[0]!;
+  expect(cookie).toContain("HttpOnly");
+  expect(cookie).toContain("Secure");
+  return cookie.split(";")[0];
+}
+
+test("a valid account needs explicit admin privileges and logout revokes its cookie", async () => {
+  const cookie = await signIn();
+  const req = request("/api/session", cookie);
+  const session = await sessions.handle(req);
+  const { account } = await session.json();
+  expect(account.admin).toBeFalse();
+  const page = () => new Response("ok");
+  expect((await sessions.protect(req, "admin", page)).status).toBe(403);
+  const privileged = await createSessions(options, [account.id]);
+  expect((await privileged.protect(req, "admin", page)).status).toBe(200);
+  const logout = (origin: string) =>
+    sessions.handle(
+      new Request("http://localhost/api/auth/sign-out", {
+        method: "POST",
+        headers: { origin, cookie, "content-type": "application/json" },
+        body: "{}",
+      }),
+    );
+  expect((await logout("https://other.example")).status).toBe(403);
+  expect((await sessions.protect(req, "account", page)).status).toBe(200);
+  expect((await logout(origin)).status).toBe(200);
+  expect(await sessions.account(req)).toBeNull();
+});
+
+test("Google uses proxy callback and cancellation leaves guest access", async () => {
+  const google = await createSessions(
+    {
+      ...options,
+      socialProviders: {
+        google: { clientId: "fixture", clientSecret: "fixture" },
+      },
+    },
+    [],
+  );
+  const response = await google.handle(
+    new Request("http://localhost/api/auth/sign-in/social", {
+      method: "POST",
+      headers: { origin, "content-type": "application/json" },
+      body: JSON.stringify({
+        provider: "google",
+        callbackURL: origin + "/proxy/3000/done",
+        errorCallbackURL: origin + "/proxy/3000/done",
+        disableRedirect: true,
+      }),
+    }),
+  );
+  expect(response.status).toBe(200);
+  const url = new URL((await response.json()).url);
+  expect(url.hostname).toBe("accounts.google.com");
+  expect(url.searchParams.get("redirect_uri")).toBe(
+    options.baseURL + "/callback/google",
+  );
+  const state = url.searchParams.get("state");
+  const cookie = response.headers
+    .getSetCookie()
+    .map((s) => s.split(";")[0])
+    .join("; ");
+  const cancelled = request(
+    "/api/auth/callback/google?error=access_denied&state=" + state,
+    cookie,
+  );
+  const redirect = await google.handle(cancelled);
+  expect(redirect.headers.get("location")).toStartWith(
+    origin + "/proxy/3000/done",
+  );
+  expect(await google.account(cancelled)).toBeNull();
+});
+
+test("expired sessions return to guest access", async () => {
+  const req = request("/api/session", await signIn());
+  expect(await sessions.account(req)).not.toBeNull();
+  await Bun.sleep(2100);
+  expect(await sessions.account(req)).toBeNull();
+});

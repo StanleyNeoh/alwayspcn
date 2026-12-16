@@ -1,3 +1,4 @@
+import { sessions } from "./sessions";
 import { handlers } from "./handlers";
 const build = await Bun.build({
   entrypoints: ["guest.ts", ...new Bun.Glob("*/*.worker.ts").scanSync(".")],
@@ -19,6 +20,22 @@ const server = Bun.serve({
   port: Number(process.env.PORT ?? 3000),
   fetch(request) {
     const url = new URL(request.url);
+    if (
+      url.pathname === "/api/session" ||
+      url.pathname.startsWith("/api/auth/")
+    )
+      return sessions.handle(request);
+    if (url.pathname === "/auth-return")
+      return new Response(
+        "<!doctype html><title>AlwaysPCN</title>Return to your map.<script>window.close()</script>",
+        {
+          headers: { "Content-Type": "text/html", "Cache-Control": "no-store" },
+        },
+      );
+    if (url.pathname === "/account" || url.pathname === "/api/account")
+      return sessions.protect(request, "account", (user) =>
+        Response.json(user),
+      );
     const handler = handlers.find((h) => url.pathname === "/api/" + h.id);
     if (handler)
       return request.method === "GET"

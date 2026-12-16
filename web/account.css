@@ -1,0 +1,57 @@
+.account-trigger,
+.account-menu {
+  color: #123c33;
+  background: white;
+  border: none;
+  border-radius: 16px;
+  font:
+    600 15px/1.5 Manrope,
+    sans-serif;
+  box-shadow:
+    0 2px 5px #123c3326,
+    0 6px 18px #123c3329;
+}
+.account-trigger {
+  position: absolute;
+  top: calc(clamp(14px, 2vw, 26px) + 64px + env(safe-area-inset-top));
+  right: calc(clamp(14px, 2vw, 26px) + env(safe-area-inset-right));
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.account-trigger.signed-in {
+  color: white;
+  background: #004e40;
+}
+.account-menu {
+  padding: 22px;
+  width: min(300px, 75vw);
+  overflow-wrap: anywhere;
+}
+.account-menu h2 {
+  margin: 0;
+}
+.account-menu::backdrop {
+  background: #123c3344;
+}
+.account-menu button {
+  padding: 10px;
+  color: inherit;
+  background: white;
+  font: inherit;
+  border: none;
+  border-radius: 12px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.account-menu .action {
+  color: white;
+  background: #004e40;
+}
+@media (max-width: 390px) {
+  .mapping .find-place {
+    max-width: calc(100vw - 88px);
+  }
+}
