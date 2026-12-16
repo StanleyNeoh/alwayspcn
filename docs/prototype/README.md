@@ -1,5 +1,9 @@
 # Try the guest map
 
+[Desktop overview](connectors.png) · [Search](search.png) · [Kallang inspection](kallang.png) · [Phone inspection](kallang-phone.png) · [Phone controls](controls-phone.png)
+
+For the connector layer, [publish the reviewed NParks snapshot](../../pipelines/README.md) and [configure a read-only connection](../../web/pcn/README.md). PostGIS serves the published version independently of Airflow. Without a database, the map and search still work and the layer reports that it is unavailable.
+
 Run from the repository root with Bun 1.4.5. Open [the local workspace](http://127.0.0.1:3000/) in a WebGL 2 browser. Restart after editing the source.
 
 ```sh
@@ -14,20 +18,24 @@ This [local trial](../research/gate.md) uses MapLibre GL JS. Light and Dark are 
 
 Use **Map style** in the top right to choose **Light**, **Dark** or **Classic OSM**. The map keeps your location marker, zoom and orientation when switching. A fresh page opens in Light. Zoom in for street names and paths. Neither simplified style shows every map feature.
 
-## Walkthrough
+## Review tickets 07–09
 
-1. Open as a guest. Singapore should fill the screen immediately. Drag to pan and try pinch, wheel or the zoom buttons. Check the scale and linked credit at the bottom.
-2. Tab to the map. Use arrow keys to pan and Shift with left or right to rotate. Press the compass to bring north back to the top.
-3. Select **Locate me** to request a single position. A denial leaves the map usable. If you grant access, a blue dot marks the position and the map zooms in. Nearby tile requests can reveal the area to the provider.
-4. Repeat at phone width. Check how comfortably you can reach each control and whether any labels or controls obscure your view.
+1. Open **Search places** and type **Kallang**. Select **Kallang Riverside Park** from the 16 approximate local landmarks. Try the place link. Browser Back or Escape closes the inspector and restores the earlier view.
+2. To try a wider search, enter a public landmark such as **Gardens by the Bay** and press **Search Photon**. Only this explicit action sends the text to the public Photon demo. Avoid private addresses and precise coordinates. Filter by source to compare the groups.
+3. In a fresh tab, go to `/proxy/3000/#map=1.32154,103.867642,15` on the code-server host. Click the green path in the centre. The selected Kallang Park Connector segment turns blue. Check its reported access, source, licence, version and date. Try the segment link. These are indicative paths, with no verification of connectivity or live closures.
+4. Close the inspector and select **Park connectors**. Adjust opacity, move the paths above or below labels and toggle visibility. Switch map styles. Classic OSM embeds labels in the image, so label order is only adjustable on Light and Dark.
+5. At phone width, try collapsing, expanding and restoring the sheet. Check that the map credits remain readable.
 
-[Owner review is pending](../../.scratch/alwayspcn/issues/06-prototype-the-guest-map-as-a-plugin.md). The desktop and phone previews use Chromium at 1280 × 800 and 390 × 844. Physical devices remain untested.
+These previews use the live PostGIS publication and Chromium through an authenticated code-server proxy with Airflow stopped. The phone previews use 390 × 844 and 320 × 568 viewports. Physical devices remain untested.
 
-![Desktop map of Singapore with controls on the lower right](desktop.png)
+![Selected Kallang Park Connector with publication details](kallang.png)
 
-![Phone map of central Singapore with visible attribution](phone.png)
+![Kallang inspection on a phone](kallang-phone.png)
+![Layer visibility, opacity and order on a narrow phone](controls-phone.png)
 
-![Dark map on a phone](dark.png)
+## Earlier guest map review
+
+[Desktop](desktop.png) · [Phone](phone.png) · [Dark style](dark.png)
 
 ## Repeatable checks
 
@@ -35,8 +43,9 @@ From `web/`, with Bun dependencies installed, use uv and Python 3.11 or newer. O
 
 ```sh
 bunx tsc
+bun test
 uvx --from playwright==1.66.0 playwright install chromium --only-shell
 uv run mapping/browser.py
 ```
 
-The browser suite runs an isolated server on a random loopback port. It intercepts tile requests with synthetic images and exercises location with simulated permissions. It requires no account, routing graph, API or Airflow. The [replacement test](../../web/mapping/browser.py) registers a notebook through [the same interface](../../web/shell.ts) as [the guest entry point](../../web/guest.ts), checks permission scope and closes the workspace.
+The live Kallang HTTP test is skipped without a configured database. The browser suite runs an isolated server on a random loopback port. It intercepts tile requests with synthetic images and exercises location with simulated permissions. It requires no account, routing graph, API or Airflow. The [replacement test](../../web/mapping/browser.py) registers a notebook through [the same interface](../../web/shell.ts) as [the guest entry point](../../web/guest.ts), checks permission scope and closes the workspace.
