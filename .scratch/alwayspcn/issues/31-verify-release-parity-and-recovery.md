@@ -18,3 +18,5 @@ Produce a release decision supported by client parity and operational recovery e
 - [ ] Document unresolved issues, measured outcomes and deployment and rollback instructions. Require explicit resolution of release blockers before launch.
 
 ## Comments
+
+The isolated recovery rehearsal succeeded and the release decision is hold. See docs/research/release.md for restoration evidence, simulated alerts, unresolved operational checks and the rollback procedure. Pending ticket 30, device parity, real provider checks and explicit release clearance.

@@ -101,3 +101,4 @@ Use the first open, unclaimed issue whose blockers are resolved. Claim it before
 - [29 · Reroute after sustained deviation](issues/29-reroute-after-sustained-deviation.md) — Rerouting requires three accurate off-route fixes spanning eight seconds or a verified withdrawal.
 - [26 · Run shared workflows on native clients](issues/26-run-shared-workflows-on-native-clients.md) — Native development projects, parity fixtures and both Hermes bundles are available.
 - [30 · Field-test native background guidance](issues/30-field-test-native-background-guidance.md) — Prepared the native guidance adapters and field protocol in native/README.md.
+- [31 · Verify release parity and recovery](issues/31-verify-release-parity-and-recovery.md) — The isolated recovery rehearsal succeeded and the release decision is hold.
