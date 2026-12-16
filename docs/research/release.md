@@ -41,3 +41,20 @@ The [drill](recovery.sh) creates two random databases, seeds one with the admin 
 Record the previous compatible build, configuration and publication IDs. Verify backups and rehearse migrations in staging. Apply the [publication schema and validated inputs](../../pipelines/README.md), configure restricted readers and [admin access](../../web/admin/README.md), then start one [web instance](../../web/accounts.md) for account migrations. Verify HTTPS proxy prefix, callback, WebSocket forwarding, guest map, credit links, auth boundaries, saved data and explicit routing consent. Check metrics and alert delivery before expanding traffic. Stage web first and gate native distribution separately on signed builds and device evidence.
 
 On regression halt rollout, pause native distribution and suspend affected plugins. Return traffic to the recorded compatible build and configuration after checking schema and client compatibility. For incompatible data changes freeze writes and follow storage recovery above. Recheck installed native clients as well as web before reopening. Record rollback outcome and remaining impact.
+
+## Client verification matrix
+
+The integration run exercised the web interface in Chromium. Android and iOS columns describe shared fixtures and build artifacts. Every device row still needs an observed result in the [native field protocol](../../native/README.md).
+
+| Workflow | Web | Android | iOS |
+| --- | --- | --- | --- |
+| Guest plugin activation and suspension | Browser and API | Android manifest fixture | iOS manifest fixture |
+| Mapping, PCN and Directions | Search, replacement, credits, cancellation and revocation | Action eligibility fixture, renderer pending | Action eligibility fixture, renderer pending |
+| Saved data and authorization | Simulated identities, logout and denied access, isolated database restore | Token and logout fixtures, installed consent pending | Token and logout fixtures, installed consent pending |
+| Local and server planning | Published Lornie graph, code-server proxy and opt-in POST | Shared consent and cache fixtures | Shared consent and cache fixtures |
+| GPS, instructions and recovery | Simulated foreground fixes, offline state, voice and closures | Simulated lifecycle and shared route replays | Simulated lifecycle and shared route replays |
+| Background and power | Foreground only | Notification, locked screen and energy pending | Location indicator, locked screen and energy pending |
+
+The integrated desktop and phone [previews](../prototype/README.md#try-the-lornie-route) show a simulated fix at the start of the trial. At 1280, 390 and 320 CSS pixels the code-server checks saw a 656 m route and one POST only after deliberate server opt-in. The observed graph contained a 23 cm reversal. A regression test checks both directions for a false turn instruction. This check leaves the source and graph unchanged.
+
+A separate replay of the synthetic recovery drill restored a 28,496-byte archive in 0.509 s for pg_restore. Stale, expired and unavailable alarms each fired in the local console, and the probe recovered. The isolated administration browser test passed. Repeating the catalogue fixtures and pgRouting checks used no production providers or live data changes.
