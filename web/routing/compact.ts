@@ -1,3 +1,4 @@
+import { UnreachablePin } from "./unreachable";
 import type { Graph } from "./graph";
 import type { Request, Edge, project } from "./solve";
 type Point = Request["origin"];
@@ -43,11 +44,7 @@ export function compactNetwork(
         fraction = t;
       }
     }
-    if (best > 250)
-      throw failed(
-        Math.max(index, 1),
-        "Choose a point within 250 m of an eligible path.",
-      );
+    if (best > 250) throw new UnreachablePin(index, inputs.length - 1);
     if (fraction === 0 || fraction === 1) return links[record + fraction];
     const split = cuts.get(record) ?? [];
     const same = split.find((c) => c.t === fraction);
