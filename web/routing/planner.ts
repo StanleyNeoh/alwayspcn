@@ -170,12 +170,19 @@ export function planner(
     render(active === 0 ? points.length - 1 : 0);
   }
   preferences(content.querySelector(".preferences")!, weights, reset);
+  function routeWeights() {
+    const current = { ...weights };
+    if (singapore && mode.value === "walking") delete current.dismount;
+    return current;
+  }
   const saveProfile = document.createElement("button");
   saveProfile.textContent = "Save profile";
-  saveProfile.onclick = () => saved.save("Profile", "My profile", { weights });
+  saveProfile.onclick = () =>
+    saved.save("Profile", "My profile", { weights: routeWeights() });
   if (saved) content.querySelector(".preferences")!.append(saveProfile);
   const tolerance = content.querySelector<HTMLSelectElement>(".tolerance")!;
   tolerance.onchange = reset;
+  if (initial) mode.value = initial.mode;
   mode.onchange = reset;
   add.onclick = () => choose(-1);
   center.onclick = () => pick(map.center());
@@ -189,7 +196,41 @@ export function planner(
     tip.textContent = snapTip;
     const intro = content.querySelector("p")!;
     intro.textContent = pickTip;
-    intro.after(endpoints, content.querySelector(".edits")!);
+    content.classList.add("singapore");
+    const actions = mode.parentElement!;
+    calculate.classList.add("primary");
+    actions.append(calculate);
+    const presets = content.querySelector(".preferences .route-options")!;
+    intro.after(
+      endpoints, actions, recovery, cancel, result, presets,
+      content.querySelector(".edits")!, tip,
+    );
+    if (saved) tip.after(saveRoute);
+    const advanced = document.createElement("details");
+    advanced.innerHTML = "<summary>Adjust route preferences</summary>";
+    advanced.append(
+      content.querySelector(".preferences")!,
+      tolerance.parentElement!,
+    );
+    const serverLabel = server.parentElement!;
+    serverLabel.className = "check";
+    serverLabel.before(advanced);
+    const riding = document.createElement("div");
+    riding.innerHTML = `
+      <label class="check"><input type="checkbox" aria-describedby="ride-tip"> Prefer riding</label>
+      <small id="ride-tip">Favour paths where you can ride over sections where you must walk your bike.</small>`;
+    presets.after(riding);
+    const prefer = riding.querySelector("input")!;
+    prefer.checked = (weights.dismount ?? -1) < 0;
+    function syncRiding() {
+      riding.hidden = mode.value !== "cycling";
+      if (!riding.hidden) weights.dismount = prefer.checked ? -1 : 0;
+    }
+    syncRiding();
+    mode.onchange = prefer.onchange = () => {
+      syncRiding();
+      reset();
+    };
     mode.removeAttribute("autofocus");
     swap.onclick = () => {
       points.reverse();
@@ -225,13 +266,12 @@ export function planner(
   saveRoute.onclick = () =>
     saved.save("Route", "My route", {
       points,
-      weights,
+      weights: routeWeights(),
       mode: mode.value,
       tolerance: tolerance.value,
     });
   if (initial) {
     points.splice(0, points.length, ...initial.points);
-    mode.value = initial.mode;
     tolerance.value = initial.tolerance;
     map.fit(initial.points);
   }
@@ -261,7 +301,7 @@ export function planner(
         origin,
         waypoints,
         destination,
-        weights,
+        weights: routeWeights(),
         mode: mode.value as Mode,
       };
       const { graph, pinned, cached, routes } = await execute(
@@ -383,7 +423,7 @@ export function planner(
         );
       result.replaceChildren(comparison, selected, details, version);
       select(0);
-      result.scrollIntoView({ block: "nearest" });
+      result.scrollIntoView({ block: singapore ? "start" : "nearest" });
     } catch (error) {
       show(
         error instanceof Error

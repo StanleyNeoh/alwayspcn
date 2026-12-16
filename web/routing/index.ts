@@ -14,6 +14,8 @@ export const routing: DatasetPlugin<MapTool> = {
     if (saved)
       registerTrips(saved, (profile, route) => {
         weights = profile;
+        // Older saved profiles did not specify a riding preference.
+        if (singaporePlanner()) weights.dismount ??= 0;
         trip = route;
         launch();
       });
