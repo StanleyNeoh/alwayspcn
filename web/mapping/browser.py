@@ -130,6 +130,53 @@ class GuestMap(unittest.TestCase):
         self.page.wait_for_load_state("networkidle")
         self.assertFalse(any("/11/" in url for url in self.tiles))
 
+    def test_distinguish_photon_results_on_phone(self):
+        self.page.set_viewport_size({"width": 320, "height": 568})
+        name = "Gardens by the Bay"
+
+        def hit(kind, latitude, **address):
+            return {
+                "geometry": {"coordinates": [103.86, latitude]},
+                "properties": {
+                    "countrycode": "SG",
+                    "name": name,
+                    "postcode": "018593",
+                    "osm_value": kind,
+                    **address,
+                },
+            }
+
+        park = hit("park", 1.28, street="Marina Gardens Drive")
+        features = [
+            park,
+            park,
+            hit("bus_stop", 1.281, district="Marina South"),
+            hit("station", 1.282),
+            hit("station", 1.283),
+        ]
+        self.page.route(
+            "https://photon.komoot.io/api/**",
+            lambda r: r.fulfill(json={"features": features}),
+        )
+        self.page.goto(self.url)
+        self.page.get_by_role("button", name="Search places").click()
+        self.page.get_by_label("Filter by source").select_option(label="Photon")
+        self.page.get_by_role("searchbox").fill(name)
+        self.page.get_by_role("button", name="Search Photon").click()
+        hits = self.page.get_by_role("button", name=name)
+        expect(hits).to_have_count(4, timeout=2000)
+        expect(hits).to_contain_text([
+            "Park · Marina Gardens Drive · 018593",
+            "Bus stop · Marina South · 018593",
+            "Station · 018593 · 1.282, 103.86",
+            "Station · 018593 · 1.283, 103.86",
+        ])
+        dialog = self.page.get_by_role("dialog")
+        self.assertTrue(dialog.evaluate("el => el.scrollWidth <= el.clientWidth"))
+        self.page.get_by_role("button", name="1.283, 103.86").click()
+        expect(dialog).to_contain_text("1.283, 103.86")
+        self.assertEqual([], self.unexpected)
+
     def test_remote_selection(self):
         self.page.goto(self.url)
         self.page.set_default_timeout(2000)
@@ -164,7 +211,7 @@ class GuestMap(unittest.TestCase):
             )
         search.click()
         expect(self.page.get_by_role("button", name="Example")).to_have_count(2)
-        self.page.get_by_role("button", name="Example · East").click()
+        self.page.get_by_role("button", name="Example East").click()
         dialog = self.page.get_by_role("dialog")
         expect(dialog).to_contain_text("1.32, 103.81")
         expect(
