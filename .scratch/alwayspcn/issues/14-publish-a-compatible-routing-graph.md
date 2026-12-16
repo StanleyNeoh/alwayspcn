@@ -20,3 +20,5 @@ Generate a mode-aware graph and compatible attribute artifacts from permitted so
 ## Comments
 
 [Research gate 05](../../../docs/research/gate.md) holds graph publication. Before proceeding, document server and client rights for a single-source graph and verify a representative corridor for access and grade separation. Keep engine and delivery choices open until device trials.
+
+The [revised 05 decision](../../../docs/research/gate.md#revised-decision-for-14--16-december-2026) permits a bounded local trial. Limit graph input to the reviewed NParks section. Keep public routing and wider graph distribution on hold.
