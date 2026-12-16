@@ -283,6 +283,7 @@ export function mountLines(
     }
   }
   const click = map.on("click", (event) => {
+    if (surface.querySelector(".workspace-panel .map-sketch")) return;
     if (!map.getLayer(id) || !opacity.valueAsNumber) return;
     const { x, y } = event.point;
     const [hit] = map.queryRenderedFeatures(

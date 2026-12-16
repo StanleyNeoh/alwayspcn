@@ -115,6 +115,87 @@ class GuestMap(unittest.TestCase):
         expect(layer).to_be_visible()
         expect(style).to_have_value("dark")
         self.assertEqual([], self.unexpected)
+    def graph_fixture(self):
+        import hashlib
+        import json
+
+        calls = []
+        payload = json.dumps({
+            "schema": "routing.v1", "expires": "2099-01-01",
+            "nodes": {"a": [103.822176,1.340493],"b":[103.827931,1.341192]},
+            "edges": [{"from":"a","to":"b","metres":645,"modes":["walking","cycling"]}],
+            "source": {"attribution":"Test Tracks","sourceUrl":"https://example.org/",
+                       "accessed":"2026-12-16","licence":"Test licence","licenceUrl":"https://example.org/"},
+            "warning":"Trial only"
+        })
+        def download(route):
+            calls.append(route.request.url)
+            if len(calls)>1:
+                return route.abort()
+            route.fulfill(json={"version":hashlib.sha256(payload.encode()).hexdigest(),"payload":payload})
+        page = self.page
+        page.route("**/api/graph*",download)
+        return calls
+
+    def test_plan(self):
+        calls = self.graph_fixture()
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        page = self.page
+        page.goto(self.url)
+        page.get_by_role("button", name="Plan route").click(timeout=2000)
+        page.get_by_label("Travel mode").select_option("cycling")
+        page.get_by_text("Use Lornie example").click()
+        self.assertEqual(calls,[])
+        calculate = page.get_by_role("button",name="Calculate route")
+        calculate.click()
+        dialog = page.get_by_role("dialog")
+        expect(dialog).to_contain_text("645 m")
+        expect(dialog).to_contain_text("Trial only")
+        expect(dialog).to_contain_text("Test Tracks")
+        expect(page.get_by_label("Point 1",exact=True)).to_be_visible()
+        calculate.click()
+        expect(dialog).to_contain_text("Cached")
+        page.route("**/api/graph*", lambda r: r.fulfill(status=403))
+        calculate.click()
+        expect(dialog).to_contain_text("Graph unavailable", timeout=1000)
+        self.unexpected.remove(calls[0])
+        page.keyboard.press("Escape")
+        expect(page.get_by_label("Point 1",exact=True)).to_have_count(0)
+        self.assertEqual(self.unexpected,[])
+
+    def test_plan_without_maplibre(self):
+        self.graph_fixture()
+        script = subprocess.check_output(
+            ["bun", "build", "routing/index.ts", "--loader", ".css:text"]
+        )
+        self.page.route(
+            self.url + "guest.js*",
+            lambda r: r.fulfill(
+                content_type="application/javascript",
+                body=script + b"""
+                const tool = routing.contribute((params, signal) => fetch("./api/graph?" + params, {signal}));
+                const sketch = {
+                    center: () => [103.827931,1.341192],
+                    select: callback => window.pick = callback,
+                    draw: (points,line) => window.path = line || [],
+                    fit: points => window.bounds = points
+                };
+                window.closeTool = tool.open(document.querySelector("main"),sketch);
+                """,
+            ),
+        )
+        page = self.page
+        page.goto(self.url)
+        self.assertEqual(self.unexpected, [])
+        page.evaluate("pick([103.822176,1.340493])")
+        page.get_by_text("Use map centre").click()
+        page.get_by_text("Calculate route").click()
+        expect(page.get_by_role("main")).to_contain_text("645 m")
+        self.assertEqual(page.evaluate("window.path"), [[103.822176,1.340493],[103.827931,1.341192]])
+        self.assertEqual(page.evaluate("window.bounds"), page.evaluate("window.path"))
+        page.evaluate("closeTool()")
+        self.assertEqual(page.evaluate("window.path"), [])
+        self.assertEqual(self.unexpected, [])
 
     def test_cancel_sign_in(self):
         self.page.goto(self.url)

@@ -33,3 +33,17 @@ export interface LinePlugin {
     evidence?: { label: string; url: string };
   };
 }
+
+export type Point = [number, number];
+export interface Sketch {
+  select(listener: (point: Point) => void): void;
+  center(): Point;
+  draw(points: Point[], line?: Point[]): void;
+  fit(points: Point[]): void;
+}
+export interface MapTool {
+  id: string;
+  name: string;
+  open(content: HTMLElement, sketch: Sketch): () => void;
+}
+export type MapContribution = MapTool | LinePlugin;
