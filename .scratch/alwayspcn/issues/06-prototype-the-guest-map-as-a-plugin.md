@@ -1,7 +1,7 @@
 # 06: Prototype the guest map as a plugin
 
 Triage: ready-for-agent
-Status: open
+Status: claimed
 Type: implementation
 Blocked by: 05
 

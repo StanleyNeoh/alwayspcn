@@ -28,7 +28,7 @@ Use the first open, unclaimed issue whose blockers are resolved. Claim it before
 
 | Ticket | Blocked by | What it delivers |
 | --- | --- | --- |
-| [06 · Prototype the guest map as a plugin](issues/06-prototype-the-guest-map-as-a-plugin.md) | 05 | Launch a runnable responsive map through a registered Mapping Plugin so the owner can evaluate the first visible experience. |
+| [06 · Prototype the guest map as a plugin](issues/06-prototype-the-guest-map-as-a-plugin.md) | 05 | **Claimed** · Launch a runnable responsive map through a registered Mapping Plugin so the owner can evaluate the first visible experience. |
 | [07 · Find and inspect a place](issues/07-find-and-inspect-a-place.md) | 06 | Search from the map, select a result and inspect it in an accessible panel or sheet. |
 | [08 · Publish the first PCN dataset](issues/08-publish-the-first-pcn-dataset.md) | 05 | Run a permitted PCN source through ingestion and validation to a readable publication. |
 | [09 · Inspect published PCN paths on the map](issues/09-inspect-published-pcn-paths-on-the-map.md) | 06, 08 | Load published PCN geometry through a stock overlay plugin using public map and dataset capabilities. |
