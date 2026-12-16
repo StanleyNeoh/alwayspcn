@@ -22,6 +22,7 @@ export const mapping: WorkspacePlugin = {
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
           <path d="m2 8 10-5 10 5-10 5Z M2 12l10 5 10-5 M2 16l10 5 10-5"/>
         </svg>
+        <span>Map style</span>
         <select aria-label="Map style"><option value="light">Light</option>
           <option value="dark">Dark</option>
           <option value="classic">Classic OSM</option>

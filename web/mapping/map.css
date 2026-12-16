@@ -52,6 +52,14 @@
     box-shadow: var(--lift);
     border-radius: 16px;
   }
+  .styles span {
+    position: absolute;
+    left: 44px;
+    top: 6px;
+    font: 600 11px/14px Manrope, sans-serif;
+    color: #43685f;
+    pointer-events: none;
+  }
   .styles svg {
     position: absolute;
     left: 13px;
@@ -75,7 +83,8 @@
     font:
       700 14px Manrope,
       sans-serif;
-    padding: 0 36px 0 44px;
+    padding: 14px 36px 0 44px;
+    min-width: 138px;
     field-sizing: content;
     height: 50px;
     border: none;
@@ -179,7 +188,11 @@
     .styles svg {
       display: none;
     }
+    .styles span {
+      left: 12px;
+    }
     .styles select {
+      min-width: 110px;
       padding-left: 12px;
       font-size: 13px;
     }

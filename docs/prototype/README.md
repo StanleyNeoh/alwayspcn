@@ -12,7 +12,7 @@ With code-server on the same VPS, open `/proxy/3000/` under your signed-in code-
 
 This [local trial](../research/gate.md) uses MapLibre GL JS. Light and Dark are custom styles using [OpenFreeMap](https://openfreemap.org/) vector tiles, © [OpenMapTiles](https://openmaptiles.org/), data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Classic OSM uses [standard raster tiles](https://operations.osmfoundation.org/policies/tiles/). Each provider receives requests for the area you view. Availability varies. Use the public services for manual review only.
 
-Choose **Light**, **Dark** or **Classic OSM** at the top right. The map keeps your location marker, zoom and orientation when switching. A fresh page opens in Light. Zoom in for street names and paths. Neither simplified style shows every map feature.
+Use **Map style** in the top right to choose **Light**, **Dark** or **Classic OSM**. The map keeps your location marker, zoom and orientation when switching. A fresh page opens in Light. Zoom in for street names and paths. Neither simplified style shows every map feature.
 
 ## Walkthrough
 

@@ -43,7 +43,7 @@ class GuestMap(unittest.TestCase):
 
     def respond(self, route):
         url = route.request.url
-        if url in {
+        if url.partition("?")[0] in {
             self.url + path
             for path in ("", "guest.css", "guest.js", "tiles.worker.js")
         }:
@@ -127,7 +127,7 @@ class GuestMap(unittest.TestCase):
 
         def proxy(route):
             path = route.request.url.removeprefix(prefix)
-            requests.append(path)
+            requests.append(path.partition("?")[0])
             route.fulfill(response=route.fetch(url=self.url + path))
 
         self.page.route(prefix + "**", proxy)
@@ -136,8 +136,24 @@ class GuestMap(unittest.TestCase):
         for asset in ("guest.js", "guest.css", "tiles.worker.js"):
             self.assertIn(asset, requests)
         expect(self.page.get_by_role("button", name="Zoom in")).to_be_visible()
+        for width in (1280, 390, 320):
+            self.page.set_viewport_size({"width": width, "height": 640})
+            expect(self.page.get_by_text("Map style", exact=True)).to_be_in_viewport(ratio=1, timeout=1000)
+            selector = self.page.get_by_role("combobox", name="Map style")
+            expect(selector).to_be_in_viewport(ratio=1)
+            selector.click(trial=True, timeout=1500)
         self.assertTrue(self.tiles)
         self.assertEqual([], self.unexpected)
+
+    def test_upgrade_from_cached_guest_assets(self):
+        # Browsers may still have the previous unversioned bundle cached.
+        for asset in ("guest.js", "guest.css"):
+            self.page.route(self.url + asset, lambda r: r.fulfill(status=200, body=""))
+        response = self.page.goto(self.url)
+        expect(self.page.get_by_role("combobox", name="Map style")).to_be_in_viewport(
+            ratio=1, timeout=2000
+        )
+        self.assertIn("no-store", response.headers.get("cache-control", ""))
 
     def test_phone_controls(self):
         self.page.set_viewport_size({"width": 320, "height": 568})
@@ -174,7 +190,7 @@ class GuestMap(unittest.TestCase):
         # Exercise registration with a local plugin and no renderer.
         script = subprocess.check_output(["bun", "build", "shell.ts"])
         self.page.route(
-            self.url + "guest.js",
+            self.url + "guest.js*",
             lambda r: r.fulfill(
                 content_type="application/javascript",
                 body=script

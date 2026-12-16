@@ -4,8 +4,14 @@ const build = await Bun.build({
   minify: true,
 });
 if (!build.success) throw new AggregateError(build.logs);
-const files = new Map<string, Blob>([["/", Bun.file("index.html")]]);
-for (const file of build.outputs) files.set(file.path.slice(1), file);
+const files = new Map<string, Blob>();
+let html = await Bun.file("index.html").text();
+for (const file of build.outputs) {
+  files.set(file.path.slice(1), file);
+  // Keep relative URLs under the proxy prefix and bypass stale app bundles.
+  html = html.replaceAll(`"${file.path}"`, `"${file.path}?v=${file.hash}"`);
+}
+files.set("/", new Blob([html], { type: "text/html;charset=utf-8" }));
 
 const server = Bun.serve({
   hostname: "127.0.0.1",
@@ -13,7 +19,7 @@ const server = Bun.serve({
   fetch(request) {
     const file = files.get(new URL(request.url).pathname);
     return file
-      ? new Response(file)
+      ? new Response(file, { headers: { "Cache-Control": "no-store" } })
       : new Response("Not found", { status: 404 });
   },
 });

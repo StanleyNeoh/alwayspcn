@@ -19,10 +19,12 @@ Launch a runnable responsive map through a registered Mapping Plugin so the owne
 
 ## Comments
 
+Owner could not see the selector. Added a visible Map style label and versioned app assets. Verified on an authenticated code-server proxy at 320, 390 and 1280 px. The original issue was not reproducible in a fresh browser.
+
 The owner reported JavaScript failing through the code-server proxy. Root-relative URLs bypassed the proxy prefix. The browser regression now covers the script, stylesheet and map worker. Verified HTTP 200 for all three and a visible zoom control through an isolated authenticated code-server instance at `/proxy/3000/`.
 
 Owner confirmed the proxy works and requested a less cluttered default with a choice of styles. Mapping now offers Light, Dark and Classic OSM. Updated [previews](../../../docs/prototype/README.md) await review before later tickets.
 
 ## Answer
 
-[Launch instructions, walkthrough and live previews](../../../docs/prototype/README.md) cover the guest map on desktop and phone. The initial browser test failed on missing linked credit in an empty workspace. The registered Mapping Plugin now renders Singapore without Routing. Eight synthetic browser scenarios and TypeScript checks pass locally. CI runs the fixture checks independently of Airflow. Public tile availability remains variable.
+[Launch instructions, walkthrough and live previews](../../../docs/prototype/README.md) cover the guest map on desktop and phone. The initial browser test failed on missing linked credit in an empty workspace. The registered Mapping Plugin now renders Singapore without Routing. Nine synthetic browser scenarios and TypeScript checks pass locally. CI runs the fixture checks independently of Airflow. Public tile availability remains variable.
