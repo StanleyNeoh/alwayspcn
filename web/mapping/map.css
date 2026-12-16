@@ -340,7 +340,7 @@
     font-size: 13px;
     line-height: 1.65;
   }
-  .credit span:last-child:not(:empty)::before {
+  .credit span:not(:first-child):not(:empty)::before {
     content: " · ";
   }
   @media (max-width: 840px) {
@@ -354,10 +354,10 @@
       font-size: 10px;
       max-width: calc(100% - 18px);
     }
-    .credit span:last-child:not(:empty)::before {
+    .credit span:not(:first-child):not(:empty)::before {
       content: none;
     }
-    .credit span:last-child {
+    .credit span:not(:first-child) {
       display: block;
       text-align: right;
     }
@@ -419,4 +419,15 @@
   width: 26px;
   height: 26px;
   pointer-events: none;
+}
+
+.mapping .point-marker {
+  border: 2px solid white;
+  border-radius: 20px;
+  min-width: 25px;
+  height: 25px;
+  box-shadow: 0 1px 4px #122a444d;
+  cursor: pointer;
+  font: bold 12px Manrope, sans-serif;
+  color: white;
 }

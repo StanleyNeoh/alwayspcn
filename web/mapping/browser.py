@@ -13,6 +13,51 @@ from playwright.sync_api import sync_playwright, expect
 
 
 class GuestMap(unittest.TestCase):
+    def test_rainfall(self):
+        self.assertEqual(self.page.request.get(self.url+"api/rainfall").status, 403)
+        page = self.page
+        page.route(self.url+"api/session", lambda r: r.fulfill(json={"account":{"id":"member","admin":False},"google":True}))
+        page.on("dialog", lambda d: d.accept())
+        requests = []
+        def rainfall(route):
+            requests.append(route)
+            route.fulfill(json={"code":0, "accessed":1797382800000, "data":{
+                "stations":[{"id":str(i),"name":name,"location":{"longitude":103.833+i*.05,"latitude":1.336}}
+                            for i,name in enumerate(["Hill","Lake"])],
+                "readingType":"TB1 Rainfall 5 Minute Total F","readingUnit":"mm",
+                "readings":[{"timestamp":"2026-12-16T11:35:00+08:00","data":[{"stationId":"0","value":0}]}]}})
+        page.route("**/api/rainfall*", rainfall)
+        page.goto(self.url)
+        button = lambda name: page.get_by_role("button", name=name, exact=True)
+        button("Plugins").click()
+        button("Enable Weather").click(timeout=2500)
+        button("Rainfall").click(timeout=2000)
+        self.assertFalse(requests)
+        show = page.get_by_label("Show Rainfall")
+        show.check()
+        expect(button("Hill · 0 mm")).to_be_visible()
+        expect(button("Lake · No reading")).to_be_visible()
+        expect(page.get_by_role("dialog")).to_contain_text("11:35")
+        show.uncheck()
+        expect(button("Hill · 0 mm")).to_have_count(0)
+        page.route("**/api/rainfall*", lambda r: r.abort())
+        show.click()
+        expect(page.get_by_role("dialog")).to_contain_text("Unavailable")
+        expect(show).not_to_be_checked()
+        page.unroute("**/api/rainfall*")
+        page.route("**/api/rainfall*", rainfall)
+        show.check()
+        expect(button("Hill · 0 mm")).to_be_visible()
+        expect(page.get_by_role("link", name="NEA/MSS Rainfall")).to_be_visible()
+        button("Close panel").click()
+        button("Plugins").click()
+        button("Disable Weather").click()
+        expect(button("Hill · 0 mm")).to_have_count(0)
+        expect(page.get_by_role("link", name="NEA/MSS Rainfall")).to_have_count(0)
+        expect(button("Rainfall")).to_have_count(0)
+        expect(button("Plan route")).to_be_visible()
+        self.assertEqual([], self.unexpected)
+
     def test_stale_workspace(self):
         page = self.page
         page.add_init_script("window.WebSocket = class {constructor(){window.feed=this}}")

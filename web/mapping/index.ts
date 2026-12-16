@@ -1,3 +1,4 @@
+import { mountPoints } from "./points";
 import type { MapContribution } from "./contract";
 import { mountTool } from "./tool";
 import { mountLines } from "./lines";
@@ -64,6 +65,14 @@ export const mapping: WorkspacePlugin<MapContribution> = {
     const alert = surface.querySelector<HTMLElement>("[role=alert]")!;
     const styles = surface.querySelector<HTMLSelectElement>("select")!;
     const credit = surface.querySelector<HTMLElement>(".credit span")!;
+    const footer = surface.querySelector(".credit")!;
+    const size = new ResizeObserver(() => {
+      surface.style.setProperty(
+        "--credit-height",
+        footer.getBoundingClientRect().height + "px",
+      );
+    });
+    size.observe(footer);
     function applyStyle() {
       alert.textContent = "";
       credit.hidden = styles.value === "classic";
@@ -145,11 +154,14 @@ export const mapping: WorkspacePlugin<MapContribution> = {
     const cleanup = subscribe((plugin, trigger, settings) =>
       "open" in plugin
         ? mountTool(trigger, map, panel, plugin)
-        : mountLines(surface, map, panel, plugin, trigger, settings),
+        : "snapshot" in plugin
+          ? mountPoints(surface, map, panel, plugin, trigger, settings)
+          : mountLines(surface, map, panel, plugin, trigger, settings),
     );
     return () => {
       active = false;
       stop();
+      size.disconnect();
       cleanup();
       pin?.remove();
       map.remove();

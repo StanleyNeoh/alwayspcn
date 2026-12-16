@@ -1,3 +1,4 @@
+import { weather } from "./weather";
 import { routing } from "./routing";
 import { pcn } from "./pcn";
 import { openWorkspace } from "./shell";
@@ -8,5 +9,6 @@ launch(
   openWorkspace(document.querySelector("main")!, [mapping], "mapping", [
     pcn,
     routing,
+    weather,
   ]),
 );
