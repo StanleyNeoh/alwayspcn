@@ -38,7 +38,7 @@ export type Point = [number, number];
 export interface Sketch {
   select(listener: (point: Point) => void): void;
   center(): Point;
-  draw(points: Point[], line?: Point[]): void;
+  draw(points: Point[], line?: Point[], highlights?: Point[][]): void;
   fit(points: Point[]): void;
 }
 export interface MapTool {
