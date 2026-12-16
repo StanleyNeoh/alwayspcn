@@ -13,6 +13,44 @@ from playwright.sync_api import sync_playwright, expect
 
 
 class GuestMap(unittest.TestCase):
+    def test_voice(self):
+        self.graph_fixture()
+        page = self.page
+        page.set_viewport_size({"width": 320, "height": 568})
+        page.emulate_media(reduced_motion="reduce")
+        page.add_init_script("""
+            window.spoken = []
+            speechSynthesis.speak = utterance => spoken.push(utterance.text)
+            speechSynthesis.cancel = () => spoken.push("cancel")
+            navigator.geolocation.watchPosition = ok => {
+                let time = Date.now() - 5000
+                window.fix = () => ok({ timestamp: ++time, coords: {
+                    longitude: 103.827931, latitude: 1.341192, heading: null, accuracy: 2
+                }})
+                return 1
+            }
+        """)
+        page.goto(self.url)
+        page.get_by_role("button", name="Plan route").click()
+        page.get_by_text("Use Lornie example").click()
+        page.get_by_text("Calculate route").click()
+        page.get_by_text("Start navigation").click(timeout=3000)
+        voice = page.get_by_role("button", name="Enable voice")
+        voice.click(timeout=2000)
+        page.evaluate("fix(); fix(); fix()")
+        expect(page.get_by_text("At destination")).to_be_visible()
+        self.assertEqual(page.evaluate("spoken"), ["At destination"])
+        page.get_by_role("button", name="Recenter", exact=True).click()
+        dialog = page.get_by_role("dialog")
+        self.assertTrue(dialog.evaluate("e => e.scrollWidth <= e.clientWidth"))
+        page.get_by_role("button", name="Mute voice").click()
+        self.assertEqual(page.evaluate("spoken.at(-1)"), "cancel")
+        voice.click()
+        page.get_by_text("End navigation").click()
+        page.evaluate("fix()")
+        self.assertEqual(page.evaluate("spoken.at(-1)"), "cancel")
+        self.assertEqual(page.evaluate("spoken.length"), 4)
+
     def test_closure_during_navigation(self):
         self.graph_fixture(detour=True, close=True)
         page = self.page
@@ -37,11 +75,13 @@ class GuestMap(unittest.TestCase):
         }
         navigator.geolocation.clearWatch = id => window.cleared = id
         """)
+        page.add_init_script("Object.defineProperty(window, 'speechSynthesis', { value: undefined })")
         page.goto(self.url)
         page.get_by_role("button", name="Plan route").click()
         page.get_by_text("Use Lornie example").click()
         page.get_by_text("Calculate route").click()
         page.get_by_text("Start navigation").click(timeout=2000)
+        expect(page.get_by_role("button", name="Voice unavailable")).to_be_disabled()
         page.evaluate("deny()")
         dialog = page.get_by_role("dialog")
         expect(dialog).to_contain_text("Location permission denied")
