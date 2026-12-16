@@ -3,6 +3,7 @@ import { decodeGraph } from "./graph";
 export type Read = (
   params: URLSearchParams,
   signal: AbortSignal,
+  body?: unknown,
 ) => Promise<Response>;
 const key = "alwayspcn.routing.v1";
 function forget() {
