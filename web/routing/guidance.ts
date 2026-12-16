@@ -6,7 +6,19 @@ export function guidance(route: Route) {
   let at = 0;
   for (let i = 1; i < route.geometry.length - 1; i++) {
     at += route.segments[i - 1].metres;
-    const [a, b, c] = route.geometry.slice(i - 1, i + 2);
+    // Compare headings across sub-metre digitisation noise. Preserve the
+    // original segment lengths for the cursor, including the skipped links.
+    if (route.segments[i - 1].metres < 1) continue;
+    let outgoing = i;
+    while (
+      outgoing < route.segments.length &&
+      route.segments[outgoing].metres < 1
+    )
+      outgoing++;
+    if (outgoing === route.segments.length) break;
+    const a = route.geometry[i - 1],
+      b = route.geometry[i];
+    const c = route.geometry[outgoing + 1];
     const before = Math.atan2(b[1] - a[1], b[0] - a[0]);
     const after = Math.atan2(c[1] - b[1], c[0] - b[0]);
     const delta = after - before;
