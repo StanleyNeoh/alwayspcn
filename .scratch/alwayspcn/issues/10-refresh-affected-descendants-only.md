@@ -1,7 +1,7 @@
 # 10: Refresh affected descendants only
 
 Triage: ready-for-agent
-Status: open
+Status: claimed
 Type: implementation
 Blocked by: 08
 
