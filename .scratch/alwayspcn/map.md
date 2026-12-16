@@ -89,3 +89,4 @@ Use the first open, unclaimed issue whose blockers are resolved. Claim it before
 - [16 · Tune and explain a route](issues/16-tune-and-explain-a-route.md) — Session weights, Prefer PCN and highlighting are available through Routing.
 - [17 · Compare distinct route alternatives](issues/17-compare-distinct-route-alternatives.md) — [Route comparison](../../../web/routing/README.md) uses an inclusive tolerance and provisional 80% shared-distance cutoff.
 - [13 · Recover a failed publication](issues/13-recover-a-failed-publication.md) — [Recovery](../../../web/admin/README.md) passed with disposable PostGIS, a scheduler simulator and an Airflow backfill DAG run.
+- [21 · Restore workspace choices across devices](issues/21-restore-workspace-choices-across-devices.md) — [Account workspace](../../../web/accounts.md) restores settings, plugin choices and ordered pins at login or reload.
