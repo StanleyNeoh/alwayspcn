@@ -1,3 +1,11 @@
+# West Sengkang to Punggol
+
+[Desktop preview](riverbank-desktop.png) · [Mobile preview](riverbank-mobile.png) · [Junction review and rebuild](../research/sengkang.md#private-riverbank-experiment)
+
+On the code-server host, open `/proxy/3002/` and refresh if an older planner is still open. Choose **Plan route**, select **West Sengkang to Punggol**, press **Use West Sengkang to Punggol example** and **Calculate route**. Both modes give 5,141 m with 70% marked PCN. The trial uses the mapped riverbank path past the closed spur. Cycling access remains unverified. Navigation stays disabled.
+
+Only the [riverbank build](../research/sengkang.md#rebuild) includes this example. The [coverage map](../research/components.md#inspect-the-networks) on `/proxy/3003/` shows the original component audit before this correction.
+
 # Connected northeast trial
 
 [Desktop route](connected-desktop.png) · [Mobile comparison](connected-mobile.png) · [Evidence and limitations](../research/connected.md)

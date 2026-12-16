@@ -219,3 +219,5 @@ export ALWAYSPCN_PUBLIC_GRAPH
 ```
 
 The command verifies the PBF, then atomically writes a versioned file in a dedicated directory. Run the reader as the same user. Keep previous versions while results remain valid. This independent experiment leaves Airflow and PostGIS publications untouched. See [distribution checks](../docs/research/osm-trial-rights.md).
+
+The optional [riverbank experiment](../docs/research/sengkang.md#rebuild) adds `--riverbank` to the command above. The [reviewed correction](riverbank.json) is scoped to the pinned extract and expires independently. The original build and national component audit retain the junction block.
