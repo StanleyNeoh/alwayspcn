@@ -99,3 +99,4 @@ Use the first open, unclaimed issue whose blockers are resolved. Claim it before
 - [27 · Follow live foreground progress](issues/27-follow-live-foreground-progress.md) — Foreground journeys now pin the route and pause on unreliable fixes or affected graph updates.
 - [28 · Present turn instructions and voice guidance](issues/28-present-turn-instructions-and-voice-guidance.md) — Guidance follows ordered turns with optional speech, recenter and cancellation.
 - [29 · Reroute after sustained deviation](issues/29-reroute-after-sustained-deviation.md) — Rerouting requires three accurate off-route fixes spanning eight seconds or a verified withdrawal.
+- [26 · Run shared workflows on native clients](issues/26-run-shared-workflows-on-native-clients.md) — Native development projects, parity fixtures and both Hermes bundles are available.

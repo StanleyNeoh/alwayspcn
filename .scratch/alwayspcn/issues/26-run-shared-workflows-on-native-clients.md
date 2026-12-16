@@ -1,7 +1,7 @@
 # 26: Run shared workflows on native clients
 
 Triage: ready-for-agent
-Status: claimed
+Status: open
 Type: implementation
 Blocked by: 06, 15, 20
 
@@ -18,3 +18,5 @@ Launch development builds on Android and iOS using shared plugin contracts and t
 - [ ] Run parity fixtures against the configured public capabilities. Keep the admin console web-only.
 
 ## Comments
+
+Native development projects, parity fixtures and both Hermes bundles are available. See native/README.md. Remains open for actual Android and iOS launch, renderer, gestures, installed sign-in and device checks. No hardware or signing setup available here.
