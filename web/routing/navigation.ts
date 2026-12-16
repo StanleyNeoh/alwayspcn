@@ -1,8 +1,11 @@
 import { mountGuidance } from "./voice";
 import type { Sketch } from "../mapping/contract";
 import { load, type Read } from "./load";
-import type { Request } from "./solve";
-import { journey, type Progress, type Route } from "./progress";
+import { recovery } from "./recovery";
+import { execute } from "./execution";
+import type { Graph } from "./graph";
+import { solve, type Request } from "./solve";
+import type { Progress, Route } from "./progress";
 
 const labels = {
   waiting: "Waiting for GPS…",
@@ -11,6 +14,9 @@ const labels = {
   uncertain: "Position or heading uncertain. Progress paused.",
   tracking: "Following route",
   "off-route": "Away from route. Progress paused.",
+  failed:
+    "Could not reroute. Return to the route or end navigation and plan again.",
+  rerouting: "Recalculating route…",
   closed: "Path closed. Stop following this route.",
 };
 
@@ -20,12 +26,29 @@ export function navigate(
   route: Route,
   request: Request,
   read: Read,
-  exit: (closed: boolean) => void,
+  exit: (closed: boolean, replaced: boolean) => void,
+  pinned: Graph | undefined,
   location?: Geolocation,
 ) {
   const controller = new AbortController();
   const { signal } = controller;
-  const live = journey(route, request.mode);
+  const live = recovery(
+    route,
+    request,
+    async (input, graph) => {
+      if (graph) return solve(graph, input);
+      const result = await execute(
+        read,
+        input,
+        AbortSignal.any([signal, AbortSignal.timeout(10000)]),
+        () => {},
+        true,
+      );
+      return result.routes[0];
+    },
+    render,
+    pinned,
+  );
   content.innerHTML = `
     <h2>Navigation</h2>
     <button>End navigation</button>
@@ -38,10 +61,17 @@ export function navigate(
   const network = content.querySelector("small")!;
   const guidance = mountGuidance(content, map, signal);
   let closed = false;
-  end.onclick = () => exit(closed);
+  let replaced = false;
+  end.onclick = () => exit(closed, replaced);
   end.focus();
 
-  function render(progress: Progress) {
+  function render(progress: Progress, replacement?: Route) {
+    if (signal.aborted) return;
+    if (replacement) {
+      route = replacement;
+      replaced = true;
+      map.draw(route.stops, route.geometry);
+    }
     if (status.textContent !== labels[progress.status])
       status.textContent = labels[progress.status];
     guidance.render(route, progress);
@@ -52,7 +82,6 @@ export function navigate(
       distance.textContent = "";
       network.textContent = "";
       map.draw([]);
-      controller.abort();
     }
   }
   render({ status: "waiting", metres: 0 });
@@ -69,12 +98,12 @@ export function navigate(
   function foreground() {
     pause();
     if (document.hidden || !location) {
-      render(live.update("lost"));
+      void live.update("lost");
       return;
     }
     const token = generation;
     function lost() {
-      if (token === generation) render(live.update("lost"));
+      if (token === generation) void live.update("lost");
     }
     timeout = window.setTimeout(lost, 15000);
     try {
@@ -83,19 +112,17 @@ export function navigate(
           if (token !== generation || Date.now() - timestamp > 15000) return;
           clearTimeout(timeout);
           timeout = window.setTimeout(lost, 15000);
-          render(
-            live.update({
-              point: [coords.longitude, coords.latitude],
-              time: timestamp,
-              accuracy: coords.accuracy,
-              heading: coords.heading,
-            }),
-          );
+          void live.update({
+            point: [coords.longitude, coords.latitude],
+            time: timestamp,
+            accuracy: coords.accuracy,
+            heading: coords.heading,
+          });
         },
         (error) => {
           if (token !== generation) return;
           clearTimeout(timeout);
-          render(live.update(error.code === 1 ? "denied" : "lost"));
+          void live.update(error.code === 1 ? "denied" : "lost");
         },
         { enableHighAccuracy: true, timeout: 15000 },
       );
@@ -121,8 +148,7 @@ export function navigate(
       if (!signal.aborted) {
         if (cached || !navigator.onLine) throw Error();
         network.textContent = "";
-        const progress = live.update(graph);
-        if (progress.status === "closed") render(progress);
+        void live.update(graph);
       }
     } catch {
       if (!signal.aborted && navigator.onLine)

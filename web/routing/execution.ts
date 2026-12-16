@@ -35,6 +35,7 @@ export function dismiss() {
 type Calculation = {
   routes: ReturnType<typeof alternatives>;
   cached: boolean;
+  pinned?: Graph;
   graph: Pick<Graph, "version" | "source" | "warning">;
 };
 export async function execute(
@@ -53,7 +54,12 @@ export async function execute(
     try {
       const { graph, cached } = await load(read, signal, progress);
       signal.throwIfAborted();
-      return { graph, cached, routes: alternatives(graph, input) };
+      return {
+        graph,
+        pinned: graph,
+        cached,
+        routes: alternatives(graph, input),
+      };
     } finally {
       try {
         if (localStorage.getItem(marker) === token) dismiss();
@@ -77,5 +83,5 @@ export async function execute(
     throw Error(
       "Server unavailable. Reconnect and retry or turn off server calculation.",
     );
-  return result;
+  return { graph: result.graph, cached: result.cached, routes: result.routes };
 }

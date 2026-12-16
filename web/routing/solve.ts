@@ -98,8 +98,14 @@ export function alternatives(
       original: edge.original,
       attributes: attributes(graph, edge),
     }));
-    const metres = path.reduce((sum, edge) => sum + edge.metres, 0);
+    let metres = 0;
+    const stopMetres = [0];
+    for (const edge of path) {
+      metres += edge.metres;
+      if (edge.to === stops[stopMetres.length]) stopMetres.push(metres);
+    }
     return {
+      stopMetres,
       stops: stops.map((id) => nodes[id]),
       geometry: [nodes[start], ...path.map((edge) => nodes[edge.to])],
       metres,
