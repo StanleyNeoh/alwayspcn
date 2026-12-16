@@ -6,7 +6,7 @@ This is a provisional backlog. Reassess scope and sequencing after the first run
 
 ## Current checkpoint
 
-The owner approved proceeding through the remaining tickets. The owner resumed PCN coverage work with [32 · Northeast trial](issues/32-northeast-trial.md). [The routing gate](../../docs/research/gate.md#northeast-trial--16-december-2026) permits local engineering trials on reviewed northeast sections, Lornie and synthetic fixtures. Public launch, islandwide routing and native field sign-off remain gated.
+The owner approved proceeding through the remaining tickets. [33 · Connected northeast](issues/33-connected-northeast.md) adds a [private planning trial](../../docs/research/connected.md) alongside the separate section trials. Public launch, islandwide routing and native field sign-off remain gated.
 
 ## What to review first
 
@@ -103,3 +103,4 @@ Use the first open, unclaimed issue whose blockers are resolved. Claim it before
 - [30 · Field-test native background guidance](issues/30-field-test-native-background-guidance.md) — Prepared the native guidance adapters and field protocol in native/README.md.
 - [31 · Verify release parity and recovery](issues/31-verify-release-parity-and-recovery.md) — The isolated recovery rehearsal succeeded and the release decision is hold.
 - [32 · Northeast trial](issues/32-northeast-trial.md) — Seven additional NParks records support separate northeast examples and a measurable PCN preference at the Serangoon fork. Gaps remain disconnected.
+- [33 · Connected northeast](issues/33-connected-northeast.md) — A separate OSM graph connects Hougang, Sengkang and Punggol. [Overlap review](../../docs/research/connected.md) flags Serangoon cycling access for inspection.
