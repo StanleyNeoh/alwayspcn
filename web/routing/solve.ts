@@ -177,7 +177,9 @@ export function alternatives(
       segments,
       omitted: Object.keys(weights).filter(
         (key) =>
-          weights[key] !== 0 && !Object.hasOwn(segments[0].attributes, key),
+          weights[key] !== 0 &&
+          !(key === "dismount" && compact && mode === "cycling") &&
+          !Object.hasOwn(segments[0].attributes, key),
       ),
       minutes: Math.ceil(
         mode === "walking"
@@ -228,7 +230,15 @@ export function alternatives(
         weights,
       ),
     );
-    for (const { path, cost } of compact.candidates(rates)) {
+    // Compact flags index PCN first, then dismount. At full preference,
+    // pushing costs as much as riding for the same duration.
+    const strength =
+      mode === "cycling" && Number.isFinite(weights.dismount)
+        ? Math.max(0, Math.min(1, -weights.dismount))
+        : 0;
+    const pushing = 1 + strength * (250 / 80 - 1);
+    const allRates = [...rates, ...rates.map((rate) => rate * pushing)];
+    for (const { path, cost } of compact.candidates(allRates)) {
       if (cost > limit || routes.length === 3) break;
       consider(path, cost);
     }

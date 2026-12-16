@@ -158,7 +158,7 @@ export function compactNetwork(
       for (let arc = head[node]; arc !== -1; arc = next[arc]) {
         const v = to[arc],
           piece = arc >> 1;
-        const rate = rates[(links[record[piece] + 3] >> 4) & 1];
+        const rate = rates[(links[record[piece] + 3] >> 4) & 3];
         const cost =
           distance[node] + length[piece] * rate * (used[piece] ? factor : 1);
         if (cost >= distance[v]) continue;
@@ -187,7 +187,7 @@ export function compactNetwork(
       for (const arc of arcs) {
         const piece = arc >> 1;
         used[piece] = 1;
-        cost += length[piece] * rates[(links[record[piece] + 3] >> 4) & 1];
+        cost += length[piece] * rates[(links[record[piece] + 3] >> 4) & 3];
       }
       result.push({ path, cost });
     }
