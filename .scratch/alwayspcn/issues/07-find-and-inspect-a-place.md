@@ -1,7 +1,7 @@
 # 07: Find and inspect a place
 
 Triage: ready-for-agent
-Status: open
+Status: claimed
 Type: implementation
 Blocked by: 06
 
