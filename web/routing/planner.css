@@ -43,6 +43,7 @@
     font-weight: 500;
   }
   small {
+    overflow-wrap: anywhere;
     display: block;
     font-size: 12px;
   }

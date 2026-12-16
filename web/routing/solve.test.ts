@@ -472,3 +472,27 @@ test("a closure before GPS waits for a usable fix and resumes tracking the detou
   await live.update({ ...start, time: 2000, accuracy: 5 });
   expect(states.at(-1)).toBe("tracking");
 });
+
+import { guidance } from "./guidance";
+
+test("navigation orders turns and announces each approach once despite jitter and GPS loss", () => {
+  const route = solve(graph, {
+    mode: "cycling",
+    origin: graph.nodes.a,
+    destination: graph.nodes.c,
+  });
+  const next = guidance(route);
+  const at = (metres: number) => next({ status: "tracking", metres });
+  expect(at(0)).toEqual({ instruction: "Turn left in 110 m", announce: false });
+  expect(at(90)?.announce).toBe(true);
+  expect(next({ status: "lost", metres: 90 })).toBeUndefined();
+  expect(at(89)?.announce).toBe(false);
+  expect(at(430)).toEqual({
+    instruction: "Turn right in 20 m",
+    announce: true,
+  });
+  expect(at(795)).toEqual({
+    instruction: "Destination in 5 m",
+    announce: true,
+  });
+});
