@@ -19,6 +19,7 @@ export function routing(
   cache?: Cache,
   expectedVersion?: string,
 ) {
+  let saved: Graph | undefined;
   return async (
     input: Request,
     signal: AbortSignal,
@@ -39,11 +40,20 @@ export function routing(
       describe?.({ cached: false, source: graph.source });
       return routes as ReturnType<typeof alternatives>;
     }
-    const data = await read(new URLSearchParams(), signal).catch((error) => {
+    const query = new URLSearchParams();
+    if (expectedVersion) query.set("compress", "gzip");
+    if (saved && Date.parse(saved.expires) <= Date.now()) saved = undefined;
+    const local = saved;
+    if (local) query.set("known", local.version);
+    const data = await read(query, signal).catch((error) => {
       if (signal.aborted || !(error instanceof TypeError)) throw error;
       return null;
     });
     if (signal.aborted) throw Error("Cancelled");
+    if (local && (!data || data.status === 204)) {
+      describe?.({ cached: !data, source: local.source, graph: local });
+      return alternatives(local, input);
+    }
     let raw: string | undefined;
     let graph: Graph;
     try {
@@ -54,11 +64,15 @@ export function routing(
       if (expectedVersion && graph.version !== expectedVersion)
         throw Error("Different graph version");
     } catch (error) {
-      if (!signal.aborted) cache?.clear();
+      if (!signal.aborted) {
+        saved = undefined;
+        cache?.clear();
+      }
       throw error;
     }
     if (signal.aborted) throw Error("Cancelled");
     if (data) cache?.put(raw);
+    if (expectedVersion) saved = graph;
     describe?.({ cached: !data, source: graph.source, graph });
     return alternatives(graph, input);
   };

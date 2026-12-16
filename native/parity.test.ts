@@ -245,3 +245,33 @@ test("a connected planning build refuses a different cached graph", async () => 
     ),
   ).rejects.toThrow("version");
 });
+
+test("a pinned graph revalidates without re-downloading or sending the trip", async () => {
+  const payload = JSON.stringify({
+    schema: "routing.v1",
+    expires: "2099-01-01",
+    nodes: { a: [103, 1], b: [103.001, 1] },
+    edges: [{ from: "a", to: "b", metres: 111, modes: ["walking"] }],
+  });
+  const calls: string[] = [];
+  const plan = routing(
+    async (query) => {
+      calls.push(query.toString());
+      return calls.length === 1
+        ? Response.json({ payload, version: "pinned" })
+        : new Response(null, { status: 204 });
+    },
+    async () => "pinned",
+    undefined,
+    undefined,
+    "pinned",
+  );
+  const run = () =>
+    plan(
+      { origin: [103, 1], destination: [103.001, 1], mode: "walking" },
+      new AbortController().signal,
+    );
+  await run();
+  expect((await run())[0].metres).toBe(111);
+  expect(calls).toEqual(["compress=gzip", "compress=gzip&known=pinned"]);
+});
