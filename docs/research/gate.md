@@ -66,3 +66,26 @@ Independent desktop comparison against [OpenStreetMap way 660615484](https://www
 Allow interactive Light and Dark vector basemaps in the native development build under the same trial limits as web. [OpenFreeMap](https://openfreemap.org/) explicitly offers its public service for apps. The [mobile guide](https://openfreemap.org/quick_start/) describes MapLibre integration. Keep linked credits visible for OpenFreeMap, © OpenMapTiles and © OpenStreetMap contributors. Verify rendering, readability and links on both platforms before release.
 
 The [service terms](https://openfreemap.org/tos/) give no availability guarantee. Requests for viewed tiles may pass through Cloudflare and disclose the area viewed. No automated collection, offline tile downloads or proxying in this trial. Use fixture data in automated tests. This decision does not extend the standard OSM raster or Photon demo permissions to native clients. Recheck operator eligibility, terms and provider capacity before deployment.
+
+## Northeast trial · 16 December 2026
+
+**GO for local engineering tests on seven additional NParks Tracks records only.** Retain the Lornie geometry, licence, digest, attribution, expiry and private trial conditions above. No authorization for public launch, real-world navigation, nationwide or continuous loop routing. The [official evidence and dismount exclusions](northeast-sources.md) supersede general corridor descriptions. No assumed permission across missing sections. Current construction and closures remain unverified.
+
+Run with the four [publication inputs](../../pipelines/README.md) and the same Singapore OSM extract as Lornie.
+
+```sh
+uv run docs/research/northeast.py Tracks.geojson Loop.geojson Connectors.geojson Cycling.geojson Singapore.osm.pbf
+```
+
+[Output](northeast.txt) for the review rectangle 103.87–103.93 E, 1.38–1.425 N. First six rows show feature count, total metres clipped to this rectangle, metres after dissolving exact overlaps, then metres outside a 10 m buffer of Tracks connector records. EPSG:3414. Of 28,585 distinct URA PCN metres, 26,434 were outside. The 42 indicative Riverine Loop records include overlaps and parallel alignments. Their length is not an itinerary length. URA cycling status belongs to the cycling records only. No status, access or geometry transfers by proximity. [OSM](https://www.openstreetmap.org/copyright) is an internal cross-check only. No derived OSM paths or IDs in the published graph.
+
+The next seven rows give Tracks ID, metres, maximum distance of samples at most 1 m apart to nearby OSM ways supporting both modes without a tagged one-way restriction, comparison IDs and crossing flags. Inspect conflicting road, water, rail and structure tags separately. All seven are simple, continuous within their own record and report Y for both modes. Use the stated zero-based part order, preserving each part’s orientation and requiring identical end coordinates. Both directions are a desktop trial assumption. Missing tags, stale mapping, short gaps and the field conditions remain risks.
+
+| Tracks | Review | Decision |
+|---|---|---|
+| 4341, 4338, 4831 | Punggol PC, maximum observed separation 5.71 m | Three separate sections. Leave the intervening gaps. |
+| 273 | Sengkang Riverside Park | Park path only. Exclude water crossings, floating wetland and unreviewed branches. |
+| 4408 | Punggol Promenade Nature Walk | Park path only. Stop before the construction conflict on 4405. |
+| 4344, 4396 | Sungei Serangoon | Join only identical NParks vertices 64 and 74 on 4344 to the two ends of 4396. The intersecting [drain](https://www.openstreetmap.org/way/597543736) is a layer −1 culvert. No link to the drain. |
+
+The two OSM branches [164418315](https://www.openstreetmap.org/way/164418315) and [243780645](https://www.openstreetmap.org/way/243780645) share both junctions and are both tagged as connectors. NParks classifies 4344 as Park Connector and 4396 as Park. Use the NParks classification exclusively for this scoring example. The comparison measures a dataset category, not observed signage or quality. A field visit must check both junctions and classifications. Exclude every unreviewed path, including the dismount locations, road approaches on 15035 and grade conflicts on 2048. No edges from URA, Loop or automatically inferred crossings.
