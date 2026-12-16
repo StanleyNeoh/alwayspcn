@@ -1,7 +1,7 @@
 # 02: Compare basemaps and place search
 
 Triage: ready-for-agent
-Status: open
+Status: claimed
 Type: research
 Blocked by: None
 
