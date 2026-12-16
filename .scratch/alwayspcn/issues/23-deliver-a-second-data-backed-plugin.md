@@ -1,7 +1,7 @@
 # 23: Deliver a second data-backed plugin
 
 Triage: ready-for-agent
-Status: open
+Status: claimed
 Type: implementation
 Blocked by: 08, 20
 
