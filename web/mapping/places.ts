@@ -2,7 +2,12 @@ import { Marker, type Map } from "maplibre-gl";
 import type { Panel } from "../panel";
 import "./places.css";
 
-type Place = { name: string; center: [number, number]; source: string };
+type Place = {
+  name: string;
+  detail?: string;
+  center: [number, number];
+  source: string;
+};
 const points: [string, number, number][] = [
   ["East Coast Park", 103.9126, 1.3008],
   ["Gardens by the Bay", 103.8636, 1.2816],
@@ -45,10 +50,47 @@ function photonPlace(feature: unknown): Place | undefined {
     lat > 1.48
   )
     return;
-  const name = [properties.name, properties.street, properties.postcode]
-    .filter((v) => typeof v === "string" && v.trim())
+  const field = (key: string) => {
+    const value = properties[key];
+    return typeof value === "string" ? value.trim() : "";
+  };
+  const street = field("street");
+  const address =
+    street && [field("housenumber"), street].filter(Boolean).join(" ");
+  const postcode = field("postcode");
+  const name = field("name") || address || postcode;
+  if (!name) return;
+  const value = field("osm_value");
+  const kind = (value && value !== "yes" ? value : field("type"))
+    .replaceAll("_", " ")
+    .replace(/^./, (first) => first.toUpperCase());
+  const locality = field("locality") || field("district") || field("city");
+  const detail = [...new Set([kind, address, locality, postcode])]
+    .filter((part) => part && part !== name && part !== "Singapore")
     .join(" · ");
-  if (name) return { name, center: [lng, lat], source: "Photon" };
+  return { name, detail, center: [lng, lat], source: "Photon" };
+}
+
+function coordinates({ center: [lng, lat] }: Place) {
+  return `${lat}, ${lng}`;
+}
+
+function sameLabel(a: Place, b: Place) {
+  return a.name === b.name && a.detail === b.detail;
+}
+
+function photonResults(features: unknown[]) {
+  const places: Place[] = [];
+  for (const feature of features) {
+    const place = photonPlace(feature);
+    if (!place) continue;
+    const duplicate = places.some(
+      (other) =>
+        sameLabel(other, place) && coordinates(other) === coordinates(place),
+    );
+    if (!duplicate) places.push(place);
+  }
+  return places;
 }
 
 export function mountPlaces(surface: HTMLElement, map: Map, panel: Panel) {
@@ -73,7 +115,7 @@ export function mountPlaces(surface: HTMLElement, map: Map, panel: Panel) {
     content.innerHTML = `<input type="search" autocomplete="off" aria-label="Search places" placeholder="Search Singapore" autofocus>
  <div class="providers"><select aria-label="Filter by source"><option>All sources</option><option>Local</option><option>Photon</option></select>
  <button class="remote">Search Photon</button></div>
- <section><p>Only send public landmark names to Photon. <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></p>
+ <section><h3>Photon</h3><p>Only send public landmark names to Photon. <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></p>
  <div class="results" aria-live="polite"></div></section>
  <section><h3>AlwaysPCN landmarks</h3><div class="results" aria-live="polite"></div></section>`;
     content.append(mapLink);
@@ -107,9 +149,12 @@ export function mountPlaces(surface: HTMLElement, map: Map, panel: Panel) {
         if (controller.signal.aborted) return;
         if (!Array.isArray(features)) throw Error();
         online.replaceChildren();
-        for (const feature of features) {
-          const place = photonPlace(feature);
-          if (place) addResult(online, place);
+        const places = photonResults(features);
+        for (const place of places) {
+          const ambiguous = places.some(
+            (other) => other !== place && sameLabel(other, place),
+          );
+          addResult(online, place, ambiguous);
         }
         if (!online.childElementCount)
           online.textContent = "No Photon matches in Singapore.";
@@ -128,10 +173,9 @@ export function mountPlaces(surface: HTMLElement, map: Map, panel: Panel) {
       const heading = content.querySelector("h2")!;
       heading.textContent = place.name;
       content.querySelector("p")!.textContent = place.source;
-      content.querySelector("small")!.textContent = place.center
-        .slice()
-        .reverse()
-        .join(", ");
+      content.querySelector("small")!.textContent = [place.detail, coordinates(place)]
+        .filter(Boolean)
+        .join(" · ");
       if (place.source === "Photon")
         content.querySelector("p")!.append(" · ", external.querySelector("a")!);
       else {
@@ -165,9 +209,16 @@ export function mountPlaces(surface: HTMLElement, map: Map, panel: Panel) {
       if (!results.childElementCount)
         results.textContent = "No local matches. Try another park.";
     }
-    function addResult(list: Element, place: Place) {
+    function addResult(list: Element, place: Place, showCoordinates = false) {
       const item = document.createElement("button");
       item.textContent = place.name;
+      if (place.detail || showCoordinates) {
+        const detail = document.createElement("small");
+        detail.textContent = [place.detail, showCoordinates && coordinates(place)]
+          .filter(Boolean)
+          .join(" · ");
+        item.append(detail);
+      }
       item.onclick = () => inspect(place);
       list.append(item);
     }
