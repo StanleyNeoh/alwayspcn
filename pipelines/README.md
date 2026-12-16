@@ -84,3 +84,58 @@ Local execution and Airflow 3.1.8 DAG test run `manual__2026-12-16T05:02:46.3039
 ## Reviewed sections
 
 Reapply publication.sql before publishing to add the nullable review column. The CLI and Airflow read [sections.json](sections.json) for each supplied Loop or Master Plan snapshot. This separate file pins original dataset hashes and OBJECTIDs. Its applicable entries participate in the publication hash. A mismatch, missing representative ID, duplicate assignment or invalid status rejects the transaction. Reassess entries against new source versions and check for newer announcements before changing the digest. See the [review record](../docs/research/pcn-status-sources.md#section-review). The original files, classifications, geometry and permissions are unchanged.
+
+## Incremental PCN assessments
+
+Reapply `publication.sql` to add the assessment tables. The publisher command above
+also refreshes three internal reports. Existing PCN snapshots can seed the reports
+without another download or any change to map versions. With the same database
+environment, run this from the repository root.
+
+```sh
+python - <<'PY'
+import psycopg
+from pipelines.refresh import DEFINITIONS, current, levels, refresh
+
+print(levels(DEFINITIONS))
+with psycopg.connect(autocommit=True) as db:
+    print(refresh(db))
+    print(current(db, "pcn_summary"))
+PY
+```
+
+[Definitions](refresh.py) drive preflight and Airflow task dependencies.
+The two level-2 tasks can run independently after `publish_tracks`.
+
+| Dataset | Inputs | Meaning |
+| --- | --- | --- |
+| pcn_permissions | pcn_paths | Counts of allowed, prohibited and unknown cycling permissions on Tracks connectors |
+| pcn_reviews | pcn_paths | Counts of existing and planned reviewed section IDs across supplied supplements |
+| pcn_summary | pcn_permissions, pcn_reviews | Tracks connector count, number with known cycling permission and separate count of reviewed section IDs |
+
+Reviewed IDs and Tracks connectors have different populations. These counts
+cannot establish coverage, connectivity or permission on reviewed alignments.
+Each report records the versions it actually consumed in `inputs`. Follow those
+versions through `pcn_assessments` and `pcn_versions` for the underlying evidence.
+The section digest identifies the applicable reviews stored in the original
+snapshot. A new supplement hash still requires review.
+
+Each processor consumes only the attributes listed above. Changing unrelated
+timestamps or source bytes preserves the existing report and its original
+lineage. Change the processor version, configuration, schema or validation
+identifier in the definition when its meaning changes. Unchanged report values
+stop propagation. By default the summary uses the latest compatible published
+counts. Set `sameAccess=True` on its definition to require matching source access
+dates and wait for both branches to catch up. The report records the earliest
+input access date. Map expiry rules remain independent.
+
+For batches, call `publish` for the inputs and `refresh(db)` after the batch.
+The active pointers retain the latest request even across worker failure.
+Use read-committed autocommit connections for independent report commits.
+Workers serialize per output and check the input versions again after work.
+Retry with the same call. Use `refresh(db, force={"pcn_permissions"})` to
+rerun that calculation, or `publish(..., urgent=True)` to run all affected
+calculations in the publishing transaction before it returns. A failed urgent
+calculation rolls back that source change too. The manual Airflow DAG runs
+one task per definition and the CLI drains changes immediately after source
+commit. Neither polls for new versions in the background.
