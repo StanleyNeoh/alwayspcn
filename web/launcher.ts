@@ -1,14 +1,12 @@
 import { onAccountChange, showAccount } from "./account";
 import type { Account } from "./auth";
-import type { Panel } from "./panel";
+import type { openWorkspace } from "./shell";
+import { defaults, type Choices } from "./workspace";
 import { library, Restricted, type Flags } from "./plugins";
 import { catalog, resources } from "./catalog";
 import "./launcher.css";
 
-export function launch(workspace: {
-  update(ids: string[]): void;
-  panel: Panel;
-}) {
+export function launch(workspace: ReturnType<typeof openWorkspace>) {
   const trigger = document.createElement("button");
   trigger.className = "plugin-launch";
   trigger.textContent = "Plugins";
@@ -17,7 +15,36 @@ export function launch(workspace: {
   content.ariaLabel = "Plugins";
   document.querySelector("main")!.firstElementChild!.append(trigger);
   let flags: Flags | undefined;
-  let choices: string[] | undefined;
+  let choices: Choices | undefined;
+  let failed = false;
+  const phone = matchMedia("(max-width:720px)");
+  phone.onchange = render;
+  const status = document.createElement("p");
+  status.ariaLive = "polite";
+  let pending = Promise.resolve();
+  function save() {
+    if (!user || !choices) return;
+    const account = user;
+    const body = JSON.stringify(choices);
+    pending = pending
+      .then(async () => {
+        if (user !== account) return;
+        const response = await fetch("./api/workspace", {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Account": account.id,
+          },
+          body,
+          keepalive: true,
+        });
+        if (!response.ok) throw Error();
+        status.textContent = "";
+      })
+      .catch(() => {
+        status.textContent = "Changes not synced. Reconnect and try again.";
+      });
+  }
   let user: Account | null = null;
   const name = (id: string) => catalog.find((p) => p.id === id)?.name ?? id;
   function render() {
@@ -27,10 +54,58 @@ export function launch(workspace: {
       return;
     }
     const access = library(catalog, resources, flags, !!user);
-    const defaults = catalog.filter(access.guest).map((p) => p.id);
-    if (user) choices ??= defaults;
-    const active = access.active(choices ?? defaults);
+    if (user && !choices) {
+      const guest = library(catalog, resources, flags, false);
+      workspace.update(guest.active(defaults(catalog, guest.guest).enabled));
+      content.append(
+        failed
+          ? "Workspace unavailable. Reload to retry."
+          : "Loading workspace…",
+      );
+      return;
+    }
+    const state = choices ?? defaults(catalog, access.guest);
+    const required = catalog.filter((p) => p.workspace).map((p) => p.id);
+    const active = access.active([...new Set([...required, ...state.enabled])]);
     workspace.update(active);
+    const overflow = document.createElement("div");
+    overflow.className = "overflow";
+    content.append(status, overflow);
+    const order = workspace.arrange(
+      user ? state.pins : state.pins.toReversed(),
+      user && phone.matches ? 1 : 2,
+      overflow,
+    );
+    if (user) {
+      const pinned = order.filter((id) => state.pins.includes(id));
+      const controls = document.createElement("div");
+      function button(label: string, action: () => void) {
+        const b = document.createElement("button");
+        b.textContent = label;
+        b.onclick = () => {
+          action();
+          save();
+          render();
+        };
+        controls.append(b);
+      }
+      for (const [index, id] of pinned.entries()) {
+        button(
+          "Unpin " + name(id),
+          () => (state.pins = state.pins.filter((key) => key !== id)),
+        );
+        if (index > 0)
+          button("Move " + name(id) + " up", () => {
+            const i = state.pins.indexOf(id),
+              j = state.pins.indexOf(pinned[index - 1]);
+            [state.pins[i], state.pins[j]] = [state.pins[j], state.pins[i]];
+          });
+      }
+      for (const id of order)
+        if (!pinned.includes(id))
+          button("Pin " + name(id), () => state.pins.push(id));
+      if (order.length) content.append("Shortcut order", controls);
+    }
     for (const p of catalog) {
       const article = document.createElement("article");
       const heading = document.createElement("h3");
@@ -80,9 +155,10 @@ export function launch(workspace: {
               )
             )
               return;
-            choices = enabled
-              ? choices!.filter((id) => !plan.includes(id))
-              : [...new Set([...choices!, ...plan])];
+            state.enabled = enabled
+              ? state.enabled.filter((id) => !plan.includes(id))
+              : [...new Set([...state.enabled, ...plan])];
+            save();
             render();
           };
           article.append(button);
@@ -132,8 +208,28 @@ export function launch(workspace: {
     }
   }
   trigger.onclick = () => workspace.panel.open(content, trigger, () => {});
-  onAccountChange((account) => {
+  onAccountChange(async (account) => {
     user = account;
+    choices = undefined;
+    failed = false;
+    if (account) {
+      render();
+      try {
+        const response = await fetch("./api/workspace", {
+          headers: { "X-Account": account.id },
+          cache: "no-store",
+        });
+        if (!response.ok) throw Error();
+        const stored: Choices = await response.json();
+        if (user !== account) return;
+        const original = JSON.stringify(stored.preferences);
+        stored.preferences = workspace.restore(stored.preferences, save);
+        choices = stored;
+        if (JSON.stringify(stored.preferences) !== original) save();
+      } catch {
+        failed = true;
+      }
+    }
     render();
   });
   function refresh(next: Flags) {

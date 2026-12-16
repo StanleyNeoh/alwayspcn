@@ -23,11 +23,14 @@ if (
 )
   throw new Error("Use HTTPS for remote sign-in");
 
+export const authPool = google
+  ? new Pool({ connectionString: APCN_AUTH_DATABASE_URL })
+  : undefined;
 export const sessions = await createSessions(
   google
     ? {
         baseURL: new URL("api/auth", site).href,
-        database: new Pool({ connectionString: APCN_AUTH_DATABASE_URL }),
+        database: authPool!,
         secret: BETTER_AUTH_SECRET,
         advanced: {
           cookiePrefix: "alwayspcn",
