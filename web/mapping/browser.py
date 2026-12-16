@@ -30,7 +30,9 @@ class GuestMap(unittest.TestCase):
         cls.addClassCleanup(cls.browser.close)
 
     def setUp(self):
-        self.page = self.browser.new_page(reduced_motion="reduce")
+        self.page = self.browser.new_page(
+            reduced_motion="reduce", has_touch=self._testMethodName == "test_phone_back"
+        )
         self.addCleanup(self.page.close)
         self.tiles = []
         self.unexpected = []
@@ -44,8 +46,7 @@ class GuestMap(unittest.TestCase):
     def respond(self, route):
         url = route.request.url
         if url.partition("?")[0] in {
-            self.url + path
-            for path in ("", "guest.css", "guest.js", "tiles.worker.js")
+            self.url + path for path in ("", "guest.css", "guest.js", "tiles.worker.js")
         }:
             return route.continue_()
         if url == "https://tiles.openfreemap.org/planet":
@@ -56,7 +57,8 @@ class GuestMap(unittest.TestCase):
         if url.startswith("https://tiles.openfreemap.org/test/"):
             self.tiles.append(url)
             return route.fulfill(
-                content_type="application/x-protobuf", body=b"",
+                content_type="application/x-protobuf",
+                body=b"",
                 headers={"Access-Control-Allow-Origin": "*"},
             )
         if url.startswith("https://tile.openstreetmap.org/"):
@@ -70,6 +72,148 @@ class GuestMap(unittest.TestCase):
             )
         self.unexpected.append(url)
         route.abort()
+
+    def test_search_after_tile_failure(self):
+        self.page.set_viewport_size({"width": 320, "height": 568})
+        self.page.route("https://tiles.openfreemap.org/**", lambda r: r.abort())
+        self.page.goto(self.url)
+        expect(self.page.get_by_role("alert")).to_contain_text("Map tiles unavailable")
+        trigger = self.page.get_by_role("button", name="Search places")
+        self.assertGreaterEqual(
+            self.page.get_by_role("alert").bounding_box()["y"],
+            trigger.bounding_box()["y"] + trigger.bounding_box()["height"],
+        )
+        trigger.click()
+        expect(self.page.get_by_role("searchbox")).to_be_focused()
+
+    def test_proxy_links(self):
+        prefix = self.url + "proxy/3000/"
+        self.page.route(
+            prefix + "**",
+            lambda r: r.fulfill(
+                response=r.fetch(url=self.url + r.request.url.removeprefix(prefix))
+            ),
+        )
+        self.page.goto(prefix + "#map=1.336,103.833,13")
+        self.page.wait_for_load_state("networkidle")
+        self.assertTrue(any("/13/" in url for url in self.tiles))
+        self.page.get_by_role("button", name="Search places").click()
+        self.page.get_by_role("button", name="Marina Barrage").click()
+        link = self.page.get_by_role("link", name="Place link").get_attribute("href")
+        self.assertTrue(link.startswith(prefix + "#place="))
+        self.page.goto(prefix)
+        self.page.goto(link)
+        self.page.reload()
+        expect(self.page.get_by_role("heading", name="Marina Barrage")).to_be_visible()
+        self.page.get_by_role("button", name="Close panel").click()
+        expect(self.page.get_by_role("dialog")).to_have_count(0)
+        self.assertEqual([], self.unexpected)
+
+    def test_phone_back(self):
+        self.page.set_viewport_size({"width": 320, "height": 568})
+        self.page.goto(self.url)
+        self.page.set_default_timeout(2500)
+        self.page.get_by_label("Map style").select_option("dark")
+        self.page.get_by_role("button", name="Zoom in").tap()
+        self.page.wait_for_load_state("networkidle")
+        trigger = self.page.get_by_role("button", name="Search places")
+        trigger.tap()
+        self.page.get_by_role("button", name="West Coast Park").tap()
+        expect(self.page.get_by_role("dialog")).to_have_count(1)
+        self.page.get_by_role("link", name="OpenStreetMap contributors").tap(trial=True)
+        self.page.wait_for_load_state("networkidle")
+        self.tiles.clear()
+        self.page.go_back()
+        expect(trigger).to_be_focused(timeout=1500)
+        expect(self.page.get_by_role("dialog")).to_have_count(0)
+        expect(self.page.get_by_label("Map style")).to_have_value("dark")
+        self.page.wait_for_load_state("networkidle")
+        self.assertFalse(any("/11/" in url for url in self.tiles))
+
+    def test_remote_selection(self):
+        self.page.goto(self.url)
+        self.page.set_default_timeout(2000)
+        self.page.get_by_role("button", name="Search places").click()
+        query = self.page.get_by_role("searchbox")
+        query.fill("1.32,103.81")
+        search = self.page.get_by_role("button", name="Search Photon")
+        expect(search).to_be_disabled()
+        query.fill("Example")
+        features = []
+        self.page.route(
+            "https://photon.komoot.io/api/**",
+            lambda r: r.fulfill(
+                json={"features": features},
+                headers={"Access-Control-Allow-Origin": "*"},
+            ),
+        )
+        search.click()
+        expect(self.page.get_by_text("No Photon matches", exact=False)).to_be_visible(
+            timeout=1500
+        )
+        for country, street in [("MY", "North"), ("SG", "East"), ("SG", "West")]:
+            features.append(
+                {
+                    "geometry": {"coordinates": [103.81, 1.32]},
+                    "properties": {
+                        "countrycode": country,
+                        "name": "Example",
+                        "street": street,
+                    },
+                }
+            )
+        search.click()
+        expect(self.page.get_by_role("button", name="Example")).to_have_count(2)
+        self.page.get_by_role("button", name="Example · East").click()
+        dialog = self.page.get_by_role("dialog")
+        expect(dialog).to_contain_text("1.32, 103.81")
+        expect(
+            dialog.get_by_role("link", name="OpenStreetMap contributors")
+        ).to_be_visible()
+        self.assertEqual([], self.unexpected)
+
+    def test_provider_isolation(self):
+        pending = []
+        self.page.route("https://photon.komoot.io/api/**", pending.append)
+        self.page.goto(self.url)
+        self.page.set_default_timeout(2000)
+        self.page.get_by_role("button", name="Search places").click()
+        query = self.page.get_by_role("searchbox")
+        query.fill("Coast")
+        self.assertFalse(pending)
+        self.page.get_by_role("button", name="Search Photon").click()
+        expect(self.page.get_by_text("Searching Photon…")).to_be_visible()
+        local = self.page.get_by_role("button", name="East Coast Park")
+        local.click(trial=True)
+        pending.pop().abort()
+        expect(self.page.get_by_text("Photon unavailable", exact=False)).to_be_visible()
+        provider = self.page.get_by_label("Filter by source")
+        provider.select_option(label="Photon")
+        expect(local).to_be_hidden()
+        provider.select_option(label="All sources")
+        query.fill("zzzz")
+        expect(self.page.get_by_text("No local matches", exact=False)).to_be_visible()
+        query.fill("Coast")
+        local.click()
+        expect(self.page.get_by_role("heading", name="East Coast Park")).to_be_visible()
+        self.assertEqual([], self.unexpected)
+
+    def test_find_place_by_keyboard(self):
+        self.page.goto(self.url)
+        self.page.set_default_timeout(2000)
+        trigger = self.page.get_by_role("button", name="Search places")
+        trigger.press("Enter")
+        query = self.page.get_by_role("searchbox")
+        expect(query).to_be_focused()
+        query.fill("East Coast")
+        self.page.get_by_role("button", name="East Coast Park").press("Enter")
+        expect(self.page.get_by_role("heading", name="East Coast Park")).to_be_focused()
+        expect(self.page.get_by_label("Selected place")).to_be_in_viewport()
+        self.page.keyboard.press("Escape")
+        expect(trigger).to_be_focused()
+        expect(self.page.get_by_role("dialog")).to_have_count(0)
+        expect(self.page.get_by_label("Selected place")).to_have_count(0)
+        self.assertEqual([], self.unexpected)
 
     def test_guest_sees_singapore(self):
         self.page.goto(self.url)
@@ -138,7 +282,9 @@ class GuestMap(unittest.TestCase):
         expect(self.page.get_by_role("button", name="Zoom in")).to_be_visible()
         for width in (1280, 390, 320):
             self.page.set_viewport_size({"width": width, "height": 640})
-            expect(self.page.get_by_text("Map style", exact=True)).to_be_in_viewport(ratio=1, timeout=1000)
+            expect(self.page.get_by_text("Map style", exact=True)).to_be_in_viewport(
+                ratio=1, timeout=1000
+            )
             selector = self.page.get_by_role("combobox", name="Map style")
             expect(selector).to_be_in_viewport(ratio=1)
             selector.click(trial=True, timeout=1500)

@@ -1,3 +1,4 @@
+import { mountPlaces } from "./places";
 import { classic, streets } from "./styles";
 import { Map, Marker, ScaleControl, setWorkerUrl } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -9,7 +10,7 @@ export const mapping: WorkspacePlugin = {
   name: "Mapping",
   version: "0.1.0",
   permissions: ["location"],
-  mount(surface, { locate }) {
+  mount(surface, { locate, panel }) {
     surface.className = "mapping";
     surface.innerHTML = `
       <div class="map"></div>
@@ -123,6 +124,7 @@ export const mapping: WorkspacePlugin = {
         button.disabled = false;
       }
     };
+    mountPlaces(surface, map, panel);
     return () => {
       active = false;
       pin?.remove();

@@ -56,7 +56,9 @@
     position: absolute;
     left: 44px;
     top: 6px;
-    font: 600 11px/14px Manrope, sans-serif;
+    font:
+      600 11px/14px Manrope,
+      sans-serif;
     color: #43685f;
     pointer-events: none;
   }
@@ -246,7 +248,12 @@
     box-shadow: var(--lift);
   }
   [role="alert"]:not(:empty) {
+    @media (max-width: 720px) {
+      top: calc(var(--edge) + env(safe-area-inset-top) + 122px);
+    }
     bottom: auto;
-    top: calc(var(--edge) + 66px + env(safe-area-inset-top));
+    @media (min-width: 721px) {
+      top: calc(var(--edge) + 66px + env(safe-area-inset-top));
+    }
   }
 }

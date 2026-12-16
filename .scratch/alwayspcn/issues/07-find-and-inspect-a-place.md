@@ -1,7 +1,7 @@
 # 07: Find and inspect a place
 
 Triage: ready-for-agent
-Status: claimed
+Status: resolved
 Type: implementation
 Blocked by: 06
 
@@ -13,8 +13,16 @@ Search from the map, select a result and inspect it in an accessible panel or sh
 
 ## Acceptance criteria
 
-- [ ] Group and filter providers. Simulate a slow and a failing provider while another returns selectable results.
-- [ ] Handle empty and denied states. Restore focus and unrelated viewport state on close. Reopen supported map and feature links.
-- [ ] Exercise keyboard, touch, back behavior, reduced motion and a single active mobile sheet.
+- [x] Group and filter providers. Simulate a slow and a failing provider while another returns selectable results.
+- [x] Handle empty and denied states. Restore focus and unrelated viewport state on close. Reopen supported map and feature links.
+- [x] Exercise keyboard, touch, back behavior, reduced motion and a single active mobile sheet.
 
 ## Comments
+
+## Answer
+
+Mapping searches a hand-authored AlwaysPCN prototype list of 16 approximate Singapore landmarks, including Kallang Riverside Park. These pins illustrate areas, not verified entrances. Typing only filters the local list. Select **Search Photon** for occasional manual public landmark queries under the [research gate](../../../docs/research/gate.md). Common coordinates and postcodes trigger a warning. This heuristic cannot identify every private query. No reverse lookup or persistent Photon result store.
+
+Select a place to see its source, coordinates and pin. Close, Escape or browser Back dismisses the shared panel and restores focus and the earlier camera. Open **Map link** for the Singapore viewport at search opening, or **Place link** for local details. Example fragments are `#map=1.336,103.833,13` and `#place=Marina%20Barrage`. Photon results have no share links.
+
+From `web/`, `bunx tsc` and `uv run mapping/browser.py` passed. All 15 Chromium tests used fixtures, including proxy links, permission denial, reduced motion, keyboard and touch, interrupted search and provider isolation. Live Photon availability and physical devices were not tested.

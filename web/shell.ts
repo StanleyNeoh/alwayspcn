@@ -1,4 +1,6 @@
+import { createPanel, type Panel } from "./panel";
 interface Platform {
+  panel: Panel;
   locate?: () => Promise<GeolocationCoordinates>;
 }
 
@@ -27,14 +29,15 @@ export function openWorkspace(
 ) {
   const workspace = plugins.find((plugin) => plugin.id === id);
   if (!workspace) throw new Error(`Unknown workspace: ${id}`);
-  const platform: Platform = {};
+  const root = document.createElement("div");
+  const platform: Platform = { panel: createPanel(root) };
   if (workspace.permissions.includes("location") && navigator.geolocation) {
     platform.locate = locate;
   }
-  const root = document.createElement("div");
   surface.replaceChildren(root);
   const unmount = workspace.mount(root, platform);
   return () => {
+    platform.panel.close();
     unmount();
     root.remove();
   };

@@ -29,7 +29,7 @@ Use the first open, unclaimed issue whose blockers are resolved. Claim it before
 | Ticket | Blocked by | What it delivers |
 | --- | --- | --- |
 | [06 · Prototype the guest map as a plugin](issues/06-prototype-the-guest-map-as-a-plugin.md) | 05 | Launch a runnable responsive map through a registered Mapping Plugin so the owner can evaluate the first visible experience. |
-| [07 · Find and inspect a place](issues/07-find-and-inspect-a-place.md) | 06 | **Claimed** · Search from the map, select a result and inspect it in an accessible panel or sheet. |
+| [07 · Find and inspect a place](issues/07-find-and-inspect-a-place.md) | 06 | Search from the map, select a result and inspect it in an accessible panel or sheet. |
 | [08 · Publish the first PCN dataset](issues/08-publish-the-first-pcn-dataset.md) | 05 | Run a permitted PCN source through ingestion and validation to a readable publication. |
 | [09 · Inspect published PCN paths on the map](issues/09-inspect-published-pcn-paths-on-the-map.md) | 06, 08 | Load published PCN geometry through a stock overlay plugin using public map and dataset capabilities. |
 | [10 · Refresh affected descendants only](issues/10-refresh-affected-descendants-only.md) | 08 | Propagate a meaningful upstream change through a derived publication while preserving unrelated outputs. |
@@ -73,3 +73,4 @@ Use the first open, unclaimed issue whose blockers are resolved. Claim it before
 - [04 · Routing](issues/04-benchmark-routing-and-graph-delivery.md) — Prototype lazy source partitions. Complete, partitioned and pgRouting scores agreed on 17 cases. Endpoint-only clipping missed a shorter trip. Device budgets remain open.
 - [05 · Research decision](issues/05-decide-whether-implementation-can-proceed.md) — GO for local foundation. Start 06 and pause for owner review. Hold graph publication, public routing and sustained provider traffic.
 - [06 · Guest map](issues/06-prototype-the-guest-map-as-a-plugin.md) — [Try the prototype and inspect both previews](../../docs/prototype/README.md). Mapping runs independently through ordinary registration. Pause for owner review.
+- [07 · Places](issues/07-find-and-inspect-a-place.md) — Search 16 local landmarks immediately. Photon requires manual submission. Map and local feature links work under the proxy.
