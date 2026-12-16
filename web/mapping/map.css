@@ -1,0 +1,155 @@
+@font-face {
+  font-family: Manrope;
+  src: url("@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2");
+  font-weight: 200 800;
+}
+
+.mapping {
+  --forest: #004e40;
+  --ink: #123c33;
+  --edge: clamp(14px, 2vw, 26px);
+  --lift: 0 2px 5px #123c3326, 0 6px 18px #123c3329;
+  font-family: Manrope, sans-serif;
+  color: var(--ink);
+
+  .map {
+    position: absolute;
+    inset: 0;
+  }
+  .brand,
+  .tools,
+  .credit {
+    position: absolute;
+  }
+  .brand,
+  .north,
+  .zoom {
+    border-radius: 18px;
+    box-shadow: var(--lift);
+    background: white;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: white;
+    background: var(--forest);
+    top: calc(var(--edge) + env(safe-area-inset-top));
+    left: calc(var(--edge) + env(safe-area-inset-left));
+    padding: 12px 20px 12px 15px;
+    font-weight: 800;
+    font-size: 22px;
+    letter-spacing: -0.055em;
+    pointer-events: none;
+  }
+  .tools {
+    display: grid;
+    gap: 12px;
+    right: calc(var(--edge) + env(safe-area-inset-right));
+    bottom: calc(42px + env(safe-area-inset-bottom));
+  }
+  .tools button {
+    display: grid;
+    place-items: center;
+    width: 50px;
+    height: 50px;
+    color: inherit;
+    background: white;
+    border: none;
+    border-radius: 50%;
+    cursor: pointer;
+  }
+  .tools svg {
+    width: 24px;
+    height: 24px;
+  }
+  .zoom svg {
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+  }
+  .zoom button {
+    border-radius: 18px 18px 0 0;
+  }
+  .zoom button + button {
+    border-radius: 0 0 18px 18px;
+    border-top: 1px solid #dbe5e1;
+  }
+  .tools button:hover {
+    background: #e6f7ee;
+  }
+  .tools button:disabled {
+    color: #889f9a;
+    cursor: default;
+  }
+  & :focus-visible {
+    outline: 3px solid #005cc3;
+    outline-offset: -3px;
+  }
+  .credit {
+    bottom: 0;
+    right: 0;
+    padding: 4px calc(9px + env(safe-area-inset-right))
+      calc(4px + env(safe-area-inset-bottom)) 9px;
+    border-radius: 9px 0 0;
+    background: #ffffffec;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .credit a {
+    color: inherit;
+  }
+  .map .maplibregl-ctrl-scale {
+    color: var(--ink);
+    border-color: currentColor;
+    background: #ffffffeb;
+    font:
+      700 12px/18px Manrope,
+      sans-serif;
+    text-align: center;
+    margin: 0 0 calc(10px + env(safe-area-inset-bottom))
+      calc(var(--edge) + env(safe-area-inset-left));
+  }
+  @media (max-width: 520px) {
+    .brand {
+      font-size: 19px;
+      padding: 8px 15px 8px 11px;
+      gap: 7px;
+    }
+    .brand svg {
+      width: 30px;
+    }
+  }
+  .tools .locate {
+    color: white;
+    background: var(--forest);
+    box-shadow: var(--lift);
+  }
+  .tools .locate:hover {
+    background: #087961;
+  }
+  .position {
+    width: 16px;
+    height: 16px;
+    background: #0072e5;
+    border: 3px solid white;
+    border-radius: 50%;
+    box-shadow: 0 0 0 12px #0072e530;
+  }
+  :is([role="status"], [role="alert"]):not(:empty) {
+    position: absolute;
+    bottom: calc(52px + env(safe-area-inset-bottom));
+    left: var(--edge);
+    max-width: min(300px, 100% - 135px);
+    background: white;
+    border-radius: 12px;
+    padding: 12px;
+    font-size: 14px;
+    font-weight: 600;
+    box-shadow: var(--lift);
+  }
+  [role="alert"]:not(:empty) {
+    bottom: auto;
+    top: calc(var(--edge) + 66px + env(safe-area-inset-top));
+  }
+}

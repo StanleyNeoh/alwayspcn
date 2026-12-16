@@ -1,0 +1,122 @@
+import { Map, Marker, ScaleControl, setWorkerUrl } from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
+import "./map.css";
+import type { WorkspacePlugin } from "../shell";
+
+export const mapping: WorkspacePlugin = {
+  id: "mapping",
+  name: "Mapping",
+  version: "0.1.0",
+  permissions: ["location"],
+  mount(surface, { locate }) {
+    surface.className = "mapping";
+    surface.innerHTML = `
+      <div class="map"></div>
+      <div class="brand">
+        <svg viewBox="0 0 36 32" width="36" height="32" fill="none" aria-hidden="true">
+          <path d="M3 28 15 6Q18 1 21 6L32 26Q33 28 30 28H17Q13 28 15 24L19 17" stroke="#bbf889" stroke-width="5" stroke-linecap="round"/>
+        </svg>AlwaysPCN
+      </div>
+      <div class="tools">
+        <button class="north" title="Reset north">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 0 19 12H5Z" fill="#ed493e"/><path d="M12 24 19 12H5Z" fill="currentColor"/>
+          </svg>
+        </button>
+        <div class="zoom">
+          <button title="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M12 4v16"/></svg></button>
+          <button title="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16"/></svg></button>
+        </div>
+        <button class="locate" title="Locate me">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/>
+            <path d="M12 0v4m0 16v4M0 12h4m16 0h4"/>
+          </svg>
+        </button>
+      </div>
+      <div role="status"></div>
+      <div role="alert"></div>
+      <div class="credit">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></div>`;
+    setWorkerUrl("/tiles.worker.js");
+    const map = new Map({
+      container: surface.querySelector<HTMLElement>(".map")!,
+      center: [103.833, 1.336],
+      zoom: 11,
+      maxZoom: 18,
+      attributionControl: false,
+      style: {
+        version: 8,
+        sources: {
+          osm: {
+            type: "raster",
+            tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+            tileSize: 256,
+            maxzoom: 19,
+          },
+        },
+        layers: [{ id: "streets", type: "raster", source: "osm" }],
+      },
+    });
+    const alert = surface.querySelector<HTMLElement>("[role=alert]")!;
+    map.on("error", () => {
+      alert.textContent =
+        "Map tiles unavailable. Check your connection and reload.";
+    });
+    map.on("movestart", () => {
+      alert.textContent = "";
+    });
+    map.addControl(new ScaleControl({ maxWidth: 85 }), "bottom-left");
+    const north = surface.querySelector<HTMLButtonElement>(".north")!;
+    const [plus, minus] =
+      surface.querySelectorAll<HTMLButtonElement>(".zoom button");
+    plus.onclick = () => map.zoomIn();
+    minus.onclick = () => map.zoomOut();
+    north.onclick = () => map.resetNorthPitch();
+    function reflectView() {
+      const bearing = map.getBearing();
+      north.querySelector("svg")!.style.transform = `rotate(${-bearing}deg)`;
+      north.ariaLabel = `Reset north (${Math.round(bearing)}°)`;
+      plus.disabled = map.getZoom() >= map.getMaxZoom();
+      minus.disabled = map.getZoom() <= map.getMinZoom();
+    }
+    reflectView();
+    map.on("move", reflectView);
+    const button = surface.querySelector<HTMLButtonElement>(".locate")!;
+    const status = surface.querySelector<HTMLElement>("[role=status]")!;
+    let pin: Marker | undefined;
+    let active = true;
+    button.onclick = async () => {
+      if (!locate) {
+        status.textContent = "Location unavailable. Try HTTPS or localhost.";
+        return;
+      }
+      button.disabled = true;
+      status.textContent = "Finding your location…";
+      try {
+        const { longitude, latitude } = await locate();
+        if (!active) return;
+        const center: [number, number] = [longitude, latitude];
+        pin ??= new Marker({
+          className: "position",
+          element: document.createElement("div"),
+        });
+        pin.getElement().setAttribute("aria-label", "Your location");
+        pin.setLngLat(center).addTo(map);
+        map.jumpTo({ center, zoom: 15 });
+        status.textContent = "";
+      } catch (error) {
+        status.textContent =
+          error instanceof GeolocationPositionError && error.code === 1
+            ? "Allow location in browser settings and try again."
+            : "Location unavailable. Try again.";
+      } finally {
+        button.disabled = false;
+      }
+    };
+    return () => {
+      active = false;
+      pin?.remove();
+      map.remove();
+    };
+  },
+};
