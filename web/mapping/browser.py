@@ -114,7 +114,18 @@ class GuestMap(unittest.TestCase):
         self.page.evaluate("feed.onmessage({data:'{}'})")
         expect(layer).to_be_visible()
         expect(style).to_have_value("dark")
+        self.page.get_by_role("button", name="Close panel").click()
+        plan = self.page.get_by_role("button", name="Plan route")
+        plan.click()
+        expect(self.page.get_by_label("Travel mode")).to_be_visible()
+        self.page.evaluate("""feed.onmessage({data:'{"routing":{"available":false}}'})""")
+        expect(plan).to_have_count(0)
+        expect(self.page.get_by_role("dialog")).to_have_count(0)
+        expect(layer).to_be_visible()
+        self.page.evaluate("feed.onmessage({data:'{}'})")
+        expect(plan).to_be_visible()
         self.assertEqual([], self.unexpected)
+
     def graph_fixture(self):
         import hashlib
         import json

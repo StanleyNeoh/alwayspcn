@@ -136,11 +136,15 @@ export function launch(workspace: {
     user = account;
     render();
   });
+  function refresh(next: Flags) {
+    if (JSON.stringify(next) === JSON.stringify(flags)) return;
+    flags = next;
+    render();
+  }
   function watch() {
     const socket = new WebSocket(new URL("./api/plugins", location.href));
     socket.onmessage = (event) => {
-      flags = JSON.parse(event.data);
-      render();
+      refresh(JSON.parse(event.data));
     };
     socket.onclose = async () => {
       try {
@@ -149,8 +153,7 @@ export function launch(workspace: {
           signal: AbortSignal.timeout(4000),
         });
         if (response.ok) {
-          flags = await response.json();
-          render();
+          refresh(await response.json());
         }
       } catch {
         /* Retry when connected. */
