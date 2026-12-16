@@ -1,3 +1,4 @@
 .apikeys
 .temp
 node_modules/
+web/.env.local

@@ -27,4 +27,4 @@ Mapping searches a hand-authored AlwaysPCN prototype list of 16 approximate Sing
 
 Select a place to see its source, coordinates and pin. Close, Escape or browser Back dismisses the shared panel and restores focus and the earlier camera. Open **Map link** for the Singapore viewport at search opening, or **Place link** for local details. Example fragments are `#map=1.336,103.833,13` and `#place=Marina%20Barrage`. Photon results have no share links.
 
-From `web/`, `bunx tsc` and `uv run mapping/browser.py` passed. All 15 Chromium tests used fixtures, including proxy links, permission denial, reduced motion, keyboard and touch, interrupted search and provider isolation. Live Photon availability and physical devices were not tested.
+From `web/`, `bunx tsc` and `uv run mapping/browser.py` passed. All 15 Chromium tests used fixtures, including proxy links, permission denial, reduced motion, keyboard and touch, interrupted search and provider isolation. The live Photon follow-up is recorded above. Physical devices remain untested.
