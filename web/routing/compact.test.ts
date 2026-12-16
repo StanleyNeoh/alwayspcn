@@ -1,0 +1,125 @@
+import { test, expect } from "bun:test";
+import { alternatives, solve, type Request } from "./solve";
+import type { Graph } from "./graph";
+
+const graph: Graph = {
+  schema: "routing.v1",
+  version: "national",
+  warning: "Partial",
+  expires: "2099-01-01",
+  source: {
+    id: "singapore",
+    attribution: "Test",
+    sourceUrl: "",
+    licence: "",
+    licenceUrl: "",
+    accessed: "",
+    version: "",
+  },
+  attributes: { schema: "pcn.v1", pcn: null },
+  nodes: {},
+  edges: [],
+  compact: {
+    xy: [103, 1, 103.01, 1],
+    links: [0, 1, 1100, 7, 100],
+  },
+};
+const trip: Request = {
+  origin: [103.002, 1.002],
+  destination: [103.008, 1],
+  mode: "cycling",
+};
+
+test("compact links snap to the path, omitting the approach from distance and geometry", () => {
+  const route = solve(graph, trip);
+  expect(route.metres).toBeCloseTo(660);
+  expect(route.stops).toEqual([[103.002, 1], trip.destination]);
+  expect(route.geometry).toEqual(route.stops);
+  expect(route.segments[0].attributes.pcn).toBeNull();
+});
+
+test("compact alternatives discover three independent corridors even in a large network", () => {
+  const network = {
+    ...graph,
+    compact: {
+      xy: [
+        103, 1, 103.01, 1, 103.005, 1.001, 103.005, 0.999, 103.1, 1, 103.2, 1,
+      ],
+      links: [
+        0,
+        1,
+        1100,
+        15,
+        1,
+        0,
+        2,
+        580,
+        31,
+        2,
+        2,
+        1,
+        580,
+        31,
+        2,
+        0,
+        3,
+        590,
+        15,
+        3,
+        3,
+        1,
+        590,
+        15,
+        3,
+        ...Array(1000).fill([4, 5, 11000, 15, 4]).flat(),
+      ],
+    },
+  };
+  const request: Request = {
+    ...trip,
+    origin: [103, 1],
+    destination: [103.01, 1],
+    tolerance: 10,
+  };
+  expect(alternatives(network, request).map((r) => r.score)).toEqual([
+    1100, 1160, 1180,
+  ]);
+  expect(solve(network, { ...request, weights: { pcn: 1 } }).score).toBe(580);
+  expect(
+    alternatives(network, { ...request, weights: { pcn: -1 } }).map(
+      (r) => r.score,
+    ),
+  ).toEqual([1100, 1180]);
+});
+
+test("waypoints can double back only on links open in that direction", () => {
+  const returning: Request = { ...trip, waypoints: [[103.009, 1]] };
+  expect(() => solve(graph, returning)).toThrow("Leg 2");
+  const route = solve(graph, { ...returning, mode: "walking" });
+  expect(route.stopMetres[1]).toBeCloseTo(770);
+  expect(route.stopMetres[2]).toBeCloseTo(880);
+  expect(route.segments.at(-1)?.original).toEqual(["1", "0"]);
+  expect(() => solve(graph, { ...trip, origin: [103.002, 1.003] })).toThrow(
+    "250 m",
+  );
+  expect(() => solve(graph, { ...trip, origin: trip.destination })).toThrow(
+    "different",
+  );
+});
+
+test("a nearby disconnected link cannot bridge a gap and inaccessible links are skipped", () => {
+  const separated = {
+    ...graph,
+    compact: {
+      xy: [103, 1, 103.01, 1, 103.011, 1, 103.02, 1],
+      links: [0, 1, 1100, 15, 1, 2, 3, 990, 3, 2],
+    },
+  };
+  const destination: [number, number] = [103.011, 1];
+  expect(() =>
+    solve(separated, { ...trip, destination, mode: "walking" }),
+  ).toThrow("connected");
+  expect(solve(separated, { ...trip, destination }).stops[1]).toEqual([
+    103.01, 1,
+  ]);
+});

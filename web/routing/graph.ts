@@ -2,6 +2,8 @@ export type Mode = "walking" | "cycling";
 export interface Graph {
   version: string;
   schema: "routing.v1";
+  // Longitude/latitude pairs and [from, to, metres, access flags, OSM way ID].
+  compact?: { xy: number[]; links: number[] };
   nodes: Record<string, [number, number]>;
   edges: {
     from: string;
