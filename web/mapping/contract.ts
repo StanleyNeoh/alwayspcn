@@ -38,12 +38,14 @@ export type Point = [number, number];
 export interface Sketch {
   select(listener: (point: Point) => void): void;
   center(): Point;
+  /** Leave a slot empty to preserve numbering for incomplete sketches. */
   draw(points: (Point | undefined)[], line?: Point[], highlights?: Point[][]): void;
   fit(points: Point[]): void;
 }
 export interface MapTool {
   id: string;
   name: string;
+  /** A label makes the action available. Selecting it calls open with the point. */
   placeAction?(at: Point): string | undefined;
   open(content: HTMLElement, sketch: Sketch, at?: Point): () => void;
 }

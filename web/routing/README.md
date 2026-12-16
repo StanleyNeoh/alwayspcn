@@ -1,5 +1,11 @@
 # Local Lornie trial
 
+Search for **Lornie trial endpoint**, select the local result and choose
+**Directions** to start with the destination filled in. The trial limits
+this action to the reviewed endpoint. Escape clears the sketch and returns
+focus to Search places.
+
+
 Open **Plan route**, choose walking or cycling and use the Lornie example.
 Alternatively select each endpoint on the map or pan with the keyboard and
 use the map centre. Only **Calculate route** loads a graph. The browser sends

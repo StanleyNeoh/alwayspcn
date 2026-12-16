@@ -1047,6 +1047,30 @@ class GuestMap(unittest.TestCase):
         expect(self.page.get_by_role("heading", name="East Coast Park")).to_be_visible()
         self.assertEqual([], self.unexpected)
 
+    def test_substitute_directions(self):
+        script = subprocess.check_output(
+            ["bun", "build", "mapping/substitute.fixture.ts", "--loader", ".css:text"]
+        )
+        page = self.page
+        page.route(self.url + "guest.js*", lambda r: r.fulfill(
+            content_type="application/javascript", body=script))
+        page.goto(self.url)
+        page.get_by_role("button", name="Search places").click()
+        page.get_by_role("button", name="West Coast Park").click()
+        action = page.get_by_role("button", name="Directions")
+        expect(page.get_by_label("Selected place")).to_have_count(1)
+        expect(action).to_have_count(0)
+        page.evaluate("app.update(['alternative'])")
+        expect(action).to_be_visible(timeout=1500)
+        page.evaluate("app.update([])")
+        expect(action).to_have_count(0)
+        page.evaluate("app.update(['alternative'])")
+        action.press("Enter")
+        expect(page.get_by_role("dialog")).to_contain_text("103.7639, 1.2931")
+        page.evaluate("app.update([])")
+        expect(page.get_by_role("dialog")).to_have_count(0)
+        expect(page.get_by_label("Point 1", exact=True)).to_have_count(0)
+
     def test_directions_by_keyboard(self):
         page = self.page
         page.goto(self.url)
@@ -1073,6 +1097,7 @@ class GuestMap(unittest.TestCase):
         query.fill("East Coast")
         self.page.get_by_role("button", name="East Coast Park").press("Enter")
         expect(self.page.get_by_role("heading", name="East Coast Park")).to_be_focused()
+        expect(self.page.get_by_role("button", name="Directions")).to_have_count(0)
         expect(self.page.get_by_label("Selected place")).to_be_in_viewport()
         self.page.keyboard.press("Escape")
         expect(trigger).to_be_focused()
