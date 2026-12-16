@@ -1,0 +1,9 @@
+{
+  "id": "sengkang-riverbank-v1",
+  "processor": "shared-ways-riverbank-v1",
+  "pbfSha256": "f786a63899e8a2edc3159c8bd452e688d490e92c2c7dae4781e2d291437d8cd5",
+  "way": 952178524,
+  "node": 1754672451,
+  "expires": "2026-12-31",
+  "evidence": "../docs/research/gate.md#sengkang-riverbank-junction--16-december-2026"
+}

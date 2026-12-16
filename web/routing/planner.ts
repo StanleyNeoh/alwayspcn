@@ -1,5 +1,4 @@
 import { coverage } from "./coverage";
-import { examples as sections } from "./examples";
 import { connectedVersion } from "./variant";
 import { connectedExamples, trialTip, trialInfo } from "./connected";
 import type { Trip } from "./restore";
@@ -23,7 +22,7 @@ export function planner(
   services: import("../shell").BrowserServices = {},
 ) {
   const connected = connectedVersion();
-  const examples = connected ? connectedExamples(connected) : sections;
+  const examples = connectedExamples(connected);
   content.classList.add("planner");
   content.innerHTML = `
     <h2>Plan route</h2>
