@@ -6,7 +6,7 @@ This is a provisional backlog. Reassess scope and sequencing after the first run
 
 ## Current checkpoint
 
-The owner approved proceeding through the remaining tickets. PCN completeness work remains deferred. [The revised routing gate](../../docs/research/gate.md#revised-decision-for-14--16-december-2026) permits local trials on one bounded Lornie section and synthetic fixtures. Public launch, islandwide routing and native field sign-off remain gated.
+The owner approved proceeding through the remaining tickets. The owner resumed PCN coverage work with [32 · Northeast trial](issues/32-northeast-trial.md). [The revised routing gate](../../docs/research/gate.md#revised-decision-for-14--16-december-2026) permits local trials on one bounded Lornie section and synthetic fixtures. Public launch, islandwide routing and native field sign-off remain gated.
 
 ## What to review first
 
