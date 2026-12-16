@@ -71,6 +71,22 @@ def test_unreviewed_source_cannot_replace_a_publication(tmp_path):
     assert not list(tmp_path.glob("*.json"))
 
 
+def test_refreshed_source_requires_new_riverbank_review(tmp_path, monkeypatch):
+    import hashlib
+    from datetime import date
+
+    from pipelines.osm import SOURCE, publish
+
+    candidate = tmp_path / "refresh.osm.pbf"
+    candidate.write_bytes(b"refreshed extract")
+    digest = hashlib.sha256(candidate.read_bytes()).hexdigest()
+    monkeypatch.setitem(SOURCE, "version", digest)
+    monkeypatch.setitem(SOURCE, "accessed", date.today().isoformat())
+    with pytest.raises(ValueError, match="Riverbank review digest"):
+        publish(candidate, tmp_path, riverbank=True)
+    assert not list(tmp_path.glob("*.json"))
+
+
 def test_connected_publication(tmp_path):
     import hashlib
     import json

@@ -3,7 +3,6 @@ import {
   trialInfo,
   trialTip,
 } from "../web/routing/connected";
-import { examples as sections } from "../web/routing/examples";
 import { registerTrips, placeAction, type Trip } from "../web/routing/restore";
 import { useEffect, useState } from "react";
 import { Alert, Text, Linking } from "react-native";
@@ -22,7 +21,7 @@ import { coverage } from "../web/routing/coverage";
 import type { Tool } from "./contract";
 import * as Store from "expo-secure-store";
 const connected = process.env.EXPO_PUBLIC_GRAPH;
-const examples = connected ? connectedExamples(connected) : sections;
+const examples = connectedExamples(connected);
 const site = process.env.EXPO_PUBLIC_API_URL;
 const consentKey = "alwayspcn.routing.server",
   pendingKey = "alwayspcn.routing.pending";

@@ -1,4 +1,4 @@
-import type { examples } from "./examples";
+import { examples } from "./examples";
 
 // Sample endpoints from the reviewed BBBike extract, © OpenStreetMap contributors.
 // https://www.openstreetmap.org/copyright · https://opendatacommons.org/licenses/odbl/1-0/
@@ -35,7 +35,8 @@ const baseExamples: typeof examples = [
 const riverbank =
   "6eccad8ee4cebfdf963848b556953a8d2df0d178aa1b4a187a67b723df2ac7e4";
 
-export function connectedExamples(version: string): typeof examples {
+export function connectedExamples(version: string | undefined): typeof examples {
+  if (!version) return examples;
   if (version !== riverbank) return baseExamples;
   return [
     ...baseExamples,

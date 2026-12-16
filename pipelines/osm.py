@@ -149,7 +149,7 @@ def build(nodes, tags, ways, restricted, roads):
     return largest
 
 
-def read_inputs(path, bounds, *, riverbank=False):
+def read_inputs(path, bounds, *, correction=None):
     import osmium
 
     west, south, east, north = bounds
@@ -175,10 +175,10 @@ def read_inputs(path, bounds, *, riverbank=False):
                     # Only the two bank paths share this endpoint in the pinned
                     # extract. The construction way itself remains excluded.
                     if (
-                        riverbank
+                        correction
                         and h == "construction"
-                        and w.id == 952178524
-                        and n.ref == 1754672451
+                        and w.id == correction["way"]
+                        and n.ref == correction["node"]
                     ):
                         continue
                     if h in ("service", "track") and j in (0, len(w.nodes) - 1):
@@ -214,29 +214,35 @@ def read_inputs(path, bounds, *, riverbank=False):
     }
 
 
-def extract(path, *, riverbank=False):
-    return build(**read_inputs(path, SOURCE["bounds"], riverbank=riverbank))
+def extract(path, *, correction=None):
+    return build(**read_inputs(path, SOURCE["bounds"], correction=correction))
 
 
 def verify_digest(path):
     with path.open("rb") as f:
-        if hashlib.file_digest(f, "sha256").hexdigest() != SOURCE["version"]:
+        digest = hashlib.file_digest(f, "sha256").hexdigest()
+        if digest != SOURCE["version"]:
             raise ValueError("Unreviewed OSM digest")
+        return digest
 
 
 def publish(path, directory, *, riverbank=False):
-    verify_digest(path)
+    digest = verify_digest(path)
+    correction = None
     accessed = date.fromisoformat(SOURCE["accessed"])
     expires = accessed + timedelta(days=SOURCE["expireDays"])
     if riverbank:
-        expires = min(expires, date(2026, 12, 31))
+        correction = json.loads(Path(__file__).with_name("riverbank.json").read_text())
+        if digest != correction["pbfSha256"]:
+            raise ValueError("Riverbank review digest mismatch")
+        expires = min(expires, date.fromisoformat(correction["expires"]))
     if not accessed <= date.today() < expires:
         raise ValueError("Review expired")
-    graph = extract(path, riverbank=riverbank)
+    graph = extract(path, correction=correction)
     graph.update(
         schema="routing.v1",
-        source={**SOURCE, "processor": "shared-ways-riverbank-v1"}
-        if riverbank
+        source={**SOURCE, "processor": correction["processor"]}
+        if correction
         else SOURCE,
         expires=expires.isoformat(),
         warning="Shared paths only. PCN is based on OSM tags. Desktop study without live closure or field checks.",
