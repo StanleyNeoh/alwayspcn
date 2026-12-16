@@ -6,7 +6,7 @@ Companion to `singapore-map-handoff.md`. This specification supersedes earlier l
 
 - Launch directly into the map on web and mobile. No marketing homepage, travel marketplace, promotional hero, or mandatory onboarding.
 - The map is the persistent workspace. Opening a plugin should not reset the viewport or navigate away unless necessary.
-- Keep the core shell independent of plugin functionality. No hardcoded Route, Food, Weather, Activities, Explore or Navigate destinations.
+- Keep the core shell independent of plugin functionality. No hardcoded Map, Route, Food, Weather, Activities, Explore or Navigate destinations.
 - Use compact, modern, accessible icon controls with tooltips on desktop and accessible names on all platforms. Mobile uses short labels where discoverability requires them.
 - One action, one canonical entry point. Avoid duplicated toolbars, tabs, menus and settings.
 - Prefer progressive disclosure, contextual panels, bottom sheets and menus over standalone pages.
@@ -14,18 +14,20 @@ Companion to `singapore-map-handoff.md`. This specification supersedes earlier l
 
 ## 2. V3 visual references (pending product-owner approval)
 
-- [Web: guest and personalized workspaces](references/web-map.png)
-- [Mobile: guest, plugins, layers, discovery and navigation](references/mobile.png)
-- [Admin: dataset inspection and plugin registry](references/admin.png)
+- [Web: guest and personalized workspaces](web-map.png)
+- [Mobile: guest, plugins, layers, discovery and navigation](mobile.png)
+- [Admin: dataset inspection and plugin registry](admin.png)
 
 These replace the earlier visual references. All maps, metrics, branding and data are illustrative. The written specification overrides the following known mockup discrepancies:
 - Web: a disabled Weather plugin must not appear in Layers; the Hawker Centres shortcut must be a real shell-managed navigation contribution, not a hardcoded control. Map returns to the workspace without resetting its viewport.
 - Mobile: no introductory marketing screen, automatic Explore/Near you sheet, or More plugins coming placeholder. PCN routing is a stock plugin, not built into the shell. Hawker Centres can contribute a real page or navigation shortcut; weather is illustrated as layer-only. Account access must also be present for guests.
-- Admin: guest-default and global availability switches belong to the plugin registry, not dataset details. Do not add runtime Add Plugin or Add Dataset controls for developer-authored definitions. Registry and datasets are separate destinations; the combined board illustrates both, not a single required page. Include Versions in dataset details. Basemap and layer controls are shell capabilities, not required plugins.
+- Admin: guest-default and global availability switches belong to the plugin registry, not dataset details. Do not add runtime Add Plugin or Add Dataset controls for developer-authored definitions. Registry and datasets are separate destinations; the combined board illustrates both, not a single required page. Include Versions in dataset details. Mapping supplies basemap and layer controls.
 
 ## 3. Web application
 
-### Persistent shell
+### Persistent workspace
+
+The shell mounts the configured default workspace plugin. Mapping contributes the Map destination, map controls, Layers and location search. Keep the workspace mounted while opening other panels. Routing contributes its own planning and navigation interfaces.
 
 | Entry | Purpose | Behavior |
 |---|---|---|
@@ -41,7 +43,15 @@ Search and map controls are not navigation tabs. Map is the default workspace, n
 
 ### Plugin panels
 
-An enabled plugin can contribute navigation tabs, standalone pages, an icon, contextual panel, map layers, settings and actions through shell-managed contracts. The route plugin contributes origin/destination inputs, walking/cycling selection, preference sliders, route results and navigation entry. Weather may contribute a layer and legend without requiring a panel. Food and activities may contribute search/filter capabilities and feature details. These are examples, subject to availability and research.
+An enabled plugin can contribute navigation tabs, standalone pages, an icon, contextual panel, map layers, settings and actions through shell-managed contracts. The route plugin contributes origin/destination inputs, walking/cycling selection, routing profile presets, signed preference sliders, ordered waypoints, route comparisons and navigation entry. Weather may contribute a layer and legend without requiring a panel. Food and activities may contribute search/filter capabilities and feature details. These are examples, subject to availability and research.
+
+Keep the plugin library flat. Show who each plugin is for, which plugins it extends and its dependencies. Confirm required activations together and warn before disabling dependents. Explain unavailable profile weights and retain their values.
+
+Offer a small set of routing presets, adjustable alternative tolerance and up to three distinct routes. Default to on-device routing. Offer explicit server opt-in for lower-powered devices. Apply these behaviors on web and mobile.
+
+Guests and signed-in users can choose execution on this device before the graph loads. Show download progress. On a recoverable resource failure, explain the issue and offer retry, explicit server calculation or cancellation. Keep the map and routing settings usable without loading the graph.
+
+If initialization was interrupted, open the map without retrying. Explain the interruption without assuming its cause. Offer retry, server routing by consent, or continued map use without routing.
 
 No route panel is open by default. A plugin with unavailable data displays a concise reason and last-known freshness when relevant. Do not show nonfunctional placeholder tabs.
 
@@ -56,7 +66,7 @@ No route panel is open by default. A plugin with unavailable data displays a con
 
 ### Navigation
 
-Proposed bottom navigation: Map, Plugins, Saved. Account/settings is accessed through an avatar or menu, not a fourth permanent tab. Use a map-first startup screen, floating search, location and layer controls. If usability testing shows the plugin launcher works better as a floating control, simplify the bottom bar rather than keeping both.
+Bottom navigation: Map, Plugins, Saved. Account/settings is accessed through an avatar or menu, not a fourth permanent tab. Use a map-first startup screen, floating search, location and layer controls. If usability testing shows the plugin launcher works better as a floating control, simplify the bottom bar rather than keeping both.
 
 | Entry | Purpose |
 |---|---|
@@ -76,7 +86,7 @@ Do not add a separate Home feed, Explore feed, Deals, Bookings, or hardcoded wea
 
 ## 5. Admin console
 
-Admin is a protected web-only operational workspace. No mobile admin application required. Proposed default destination is Datasets, not a generic KPI dashboard.
+Admin is a protected web-only operational workspace. No mobile admin application required. Open Datasets by default.
 
 | Navigation | Purpose |
 |---|---|
@@ -90,13 +100,19 @@ Admin is a protected web-only operational workspace. No mobile admin application
 
 Use one detail workspace with Overview, Lineage, Preview and Versions as contextual tabs only when meaningful. Overview contains schema, status, refresh policy and source attribution. Lineage shows upstream/downstream dependencies and versions. Preview provides table or map according to data type and permissions. Versions lists materialized versions and publication state. Include authorized refresh/retry actions and links to relevant Airflow runs. Configuration files remain the source of truth; avoid UI edits that create a competing configuration store.
 
+Show qualitative assessment evidence and limitations, licensing restrictions and the last successful check separately from the last meaningful change. Authorized admins can suspend and resume operations and roll back to compatible, permitted versions. Explain unavailable actions and audit changes.
+
+Show the last refresh outcome separately from freshness. Distinguish declared dependencies from actual input versions in Lineage. Identify publication groups in Versions and explain why a required member blocks publication. Keep eligible published data accessible if Airflow is unavailable.
+
+For network inspection, display unverified gaps as dashed straight lines labeled as unverified. Keep these lines out of navigable routes.
+
 ### Source detail
 
 Show adapter identity, endpoints, dataset inventory, licensing and connectivity status. Secrets must never be displayed in plaintext. No separate credentials management page unless needed.
 
 ### Plugin detail
 
-Show declared dependencies, status, supported platforms, contributed layers and capabilities. Provide controls for global plugin availability and the default guest plugin set; distinguish these from user-level activation.
+Distinguish required and optional plugin dependencies from dataset dependencies. Show status, supported platforms, contributed layers and capabilities. Provide controls for global plugin availability and the default guest plugin set; distinguish these from user-level activation.
 
 ### Exclusions
 
@@ -104,17 +120,20 @@ No generic Overview dashboard, vanity analytics, duplicate pipeline execution hi
 
 ## 6. Shared interaction contracts
 
-- Plugin registration declares optional navigation tabs, standalone pages, icon, supported platforms, required datasets and optional panels/layers/actions.
-- Shell owns viewport, panel placement, focus, navigation state, layer ordering and lifecycle.
+- Plugins declare capabilities, supported platforms, permissions and required and optional datasets. Visual contributions are optional.
+- The shell owns layout, focus, navigation state and plugin lifecycle. Mapping owns the viewport, feature selection and layer ordering. Plugins request map interactions through its public capability.
 - Distinguish plugin activation from layer visibility: a plugin may have several layers or no layers.
 - Avoid orphaned UI when a plugin is disabled or unavailable. Clean up its panels and layers without losing unrelated state.
 - Deep links should restore supported map position, feature or plugin context without requiring separate top-level pages.
 - Provide accessible focus, keyboard controls, touch targets, reduced motion, error states and attribution.
 - Use contextual empty states rather than permanent instructional text.
+- Group and filter search results from enabled plugins by source or category. Show results as they arrive. A slow or failed provider must leave other results usable. Allow specialist search within a plugin.
+- Show actions only for applicable feature types with available capabilities. For example, a water point can offer Add as waypoint when routing is available.
+- Preserve plugin-defined saved objects across deactivation. Restore access on eligible reactivation. Keep unrelated panels, layers and saved items usable during plugin failures.
 
 ### Guest and signed-in navigation
 
-Guests start on the map with the administrator-defined stock plugin set (park connector routing initially proposed; weather optional). The plugin catalogue is discoverable without signing in. Additional eligible plugins show a contextual sign-in action rather than dead tabs. Do not render navigation contributions from plugins that are not enabled.
+Guests start on the map with the administrator-defined stock plugin set (Mapping, PCN routing and PCN overlay initially, weather off). The plugin catalogue is discoverable without signing in. Additional eligible plugins show a contextual sign-in action rather than dead tabs. Do not render navigation contributions from plugins that are not enabled.
 
 Signed-in users can activate/deactivate eligible plugins, customize navigation order or pinned shortcuts, and synchronize plugin preferences and layer visibility. The shell owns layout and style; plugin contributions can open standalone pages or contextual map panels. On mobile, use a bounded navigation bar and put overflow in the plugin launcher. Do not add empty tabs just to fill available space.
 
@@ -133,16 +152,19 @@ On logout restore the guest configuration. On disable/revocation remove contribu
 9. Web and mobile support guest use, contextual sign-in and accessible navigation.
 10. Guest catalogue browsing works without sign-in; restricted activation prompts sign-in; signed-in customization persists across devices; logout restores guest defaults.
 11. Mockup discrepancies are resolved in favor of this specification, not copied blindly.
+12. Delay one plugin search and fail another. Other results remain selectable. Selecting Directions from a compatible result opens the routing workflow for that location.
+13. Disable and re-enable a plugin with saved items. Verify restoration, access checks and preservation of unrelated state.
+14. In a test configuration without Routing, Mapping still opens, searches and displays layers. Register Routing and verify it can select endpoints, display a route and release its overlays through public capabilities.
 
-## 8. Decisions to confirm
+## 8. Product defaults
 
-The exact mobile bottom-bar composition, default admin destination, whether Saved supports guest-local persistence, and whether guest weather is enabled by default are proposed design decisions. Validate with the product owner and usability testing. This is a navigation specification, not a claim that all illustrated features are implemented or that source data has been verified.
+Saved requires sign-in for places, routes and routing profiles. Guests can adjust preferences during their session. Admins must retain PCN routing in the guest set but can suspend it during incidents. Validate navigation through usability testing. This is a navigation specification, not a claim that all illustrated features are implemented or that source data has been verified.
 
 ## 9. V3 navigation state and parity contract
 
-Use the following state matrix as the implementation and visual QA reference. The example assumes PCN routing is the only stock plugin; weather remains an administrator-configurable option, not a fixed policy.
+Use the following state matrix as the implementation and visual QA reference. The initial stock set includes Mapping, PCN routing and the PCN overlay; weather remains an administrator-configurable option, not a fixed policy.
 
-| State | Core navigation | Plugin contributions | Layers |
+| State | Visible navigation | Plugin contributions | Layers |
 |---|---|---|---|
 | Guest | Map, Plugins, Saved, account menu | PCN route action | Enabled PCN overlays |
 | Guest catalogue | Same shell | Weather and Hawker Centres discoverable; sign-in to enable | Unchanged |
@@ -153,7 +175,7 @@ Use the following state matrix as the implementation and visual QA reference. Th
 | Logout | Guest shell | Restore stock contributions | Restore guest layer state |
 
 ### Placement rules
-Web: compact shell controls plus a dynamic plugin shortcut region. Mobile: Map, Plugins and Saved remain the proposed stable bottom destinations; allow a pinned plugin destination when space permits, with overflow in Plugins. Never shrink touch targets to accommodate extra plugins. Both clients expose every eligible enabled plugin workflow, including standalone pages, settings, saved items, layers and routing. A platform adapter may change presentation, not silently remove functionality. Native background GPS is a documented platform-specific enhancement; web supports foreground navigation where browser capabilities allow.
+Web: compact shell controls plus a dynamic plugin shortcut region. Mobile: Map, Plugins and Saved remain the stable bottom destinations; allow a pinned plugin destination when space permits, with overflow in Plugins. Never shrink touch targets to accommodate extra plugins. Both clients expose every eligible enabled plugin workflow, including standalone pages, settings, saved items, layers and routing. A platform adapter may change presentation, not silently remove functionality. Native background GPS is a documented platform-specific enhancement; web supports foreground navigation where browser capabilities allow.
 
 ### Verification scenarios
 - Enable Hawker Centres on web; sign in on mobile and verify its page, overlay and preferences are available. Disable on mobile and verify removal on web after synchronization.
