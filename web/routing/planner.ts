@@ -1,3 +1,5 @@
+import { coverage } from "./coverage";
+import { examples } from "./examples";
 import type { Trip } from "./restore";
 import type { Saved } from "../saved";
 import type { Sketch, Point } from "../mapping/contract";
@@ -21,7 +23,7 @@ export function planner(
   content.classList.add("planner");
   content.innerHTML = `
     <h2>Plan route</h2>
-    <p>Lornie trial only</p>
+    <p>Separate trial sections in the northeast and Lornie. No full loop.</p>
     <div class="recovery" hidden>
       <p>Local calculation was interrupted. Choose your stops again to retry, opt into server calculation or continue using the map.</p>
     </div>
@@ -29,9 +31,10 @@ export function planner(
     <small>Off by default. Sends stops and preferences to AlwaysPCN for this calculation only. Choice saved on this device.</small>
     <div class="route-options">
       <select aria-label="Travel mode" autofocus><option value="walking">Walking</option><option value="cycling">Cycling</option></select>
+      <select aria-label="Trial section"></select>
       <button>Use Lornie example</button>
     </div>
-    <p>Pick a point on the map or use the map centre.</p>
+    <small class="trial-tip">Choose a section or pick two points on one path.</small>
     <div class="endpoints"></div>
     <button>Add waypoint</button>
     <button>Use map centre</button>
@@ -172,11 +175,20 @@ export function planner(
   mode.onchange = reset;
   add.onclick = () => choose(-1);
   center.onclick = () => pick(map.center());
+  const section = content.querySelector<HTMLSelectElement>(
+    '[aria-label="Trial section"]',
+  )!;
+  const tip = content.querySelector<HTMLElement>(".trial-tip")!;
+  for (const item of examples) section.add(new Option(item.name));
+  section.onchange = () => {
+    example.textContent = "Use " + section.value + " example";
+    tip.textContent =
+      section.value === "Serangoon fork"
+        ? "Set score tolerance to 50% to compare both paths with Neutral and Prefer PCN."
+        : "Choose a section or pick two points on one path.";
+  };
   example.onclick = () => {
-    const sample: Point[] = [
-      [103.822176, 1.340493],
-      [103.827931, 1.341192],
-    ];
+    const sample = examples[section.selectedIndex].points;
     points.splice(0, points.length, ...sample);
     render(0);
     map.fit(sample);
@@ -262,6 +274,8 @@ export function planner(
         const metrics = document.createElement("small");
         metrics.textContent =
           Math.round(route.metres) + " m · About " + route.minutes + " min";
+        if (routes.length > 1)
+          metrics.append(" · ", coverage(route).label);
         button.append(metrics);
         button.onclick = () => select(index);
         return button;

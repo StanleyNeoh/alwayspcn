@@ -50,14 +50,46 @@ def compile_graph(db, lines, reviews):
             ).fetchone()
             if metres <= 0:
                 raise ValueError("Empty edge")
+            attributes = (
+                {"attributes": {"pcn": line["pcn"]}} if line.get("pcn") is False else {}
+            )
             if direction != "reverse":
-                edges.append({"from": a, "to": b, "metres": metres, "modes": modes})
+                edges.append(
+                    {"from": a, "to": b, "metres": metres, "modes": modes, **attributes}
+                )
             if direction != "forward":
-                edges.append({"from": b, "to": a, "metres": metres, "modes": modes})
+                edges.append(
+                    {"from": b, "to": a, "metres": metres, "modes": modes, **attributes}
+                )
     return {"nodes": nodes, "edges": edges}
 
 
-def publish_graph(db, review=REVIEW, *, attribute_schema="pcn.v1"):
+def reviewed_line(feature, order):
+    geometry = feature["geometry"]
+    props = feature["properties"]
+    parts = geometry["coordinates"]
+    if geometry["type"] == "LineString":
+        parts = [parts]
+    if sorted(order) != list(range(len(parts))) or props["PARK_TYPE"] not in (
+        "Park",
+        "Park Connector",
+    ):
+        raise ValueError("Incompatible source")
+    points = []
+    for index in order:
+        part = parts[index]
+        if points and points[-1] != part[0]:
+            raise ValueError("Unconnected source parts")
+        points.extend(part[1:] if points else part)
+    return {
+        "points": points,
+        "walking": props["ALLOW_WALKING"],
+        "cycling": props["ALLOW_CYCLING"],
+        "pcn": props["PARK_TYPE"] == "Park Connector",
+    }
+
+
+def publish_graph(db, review=REVIEW, *, attribute_schema="pcn.v1", northeast=False):
     """Publish only the reviewed Tracks extent. Closures may narrow eligibility."""
     if dict(review, closed=[]) != dict(REVIEW, closed=[]) or (
         review["track"],
@@ -83,21 +115,20 @@ def publish_graph(db, review=REVIEW, *, attribute_schema="pcn.v1"):
         if today >= expires:
             raise ValueError("Review expired")
         records = validate(db, raw, TRACKS, "tracks_v1")
-        (track,) = [
-            f for f in records if f["properties"]["OBJECTID"] == review["track"]
-        ]
-        props = track["properties"]
-        if (
-            track["geometry"]["type"] != "LineString"
-            or props["PARK_TYPE"] != "Park Connector"
-        ):
-            raise ValueError("Incompatible source")
-        line = {
-            "points": track["geometry"]["coordinates"],
-            "walking": props["ALLOW_WALKING"],
-            "cycling": props["ALLOW_CYCLING"],
+        by_id = {f["properties"]["OBJECTID"]: f for f in records}
+        reviews = [review]
+        if northeast:
+            regional = json.loads((HERE / "northeast.json").read_text())
+            if regional["sha256"] != TRACKS["sha256"]:
+                raise ValueError("Unreviewed northeast source")
+            reviews.extend(dict(r, direction="both") for r in regional["sections"])
+        lines = {
+            r["track"]: reviewed_line(by_id[r["track"]], r.get("parts", [0]))
+            for r in reviews
         }
-        graph = compile_graph(db, {review["track"]: line}, [review])
+        if not lines[15200]["pcn"]:
+            raise ValueError("Incompatible Lornie source")
+        graph = compile_graph(db, lines, reviews)
         if not graph["edges"]:
             raise ValueError("No eligible paths")
         graph.update(
@@ -108,8 +139,18 @@ def publish_graph(db, review=REVIEW, *, attribute_schema="pcn.v1"):
             expires=expires.isoformat(),
             warning="Lornie trial only. No field verification or live closure feed.",
         )
+        if northeast:
+            graph.update(
+                processor="northeast_v1",
+                reviewedTracks=list(lines),
+                regionalReview=regional,
+                warning="Selected sections only. PCN follows NParks Tracks. No field verification or live closure feed.",
+            )
         if attribute_schema == graph["source"]["schema"]:
             graph["attributes"] = {"schema": attribute_schema, "pcn": True}
+        else:
+            for edge in graph["edges"]:
+                edge.pop("attributes", None)
         payload = json.dumps(
             graph, sort_keys=True, allow_nan=False, separators=(",", ":")
         )
@@ -128,7 +169,12 @@ def publish_graph(db, review=REVIEW, *, attribute_schema="pcn.v1"):
 
 
 if __name__ == "__main__":
+    import argparse
+
     import psycopg
 
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--northeast", action="store_true")
+    args = parser.parse_args()
     with psycopg.connect() as db:
-        print(publish_graph(db))
+        print(publish_graph(db, northeast=args.northeast))

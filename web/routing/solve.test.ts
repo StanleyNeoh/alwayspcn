@@ -561,3 +561,36 @@ test("withdrawal behind the traveller only matters when traversed again", () => 
     ).toBe(retrace ? "closed" : "tracking");
   }
 });
+
+test("repeated forks that exceed the trial search budget fail explicitly", () => {
+  const fork: Graph = {
+    ...graph,
+    edges: ["b", "d"].flatMap((v) =>
+      ["a", "c"].flatMap((u) => [
+        {
+          from: u,
+          to: v,
+          modes: ["walking"] as Graph["edges"][number]["modes"],
+          metres: 100,
+        },
+        {
+          from: v,
+          to: u,
+          modes: ["walking"] as Graph["edges"][number]["modes"],
+          metres: 100,
+        },
+      ]),
+    ),
+  };
+  expect(() =>
+    solve(fork, {
+      mode: "walking",
+      origin: graph.nodes.a,
+      waypoints: Array.from(
+        { length: 8 },
+        (_, i) => graph.nodes[i % 2 ? "a" : "c"],
+      ),
+      destination: graph.nodes.c,
+    }),
+  ).toThrow("fewer waypoints");
+});

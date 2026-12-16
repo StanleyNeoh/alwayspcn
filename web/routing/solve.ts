@@ -84,6 +84,11 @@ export function alternatives(
       throw failed(Math.max(1, index), error.message);
     }
   });
+  const outgoing = new Map<string, Edge[]>();
+  for (const edge of edges) {
+    if (!outgoing.has(edge.from)) outgoing.set(edge.from, []);
+    outgoing.get(edge.from)!.push(edge);
+  }
   const start = stops[0];
   const repeated = stops.findIndex((stop, i) => stop === stops[i + 1]);
   if (repeated >= 0)
@@ -125,6 +130,9 @@ export function alternatives(
   let limit = Infinity;
   let furthestLeg = 1;
   while (pending.length) {
+    // Repeated trips across the same fork can double candidates on each leg.
+    if (pending.length > 128)
+      throw new Error("Too many route combinations. Try fewer waypoints.");
     pending.sort((a, b) => a.cost - b.cost);
     const { node, path, cost, leg, offset } = pending.shift()!;
     furthestLeg = Math.max(leg, furthestLeg);
@@ -154,9 +162,8 @@ export function alternatives(
       if (routes.length === 3) break;
       continue;
     }
-    for (const edge of edges) {
+    for (const edge of outgoing.get(node) ?? []) {
       if (
-        edge.from !== node ||
         edge.to === node ||
         path.some((e, index) => index >= offset && e.from === edge.to)
       )

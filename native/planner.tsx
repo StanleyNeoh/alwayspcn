@@ -1,3 +1,4 @@
+import { examples } from "../web/routing/examples";
 import { registerTrips, placeAction, type Trip } from "../web/routing/restore";
 import { useEffect, useState } from "react";
 import { Alert, Text, Linking } from "react-native";
@@ -226,22 +227,22 @@ export const planner: DatasetPlugin<Tool, import("./platform").Services> = {
             )}
             <Text>
               Tap the map to add stops · {points.length} selected. Trial
-              coverage is limited to Lornie.
+              sections in the northeast and Lornie are separate. Use Serangoon
+              fork with 50% tolerance to compare both paths.
             </Text>
             <Row>
-              <Action
-                run={() => {
-                  const pair: Point[] = [
-                    [103.822176, 1.340493],
-                    [103.827931, 1.341192],
-                  ];
-                  prefilled(false);
-                  set(pair);
-                  map.fit(pair);
-                }}
-              >
-                Lornie example
-              </Action>
+              {examples.map(({ name, points: pair }) => (
+                <Action
+                  key={name}
+                  run={() => {
+                    prefilled(false);
+                    set([...pair]);
+                    map.fit(pair);
+                  }}
+                >
+                  {name} example
+                </Action>
+              ))}
               <Action
                 run={() => {
                   prefilled(false);

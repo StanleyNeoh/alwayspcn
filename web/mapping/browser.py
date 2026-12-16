@@ -545,6 +545,29 @@ class GuestMap(unittest.TestCase):
         page.route("**/api/graph*",download)
         return calls
 
+    def test_route_while_tiles_pending(self):
+        self.graph_fixture()
+        page = self.page
+        page.set_viewport_size({"width": 1280, "height": 800})
+        stalled = []
+        page.route("**/test/**/*.pbf", stalled.append)
+        page.goto(self.url, wait_until="domcontentloaded")
+        page.get_by_role("button", name="Plan route").click()
+        page.get_by_text("Use Lornie example").click()
+        page.get_by_role("button",name="Calculate route").click()
+        expect(page.get_by_role("dialog")).to_contain_text("645 m")
+        page.wait_for_timeout(700)
+        shot = Image.open(io.BytesIO(page.screenshot())).convert("RGB")
+        page.unroute("**/test/**/*.pbf")
+        self.assertTrue(stalled)
+        for request in stalled:
+            request.abort()
+        # The blue route must span the gap between the markers without waiting for tiles.
+        crop = shot.crop((560, 100, 1040, 700))
+        blue = sum(count for count, (r, g, b) in crop.getcolors(480 * 600)
+                   if r < 15 and 80 < g < 110 and b > 170)
+        self.assertGreater(blue, 500)
+
     def test_planner_width(self):
         page = self.page
         page.goto(self.url)

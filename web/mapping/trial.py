@@ -3,6 +3,7 @@
 # dependencies = ["playwright==1.66.0", "pillow>=11"]
 # ///
 """Opt-in published-data check. Run from web with PCN_DATABASE_URL set."""
+
 import os
 import time
 import unittest
@@ -17,6 +18,41 @@ class Trial(GuestMap):
         if route.request.url.startswith(self.url + "api/pcn?"):
             return route.continue_()
         super().respond(route)
+
+    def test_northeast(self):
+        page = self.page
+        page.set_default_timeout(3500)
+        page.set_viewport_size({"width": 320, "height": 568})
+        page.route("**/api/graph*", lambda r: r.continue_())
+        page.goto(self.url)
+        page.get_by_role("button", name="Plan route").click()
+        page.get_by_label("Trial section").select_option(label="Serangoon fork")
+        page.get_by_role("button", name="Use Serangoon fork example").click()
+        page.get_by_label("Score tolerance").select_option("50")
+        dialog = page.get_by_role("dialog")
+        for preset, distance, percentage in [
+            ("Neutral", "65 m", "0% PCN"),
+            ("Prefer PCN", "92 m", "82% PCN"),
+        ]:
+            page.get_by_role("button", name=preset, exact=True).click()
+            page.get_by_role("button", name="Calculate route").click()
+            expect(dialog.get_by_role("button", name="Route 1")).to_contain_text(
+                distance
+            )
+            expect(dialog.get_by_role("button", name="Route 1")).to_contain_text(
+                percentage, timeout=1000
+            )
+            expect(dialog.get_by_role("button", name="Route 2")).to_be_visible()
+            for n in (1, 2):
+                marker = page.get_by_label(f"Point {n}", exact=True).bounding_box()
+                self.assertGreater(
+                    marker["y"],
+                    page.get_by_role("button", name="Search places").bounding_box()["y"]
+                    + 46,
+                )
+                self.assertLess(
+                    marker["y"] + marker["height"], dialog.bounding_box()["y"]
+                )
 
     def test_keyboard(self):
         self.trip(False)
@@ -34,7 +70,9 @@ class Trial(GuestMap):
 
         def graph(route):
             request = route.request
-            calls.append((request.method, urlsplit(request.url).query, request.post_data))
+            calls.append(
+                (request.method, urlsplit(request.url).query, request.post_data)
+            )
             if len(calls) == 1:
                 route.continue_()
             else:
@@ -78,7 +116,14 @@ if __name__ == "__main__":
     if not os.environ.get("PCN_DATABASE_URL"):
         raise SystemExit("Set PCN_DATABASE_URL to the test publication reader")
     suite = unittest.TestSuite(
-        Trial(name) for name in ("test_keyboard", "test_touch")
+        Trial(name)
+        for name in (
+            ("test_northeast",)
+            if os.getenv("TEST_NORTHEAST")
+            else ("test_keyboard", "test_touch")
+        )
         for _ in range(int(os.environ.get("SAMPLES", "1")))
     )
-    raise SystemExit(not unittest.TextTestRunner(failfast=True).run(suite).wasSuccessful())
+    raise SystemExit(
+        not unittest.TextTestRunner(failfast=True).run(suite).wasSuccessful()
+    )

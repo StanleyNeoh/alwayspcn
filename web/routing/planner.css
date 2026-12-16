@@ -68,3 +68,10 @@
     font-size: 13px;
   }
 }
+.workspace-panel .planner .route-options select {
+  max-width: 100%;
+  min-height: 44px;
+}
+.workspace-panel .planner .trial-tip {
+  margin: 4px 0 12px;
+}

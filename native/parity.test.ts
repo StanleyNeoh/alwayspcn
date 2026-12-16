@@ -186,6 +186,7 @@ test("breakdown only highlights known PCN, using full distance", () => {
     ],
   });
   expect(result).toEqual({
+    label: "60% PCN",
     description: "60% PCN · 40 m unknown",
     highlights: [
       [

@@ -3,3 +3,5 @@
 node_modules/
 web/.env.local
 web/.accounts.sqlite*
+
+__pycache__/

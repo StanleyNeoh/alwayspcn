@@ -206,3 +206,10 @@
     }
   }
 }
+
+@media (max-width: 720px) {
+  /* Reserve room for the search row, markers, credits and destinations. */
+  .mapping .workspace-panel[data-size="medium"]:has(.map-sketch) {
+    max-height: clamp(170px, 100dvh - 350px - env(safe-area-inset-top) - env(safe-area-inset-bottom), 49dvh);
+  }
+}

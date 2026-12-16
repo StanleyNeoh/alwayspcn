@@ -13,12 +13,10 @@ export function coverage(route: {
       highlights.push(route.geometry.slice(i, i + 2));
     } else if (attributes.pcn == null) unknown += metres;
   });
-  const description =
-    (unknown === route.metres
+  const label =
+    unknown === route.metres
       ? "PCN data unavailable"
-      : Math.round((covered / route.metres) * 100) + "% PCN") +
-    " · " +
-    Math.round(unknown) +
-    " m unknown";
-  return { description, highlights };
+      : Math.round((covered / route.metres) * 100) + "% PCN";
+  const description = label + " · " + Math.round(unknown) + " m unknown";
+  return { label, description, highlights };
 }

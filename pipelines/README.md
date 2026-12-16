@@ -186,3 +186,24 @@ Tracks-only replay on 16 December 2026 produced
 Bun decoded the same 4,118-byte uncompressed handler response as the server
 reader. Both modes cover only OBJECTID 15200 vertices 9–18, 656.10 m over
 nine pairs and 18 directed edges. No approaches, field checks or live closures.
+
+## Northeast routing trial
+
+Use an isolated PostGIS database with the reviewed four-source publication above. Check PGDATABASE before running the publisher. The default graph command still builds Lornie alone. This opt-in variant includes seven more [reviewed records](northeast.json) from the same pinned Tracks snapshot. The [gate](../docs/research/gate.md#northeast-trial--16-december-2026) lists exclusions. Each parts array specifies a complete traversal in source orientation. Part boundaries must match exactly. Closures use segment indices in that assembled order. Only named junctions with matching grade and coordinates join records. Graph defaults mark Tracks connectors. Park edges override pcn to false. Unknown attribute schemas drop both defaults and overrides.
+
+```sh
+python -m pipelines.graph --northeast
+TRACKS_FILE="$TRACKS_FILE" python -m pytest -q pipelines/test_graph.py
+```
+
+Use a separate PCN_DATABASE_URL for the read-only trial role. In addition to the [display grants](../web/pcn/README.md#local-database-access), grant SELECT on routing_active and routing_versions and execute access to routing_graph(). Keep that URL in the process environment when starting the server and running the checks.
+
+```sh
+cd web
+bun install --frozen-lockfile
+TEST_ROUTING_GRAPH=1 TEST_NORTHEAST=1 bun test routing/graph.test.ts
+TEST_NORTHEAST=1 uv run mapping/trial.py
+PORT=3001 bun run dev
+```
+
+The 16 December 2026 trial produced graph c336dce8db37ff9345a1735a2ed3eebcf7ebc5ae1b98ad7395903f9441b5bcbf from display version 4390dd8c93faae95906a882f1029559961e2b4d995c9045b1d065d540e121dd6. It has 582 nodes, 1,152 directed edges and seven components, with about 4,445 m counted once per bidirectional segment including Lornie. The graph endpoint returned 165,584 bytes. Use [the examples](../docs/prototype/README.md#northeast-review--ticket-32) to check both profiles. Closing the trial process leaves the original service unchanged.

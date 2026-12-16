@@ -70,3 +70,17 @@ Use the [reviewed graph](../../web/routing/README.md) with the local map databas
 For a stationary browser demo, use a simulated geolocation of latitude 1.340493, longitude 103.822176 and accuracy 4 m. Press **Start navigation** and grant foreground location access. The screenshots use this simulated fix through the code-server proxy. Without a reliable fix the app pauses guidance. Speech is off until **Enable voice**. Choose **End navigation** to return to the planner. Server calculation sends stops and preferences when enabled. Leave it off for local calculation.
 
 This is a software trial. No live closure feed or field verification is available. Do not rely on this route for travel.
+
+## Northeast review · ticket 32
+
+Use the separate trial on this VPS at `/proxy/3001/`. Port 3000 keeps the previous Lornie publication. Run a new trial with the [publication instructions](../../pipelines/README.md#northeast-routing-trial). The region selector requires the northeast graph for the additional examples.
+
+1. Choose **Plan route**. In **Trial section** select **Punggol PC north**, then press **Use Punggol PC north example** and **Calculate route**. The route follows 1,340 m of waterfront. Repeat with **Sengkang Riverside** for a separate 378 m path. [Punggol phone preview](punggol-trial.png).
+2. Choose **Serangoon fork** and apply its example. Set **Score tolerance** to **50%**. Choose **Neutral**, calculate, then select **Prefer PCN** and calculate again. Both options appear in each result. Select either route to see its geometry in blue, or highlight the connector portion.
+3. Compare the two views below. The selected endpoints on the park branch are the same. The longer option goes to the junctions and follows 75.4 m of the parallel connector. The PCN share uses NParks Tracks classifications. [The evidence review](../research/gate.md#northeast-trial--16-december-2026) explains why another map may call both branches connectors.
+
+| [Neutral · 65 m, 0% PCN](serangoon-short.png) | [Prefer PCN · 92 m, 82% PCN](serangoon-pcn.png) |
+| --- | --- |
+| ![Blue route along the inner park path](serangoon-short.png) | ![Blue route on the connector by the river](serangoon-pcn.png) |
+
+The sections are disconnected. A missing link returns a failure. Do not infer that a route is possible along an entire displayed connector or the full North Eastern Riverine Loop. Existing, planned and unverified overlays remain independently selectable in **Park connectors**. No live closures or field verification.

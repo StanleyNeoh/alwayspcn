@@ -94,10 +94,10 @@ export function mountTool(
         const visibleHeight =
           content.closest("dialog")?.getBoundingClientRect().top ?? innerHeight;
         const padding = {
-          top: phone ? Math.min(130, Math.round(visibleHeight * 0.45)) : 80,
+          top: phone ? Math.max(0, Math.min(150, Math.floor(visibleHeight) - 62)) : 80,
           left: phone ? 40 : content.offsetWidth + 84,
           right: 60,
-          bottom: phone ? Math.ceil(innerHeight - visibleHeight) + 18 : 100,
+          bottom: phone ? Math.ceil(innerHeight - visibleHeight) + 24 : 100,
         };
         if (padding.top + padding.bottom >= innerHeight) padding.bottom = 50;
         map.fitBounds(bounds, { padding, animate: false, maxZoom: 18 });
@@ -115,11 +115,9 @@ export function mountTool(
         });
         line = path;
         highlights = marked;
-        if (map.isStyleLoaded()) paint();
-        else
-          map.once("idle", () => {
-            if (opened && content.isConnected) paint();
-          });
+        // The style.load listener handles initial load and style replacement.
+        // Waiting for idle would hide the route while any basemap tile stalls.
+        paint();
       },
     }, at);
 

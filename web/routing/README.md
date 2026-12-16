@@ -1,4 +1,6 @@
-# Local Lornie trial
+# Local routing trials
+
+See the [northeast comparison](../../docs/prototype/README.md#northeast-review--ticket-32) for the expanded trial and separate publication setup.
 
 Search for **Lornie trial endpoint**, select the local result and choose
 **Directions** to start with the destination filled in. The trial limits
@@ -12,7 +14,7 @@ use the map centre. Only **Calculate route** loads a graph. The browser sends
 an empty graph query and computes locally. Closing the panel cancels the download
 and releases the sketch. Reopening clears endpoints and keeps session weights in memory.
 
-The trial uses the [reviewed section](../../docs/research/gate.md) only.
+Each graph uses only the [reviewed sections](../../docs/research/gate.md).
 Graph publication omits closed or unauthorized directions. The solver projects
 each endpoint onto the nearest mode-eligible segment within 30 m, splitting
 its directed edges for this request. It never connects distinct levels based on
@@ -54,7 +56,7 @@ snapping. In the synthetic 100 m fork test, 85 m shared leaves only 15 m of
 variation, while 75 m shared allows a quarter of the route to change. The
 80% midpoint is provisional pending review on real branched networks.
 
-This search is for the ten-vertex trial and small fixtures. Enumerating
+This search supports small reviewed graphs and fixtures. A queue above 128 pending paths fails explicitly to bound repeated forks. Enumerating
 simple paths can take exponential space on dense graphs. Revisit the search
 before extending coverage.
 

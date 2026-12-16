@@ -89,3 +89,39 @@ def test_real_publication_group(db):
     assert "attributes" not in json.loads(read()["payload"])
     assert publish_graph(db) == version
     assert read() == envelope
+
+
+def test_northeast_publication(db):
+    import json
+    import os
+    from pathlib import Path
+
+    import pytest
+
+    from pipelines.graph import publish_graph
+    from pipelines.publication import publish
+
+    if not os.getenv("TRACKS_FILE"):
+        pytest.skip("Set TRACKS_FILE for northeast replay")
+    publish(db, Path(os.environ["TRACKS_FILE"]).read_bytes())
+    publish_graph(db, northeast=True)
+    graph = json.loads(db.execute("select routing_graph()").fetchone()[0]["payload"])
+    assert set(graph["reviewedTracks"]) == {
+        15200,
+        4341,
+        4338,
+        4831,
+        273,
+        4408,
+        4344,
+        4396,
+    }
+    assert len(graph["nodes"]) == 582
+    assert len(graph["edges"]) == 1152
+    assert sum(e["metres"] for e in graph["edges"]) / 2 == pytest.approx(
+        4444.96, abs=0.05
+    )
+    assert {
+        e.get("attributes", graph["attributes"])["pcn"] for e in graph["edges"]
+    } == {True, False}
+    assert all(e["modes"] == ["walking", "cycling"] for e in graph["edges"])

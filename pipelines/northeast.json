@@ -1,0 +1,13 @@
+{
+  "sha256": "2df9d9170d716ceefc2e82aa8889a21a27a3a086996bf330a6ab6b21cb1f0627",
+  "evidence": "docs/research/gate.md#northeast-trial--16-december-2026",
+  "sections": [
+    {"track": 4341, "parts": [12,11,10,9,8,6,5,4,7,3,2,1,0]},
+    {"track": 4338, "parts": [0,1]},
+    {"track": 4831, "parts": [1,0]},
+    {"track": 273, "parts": [0]},
+    {"track": 4408, "parts": [0,1,2,3]},
+    {"track": 4344, "parts": [0,1,2,3,4,5,6,7,8,9], "grade": 0, "junctions": {"64":"serangoon-north","74":"serangoon-south"}},
+    {"track": 4396, "parts": [0,1], "grade": 0, "junctions": {"0":"serangoon-north","9":"serangoon-south"}}
+  ]
+}
