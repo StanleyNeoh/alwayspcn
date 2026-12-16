@@ -15,3 +15,5 @@ Blocked by: 33
 ## Comments
 
 Use temporary outputs from 35 when ready. Work on the replay can run independently of the ingest implementation.
+
+The fourth component exceeded the candidate budget on an ordinary two-point trip. Fix this at the Routing seam, preserving the guard against excessive combinations and existing trial behavior. Repeat the independent comparisons.
