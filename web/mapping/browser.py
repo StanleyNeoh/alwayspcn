@@ -74,6 +74,7 @@ class GuestMap(unittest.TestCase):
             if route.request.method == "PUT":
                 choices.update(route.request.post_data_json)
             route.fulfill(json=choices)
+        self.workspace_response = workspace
         self.page.route(self.url+"api/workspace",workspace)
         self.page.on("pageerror", lambda error: self.unexpected.append(str(error)))
 
@@ -122,7 +123,11 @@ class GuestMap(unittest.TestCase):
         page.get_by_label("Opacity").fill("55")
         with page.expect_response(lambda r: r.url.endswith("api/workspace") and r.request.method=="PUT" and '"visible":false' in r.request.post_data):
             page.get_by_label("Show paths").uncheck()
-        page.set_viewport_size({"width": 390, "height": 800})
+        page = self.browser.new_page(viewport={"width": 390, "height": 800})
+        self.addCleanup(page.close)
+        page.route("**/*", self.respond)
+        page.route(self.url+"api/workspace", self.workspace_response)
+        page.route(self.url+"api/session",lambda r:r.fulfill(json={"account":{"id":"member","admin":False},"google":True}))
         page.goto(self.url)
         expect(page.get_by_label("Map style")).to_have_value("dark")
         rail = page.get_by_role("navigation", name="Shortcuts")
