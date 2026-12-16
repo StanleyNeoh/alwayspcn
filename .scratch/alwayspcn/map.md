@@ -6,7 +6,7 @@ This is a provisional backlog. Reassess scope and sequencing after the first run
 
 ## Current checkpoint
 
-The owner deferred further PCN completeness work after the [source-to-map demo](../../docs/prototype/README.md). [Incremental refresh](issues/10-refresh-affected-descendants-only.md) is complete. Ticket 11 is the next open unblocked issue. The graph publication hold in [05](../../docs/research/gate.md) remains in force.
+The owner approved proceeding through the remaining tickets. PCN completeness work remains deferred. [The revised routing gate](../../docs/research/gate.md#revised-decision-for-14--16-december-2026) permits local trials on one bounded Lornie section and synthetic fixtures. Public launch, islandwide routing and native field sign-off remain gated.
 
 ## What to review first
 
