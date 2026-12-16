@@ -1,7 +1,7 @@
 # 04: Benchmark routing and graph delivery
 
 Triage: ready-for-agent
-Status: open
+Status: claimed
 Type: research
 Blocked by: 03
 
