@@ -1,5 +1,5 @@
 import { coverage } from "./coverage";
-import { pickTip, snapTip, stopName, coordinates, snappedStops } from "./stops";
+import { MAX_STOPS, pickTip, snapTip, stopName, coordinates, snappedStops } from "./stops";
 import { connectedVersion, singaporePlanner } from "./variant";
 import { connectedExamples, trialTip, trialInfo } from "./connected";
 import type { Trip } from "./restore";
@@ -152,8 +152,9 @@ export function planner(
   }
   function reset() {
     controller?.abort();
+    cancel.hidden = recovery.hidden;
     result.replaceChildren();
-    add.disabled = !points[0] || points.length >= 34;
+    add.disabled = !points[0] || points.length >= MAX_STOPS;
     if (singapore) swap.disabled = !points[0] || !points.at(-1);
     saveRoute.disabled = !points[0] || !points.at(-1);
     calculate.disabled = !points[0] || !points.at(-1);
@@ -163,7 +164,7 @@ export function planner(
     if (stop) return;
     if (active === -1) {
       points.splice(-1, 0, point);
-      render(points.length >= 34 ? points.length - 1 : -1);
+      render(points.length >= MAX_STOPS ? points.length - 1 : -1);
       return;
     }
     points[active] = point;
@@ -221,7 +222,7 @@ export function planner(
       <small id="ride-tip">Favour paths where you can ride over sections where you must walk your bike.</small>`;
     presets.after(riding);
     const prefer = riding.querySelector("input")!;
-    prefer.checked = (weights.dismount ?? -1) < 0;
+    prefer.checked = weights.dismount < 0;
     function syncRiding() {
       riding.hidden = mode.value !== "cycling";
       if (!riding.hidden) weights.dismount = prefer.checked ? -1 : 0;
@@ -312,7 +313,6 @@ export function planner(
         server.checked,
       );
       if (signal.aborted) return;
-      cancel.hidden = true;
       const { source } = graph;
       const credit = document.createElement("a"),
         licence = document.createElement("a");
@@ -431,7 +431,10 @@ export function planner(
           : "Route unavailable. Try again.",
       );
     } finally {
-      if (!signal.aborted) calculate.disabled = false;
+      if (!signal.aborted) {
+        cancel.hidden = true;
+        calculate.disabled = false;
+      }
     }
   };
   return () => {

@@ -1,3 +1,4 @@
+import { MAX_STOPS } from "./stops";
 import type { Point } from "../mapping/contract";
 import type { Saved } from "../saved";
 import type { Mode } from "./graph";
@@ -35,7 +36,7 @@ export function registerTrips(
     if (
       !Array.isArray(points) ||
       points.length < 2 ||
-      points.length > 34 ||
+      points.length > MAX_STOPS ||
       !points.every(
         (p) =>
           Array.isArray(p) &&

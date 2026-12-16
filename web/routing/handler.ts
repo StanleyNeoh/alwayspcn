@@ -1,3 +1,4 @@
+import { MAX_STOPS } from "./stops";
 import { UnreachablePin } from "./unreachable";
 import { alternatives, type Request as RouteRequest } from "./solve";
 import { SQL } from "bun";
@@ -120,7 +121,7 @@ export function routingHandler(loadGraph: typeof serverGraph) {
         } = input;
         if (
           !Array.isArray(waypoints) ||
-          waypoints.length > 32 ||
+          waypoints.length > MAX_STOPS - 2 ||
           ![origin, ...waypoints, destination].every(
             (p) =>
               Array.isArray(p) && p.length === 2 && p.every(Number.isFinite),
