@@ -81,3 +81,30 @@ test.skipIf(!version)(
     expect(result.routes[0].metres).toBeCloseTo(9764.59, 1);
   },
 );
+
+test.skipIf(!version)(
+  "only the reviewed riverbank build offers a continuous west Sengkang example",
+  async () => {
+    const { connectedExamples } = await import("./connected");
+    const graph = await published();
+    const example = connectedExamples(graph.version).find(
+      (item) => item.name === "West Sengkang to Punggol",
+    );
+    if (!graph.nodes["1754672451"]) {
+      expect(example).toBeUndefined();
+      return;
+    }
+    expect(example?.points).toEqual([
+      graph.nodes["8204278386"],
+      graph.nodes["1754669774"],
+    ]);
+    const [origin, destination] = example!.points;
+    for (const mode of ["walking", "cycling"] as const) {
+      const route = solve(graph, { origin, destination, mode });
+      expect(route.geometry).toContainEqual(graph.nodes["1754672451"]);
+      expect(route.metres).toBeCloseTo(5141.447, 3);
+      const pcn = route.segments.filter((s) => s.attributes.pcn);
+      expect(pcn.reduce((m, s) => m + s.metres, 0)).toBeCloseTo(3600.837, 3);
+    }
+  },
+);

@@ -149,7 +149,7 @@ def build(nodes, tags, ways, restricted, roads):
     return largest
 
 
-def read_inputs(path, bounds):
+def read_inputs(path, bounds, *, riverbank=False):
     import osmium
 
     west, south, east, north = bounds
@@ -172,6 +172,15 @@ def read_inputs(path, bounds):
                 if h in ("proposed", "steps", "corridor", "platform"):
                     return
                 for j, n in enumerate(w.nodes):
+                    # Only the two bank paths share this endpoint in the pinned
+                    # extract. The construction way itself remains excluded.
+                    if (
+                        riverbank
+                        and h == "construction"
+                        and w.id == 952178524
+                        and n.ref == 1754672451
+                    ):
+                        continue
                     if h in ("service", "track") and j in (0, len(w.nodes) - 1):
                         continue
                     if (
@@ -205,8 +214,8 @@ def read_inputs(path, bounds):
     }
 
 
-def extract(path):
-    return build(**read_inputs(path, SOURCE["bounds"]))
+def extract(path, *, riverbank=False):
+    return build(**read_inputs(path, SOURCE["bounds"], riverbank=riverbank))
 
 
 def verify_digest(path):
@@ -215,16 +224,20 @@ def verify_digest(path):
             raise ValueError("Unreviewed OSM digest")
 
 
-def publish(path, directory):
+def publish(path, directory, *, riverbank=False):
     verify_digest(path)
     accessed = date.fromisoformat(SOURCE["accessed"])
     expires = accessed + timedelta(days=SOURCE["expireDays"])
+    if riverbank:
+        expires = min(expires, date(2026, 12, 31))
     if not accessed <= date.today() < expires:
         raise ValueError("Review expired")
-    graph = extract(path)
+    graph = extract(path, riverbank=riverbank)
     graph.update(
         schema="routing.v1",
-        source=SOURCE,
+        source={**SOURCE, "processor": "shared-ways-riverbank-v1"}
+        if riverbank
+        else SOURCE,
         expires=expires.isoformat(),
         warning="Shared paths only. PCN is based on OSM tags. Desktop study without live closure or field checks.",
     )
@@ -240,6 +253,11 @@ def publish(path, directory):
 
 
 if __name__ == "__main__":
-    import sys
+    import argparse
 
-    print(publish(Path(sys.argv[1]), Path(sys.argv[2])))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("input", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--riverbank", action="store_true")
+    args = parser.parse_args()
+    print(publish(args.input, args.output, riverbank=args.riverbank))

@@ -66,6 +66,8 @@ def test_unreviewed_source_cannot_replace_a_publication(tmp_path):
     bad.write_bytes(b"replacement")
     with pytest.raises(ValueError, match="digest"):
         publish(bad, tmp_path)
+    with pytest.raises(ValueError, match="digest"):
+        publish(bad, tmp_path, riverbank=True)
     assert not list(tmp_path.glob("*.json"))
 
 
@@ -176,3 +178,26 @@ def test_audit_quarantines_both_duplicate_segments_while_publication_fails():
     graphs = list(components(**inputs, quarantine=conflicts))
     assert conflicts == {("1", "2"): {1, 2}}
     assert [set(g["nodes"]) for g in graphs] == [{"0", "1"}, {"2", "3"}]
+
+
+def test_riverbank_publication_restores_only_reviewed_junction(tmp_path):
+    import json
+    import os
+    from pathlib import Path
+
+    from pipelines.osm import publish
+
+    if not os.getenv("OSM_FILE"):
+        pytest.skip("Set OSM_FILE to replay the reviewed PBF")
+    version = publish(Path(os.environ["OSM_FILE"]), tmp_path, riverbank=True)
+    assert version == "6eccad8ee4cebfdf963848b556953a8d2df0d178aa1b4a187a67b723df2ac7e4"
+    body = json.loads((tmp_path / (version + ".json")).read_bytes())
+    graph = json.loads(body["payload"])
+    assert graph["expires"] == "2026-12-31"
+    assert graph["source"]["processor"] == "shared-ways-riverbank-v1"
+    assert "8204278386" in graph["nodes"]
+    assert all(e["way"] != 952178524 for e in graph["edges"])
+    assert {e["to"] for e in graph["edges"] if e["from"] == "1754672451"} == {
+        "1754662917",
+        "5184771938",
+    }

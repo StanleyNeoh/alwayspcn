@@ -23,7 +23,7 @@ export function planner(
   services: import("../shell").BrowserServices = {},
 ) {
   const connected = connectedVersion();
-  const examples = connected ? connectedExamples : sections;
+  const examples = connected ? connectedExamples(connected) : sections;
   content.classList.add("planner");
   content.innerHTML = `
     <h2>Plan route</h2>
@@ -184,7 +184,7 @@ export function planner(
   )!;
   const tip = content.querySelector<HTMLElement>(".trial-tip")!;
   for (const item of examples) section.add(new Option(item.name));
-  if (connected) content.querySelector("p")!.textContent = trialInfo;
+  if (connected) content.querySelector("p")!.textContent = trialInfo(connected);
   const selectExample = () => {
     example.textContent = "Use " + section.value + " example";
     tip.textContent = connected
