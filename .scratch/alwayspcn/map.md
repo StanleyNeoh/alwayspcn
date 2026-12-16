@@ -6,7 +6,7 @@ This is a provisional backlog. Reassess scope and sequencing after the first run
 
 ## Current checkpoint
 
-The owner approved proceeding through the remaining tickets. [33 · Connected northeast](issues/33-connected-northeast.md) adds a [private planning trial](../../docs/research/connected.md) alongside the separate section trials. The [wider audit](../../docs/research/components.md) supports offline comparison across twenty networks. Public launch, islandwide routing and native field sign-off remain gated.
+The owner approved proceeding through the remaining tickets. [33 · Connected northeast](issues/33-connected-northeast.md) adds a [private planning trial](../../docs/research/connected.md) alongside the separate section trials. The [wider audit](../../docs/research/components.md) supports offline comparison across twenty networks. The [private riverbank experiment](../../docs/research/sengkang.md) tests a single junction correction. Public launch, islandwide routing and native field sign-off remain gated.
 
 ## What to review first
 
@@ -107,3 +107,5 @@ Use the first open, unclaimed issue whose blockers are resolved. Claim it before
 - [34 · Review northeast cycling access](issues/34-access-review.md) — Tunnel crossings and a parallel footpath need on-site confirmation.
 - [35 · Audit Singapore components](issues/35-network-audit.md) — [Coverage figure](../../docs/research/components.md) shows the twenty longest networks and remaining fragments.
 - [36 · Replay Routing](issues/36-offline-routing.md) — Single-leg fallback now matches all 80 sampled reference scores and rejects disconnected trips.
+- [37 · Trace the Sengkang gap](issues/37-sengkang.md) — An incident construction spur blocked two Punggol PC segments at their shared endpoint.
+- [38 · Test the riverbank junction](issues/38-riverbank.md) — The [private trial](../../docs/prototype/README.md) connects 52.219 km while excluding the closed spur.
