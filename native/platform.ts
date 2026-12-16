@@ -13,6 +13,9 @@ export interface Workspace<T>{
    contributions:Map<string,T>;
    panel:string;
    open:(id:string)=>void;
+   saved:import("../web/saved").Saved;
+   preference:(id:string)=>Record<string,unknown>;
+   update:(id:string,settings:Record<string,unknown>)=>void;
    locate?:()=>Promise<Position>;
  }>;
 }

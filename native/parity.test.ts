@@ -43,3 +43,28 @@ test("client keeps proxy prefix, sends signed token to same site, then clears on
  expect(seen).toEqual(["https://example.org/proxy/3000/api/workspace Bearer signed","https://example.org/proxy/3000/api/auth/sign-out Bearer signed","https://example.org/proxy/3000/api/session null"]);
  expect(()=>client("http://example.org/")).toThrow();
 });
+
+test("server calculation requires consent on each request and never retries locally",async()=>{
+ const input={origin:[103,1],destination:[103.001,1],mode:"walking"};
+ let calls=0,allowed=false;
+ const calculate=routing(async(params,signal,body)=>{
+ calls++;
+ expect(body).toEqual({...input,serverConsent:true});
+ return new Response(null,{status:503});
+ },async()=>"",async()=>allowed);
+ const signal=new AbortController().signal;
+ await expect(calculate(input,signal,true)).rejects.toThrow("permission");
+ expect(calls).toBe(0);
+ allowed=true;
+ await expect(calculate(input,signal,true)).rejects.toThrow("Server");
+ expect(calls).toBe(1);
+});
+
+import {placeActions} from "./contract";
+test("only active tools can offer actions at a destination",()=>{
+ const providers=new Map([["spare",{placeAction:([x])=>x===103?"Inspect":undefined}]]);
+ expect(placeActions(providers,[103,1])).toEqual([{id:"spare",label:"Inspect"}]);
+ expect(placeActions(providers,[104,1])).toEqual([]);
+ providers.clear();
+ expect(placeActions(providers,[103,1])).toEqual([]);
+});

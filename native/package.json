@@ -4,16 +4,17 @@
   "main": "expo/AppEntry",
   "version": "0.1.0",
   "dependencies": {
-    "expo": "~54.0.0",
-    "react": "19.1.0",
-    "react-native": "0.81.5",
     "@maplibre/maplibre-react-native": "^10.4.0",
+    "@react-native-google-signin/google-signin": "^16.0.0",
+    "expo": "~54.0.0",
+    "expo-crypto": "~15.0.0",
     "expo-dev-client": "~6.0.0",
     "expo-location": "~19.0.0",
     "expo-secure-store": "~15.0.0",
-    "expo-crypto": "~15.0.0",
+    "react": "19.1.0",
+    "react-native": "0.81.5",
     "react-native-safe-area-context": "~5.6.0",
-    "@react-native-google-signin/google-signin": "^16.0.0"
+    "react-native-url-polyfill": "^3.0.0"
   },
   "devDependencies": {
     "typescript": "~5.9.2",

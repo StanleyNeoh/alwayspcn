@@ -1,3 +1,4 @@
+import "react-native-url-polyfill/auto";
 import {SafeAreaProvider} from "react-native-safe-area-context";
 import {Shell} from "./shell";
 import {mapping,type Contribution} from "./mapping";

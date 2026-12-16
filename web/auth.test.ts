@@ -153,3 +153,14 @@ test("installed session can open account data and revoke its signed token", asyn
   expect((await sessions.handle(new Request(origin+"/api/auth/sign-out",{headers,method:"POST",body:"{}"}))).ok).toBeTrue();
   expect(await sessions.account(req)).toBeNull();
 });
+
+test("installed exchange rejects malformed Google identity and wrong origin without issuing a session",async()=>{
+ const google=await createSessions({...options,socialProviders:{google:{clientId:"fixture",clientSecret:"fixture"}}},[]);
+ function exchange(origin:string){
+ return google.handle(new Request("https://example.org/api/auth/installed",{method:"POST",headers:{origin,"content-type":"application/json"},body:JSON.stringify({token:"invalid"})}));
+ }
+ expect((await exchange("https://other.invalid")).status).toBe(403);
+ const result=await exchange(origin);
+ expect(result.status).toBe(401);
+ expect(result.headers.has("set-cookie")).toBeFalse();
+});

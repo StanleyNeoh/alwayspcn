@@ -4,6 +4,6 @@ module.exports = {
   ios:{bundleIdentifier:"sg.alwayspcn.app"},
   android:{package:"sg.alwayspcn.app",permissions:["ACCESS_COARSE_LOCATION","ACCESS_FINE_LOCATION"]},
   plugins:["expo-dev-client","expo-secure-store","@maplibre/maplibre-react-native",
-    ["expo-location",{locationWhenInUsePermission:"Centre the map on your position when you tap Locate."}],
+    ["expo-location",{locationAlwaysPermission:false,locationAlwaysAndWhenInUsePermission:false,locationWhenInUsePermission:"Centre the map on your position when you tap Locate."}],
     ...(ios?[["@react-native-google-signin/google-signin",{iosUrlScheme:ios.split(".").reverse().join(".")}]]:[])]
 };

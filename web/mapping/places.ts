@@ -5,68 +5,7 @@ import { Marker, type Map as Renderer } from "maplibre-gl";
 import type { Panel } from "../panel";
 import "./places.css";
 
-import { landmarks, type Place } from "./landmarks";
-
-function photonPlace(feature: unknown): Place | undefined {
-  if (!feature || typeof feature !== "object") return;
-  const { geometry, properties } = feature as {
-    geometry?: { coordinates?: unknown };
-    properties?: Record<string, unknown>;
-  };
-  const coords = geometry?.coordinates;
-  if (!Array.isArray(coords) || properties?.countrycode !== "SG") return;
-  const [lng, lat] = coords;
-  if (
-    !Number.isFinite(lng) ||
-    !Number.isFinite(lat) ||
-    lng < 103.59 ||
-    lng > 104.1 ||
-    lat < 1.16 ||
-    lat > 1.48
-  )
-    return;
-  const field = (key: string) => {
-    const value = properties[key];
-    return typeof value === "string" ? value.trim() : "";
-  };
-  const street = field("street");
-  const address =
-    street && [field("housenumber"), street].filter(Boolean).join(" ");
-  const postcode = field("postcode");
-  const name = field("name") || address || postcode;
-  if (!name) return;
-  const value = field("osm_value");
-  const kind = (value && value !== "yes" ? value : field("type"))
-    .replaceAll("_", " ")
-    .replace(/^./, (first) => first.toUpperCase());
-  const locality = field("locality") || field("district") || field("city");
-  const detail = [...new Set([kind, address, locality, postcode])]
-    .filter((part) => part && part !== name && part !== "Singapore")
-    .join(" · ");
-  return { name, detail, center: [lng, lat], source: "Photon" };
-}
-
-function coordinates({ center: [lng, lat] }: Place) {
-  return `${lat}, ${lng}`;
-}
-
-function sameLabel(a: Place, b: Place) {
-  return a.name === b.name && a.detail === b.detail;
-}
-
-function photonResults(features: unknown[]) {
-  const places: Place[] = [];
-  for (const feature of features) {
-    const place = photonPlace(feature);
-    if (!place) continue;
-    const duplicate = places.some(
-      (other) =>
-        sameLabel(other, place) && coordinates(other) === coordinates(place),
-    );
-    if (!duplicate) places.push(place);
-  }
-  return places;
-}
+import { landmarks, type Place, photonResults, coordinates, sameLabel } from "./landmarks";
 
 export function mountPlaces(
   surface: HTMLElement,

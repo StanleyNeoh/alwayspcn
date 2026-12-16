@@ -2,13 +2,13 @@ import {useState,useRef,useMemo,useEffect} from "react";
 import {Alert,Text,TextInput,View,Linking} from "react-native";
 import {MapView,Camera,type CameraRef,ShapeSource,LineLayer,CircleLayer} from "@maplibre/maplibre-react-native";
 import {streets} from "../web/mapping/styles";
-import {landmarks} from "../web/mapping/landmarks";
+import {landmarks,type Place,photonResults} from "../web/mapping/landmarks";
 import type {Sketch,Point,LinePlugin,PointLayer,Publication} from "../web/mapping/contract";
 import type {Workspace} from "./platform";
-import type {Tool} from "./planner";
+import {placeActions,type Contribution} from "./contract";
 import {Action,Row,Sheet} from "./ui";
-export type Contribution=Tool|LinePlugin|PointLayer;
-const style=streets();
+export type {Contribution} from "./contract";
+const style=streets(),dark=streets(true);
 const singapore:Point=[103.82,1.35];
 const initial={centerCoordinate:singapore,zoomLevel:10.6};
 
@@ -39,18 +39,21 @@ function Rain({plugin}:{plugin:PointLayer}){
  return data?<ShapeSource id={plugin.id} shape={{type:"FeatureCollection",features:data.points.map(p=>({type:"Feature",geometry:{type:"Point",coordinates:p.at},properties:p}))}} onPress={e=>Alert.alert(e.features[0].properties?.label,data.summary)}><CircleLayer id={plugin.id+"-points"} style={{circleColor:["get","color"],circleRadius:8}}/></ShapeSource>:null;
 }
 export const mapping:Workspace<Contribution>={
- id:"mapping",version:"0.1.0",View({contributions,panel,open,locate}){
+ id:"mapping",version:"0.1.0",View({contributions,panel,open,locate,saved,preference,update}){
  const camera=useRef<CameraRef>(null);
  const center=useRef(singapore);
  const select=useRef<(p:Point)=>void>(()=>{});
  const [bounds,clip]=useState([103.5,1.1,104.15,1.55]);
  const [hidden,toggle]=useState<Record<string,boolean>>({});
  const [info,publish]=useState<Publication>();
+ const [place,choose]=useState<Place>();
+ const [destination,prefill]=useState<Point>();
+ const [results,found]=useState<Place[]>([]);
  const [query,search]=useState("");
  const [drawing,draw]=useState<{points:Point[];line?:Point[]}>({points:[]});
  const map=useMemo<Sketch>(()=>({
  center:()=>center.current,select(fn){select.current=fn},
- draw(points,line){draw({points,line})},
+ draw(points,line){draw({points:points.filter((p):p is Point=>!!p),line})},
  fit(points){
  const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
  camera.current?.fitBounds([Math.max(...xs),Math.max(...ys)],[Math.min(...xs),Math.min(...ys)],[90,40,320,40],400)
@@ -58,17 +61,36 @@ export const mapping:Workspace<Contribution>={
  }),[]);
  const current=contributions.get(panel);
  const layers=[...contributions].filter(([,c])=>!("Panel" in c));
- const visible=(id:string,p:Contribution)=>!(hidden[id]??("snapshot" in p));
+ const visible=(id:string,p:Contribution)=>"snapshot" in p?hidden[id]===false:preference(id).visible!==false;
+ const night=preference("mapping").style==="dark";
+ useEffect(()=>{if(panel!== "Search")choose(undefined);if(!current||!("Panel" in current))prefill(undefined)},[panel,current]);
+ useEffect(()=>{
+ saved.register("Place",value=>{
+ const p=value as Place;
+ if(typeof p.name!=="string"||typeof p.source!=="string"||!Array.isArray(p.center)||p.center.length!==2||!p.center.every(Number.isFinite))throw Error();
+ choose(p);move(p.center);open("Search")
+ })
+ },[saved,open]);
+ async function remote(){
+ if(!query.trim()||/\d{6}|\d[.,]\d{2,}|^[\s\d.,+-]+$/.test(query))return Alert.alert("Use public landmark names only");
+ try{
+ const response=await fetch("https://photon.komoot.io/api/?bbox=103.59,1.16,104.10,1.48&lang=en&limit=5&q="+encodeURIComponent(query.trim()));
+ const rows=photonResults((await response.json()).features);
+ found(rows);
+ if(!rows.length)Alert.alert("No matches in Singapore")
+ }catch{Alert.alert("Photon unavailable")}
+ }
  const close=()=>open("");
  function move(point:Point){camera.current?.setCamera({centerCoordinate:point,zoomLevel:15,animationDuration:400})}
  return <>
- <MapView style={{flex:1}} mapStyle={style} onDidFailLoadingMap={()=>Alert.alert("Basemap unavailable")} onRegionDidChange={e=>{
+ <MapView style={{flex:1}} mapStyle={night?dark:style} onDidFailLoadingMap={()=>Alert.alert("Basemap unavailable")} onRegionDidChange={e=>{
  const [a,b]=e.properties.visibleBounds;
  clip([Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])]);
  center.current=e.geometry.coordinates as Point;
  }} onPress={e=>{if(e.geometry.type==="Point")select.current(e.geometry.coordinates as Point)}}>
  <Camera ref={camera} defaultSettings={initial}/>
  {layers.map(([id,c])=>visible(id,c)&&("load" in c?<Lines key={id} plugin={c} bounds={bounds} info={publish}/>:"snapshot" in c?<Rain key={id} plugin={c}/>:null))}
+ {place&&panel==="Search"&&<ShapeSource id="place" shape={{type:"Point",coordinates:place.center}}><CircleLayer id="spot" style={{circleRadius:9,circleColor:"#18503e",circleStrokeWidth:3,circleStrokeColor:"white"}}/></ShapeSource>}
  {!!drawing.line&&<ShapeSource id="sketch" shape={{type:"LineString",coordinates:drawing.line}}><LineLayer id="path" style={{lineColor:"#363fd3",lineWidth:6}}/></ShapeSource>}
  {drawing.points.length>0&&<ShapeSource id="stops" shape={{type:"MultiPoint",coordinates:drawing.points}}><CircleLayer id="pins" style={{circleRadius:7,circleColor:"#103baa",circleStrokeWidth:2,circleStrokeColor:"white"}}/></ShapeSource>}
  </MapView>
@@ -79,14 +101,23 @@ export const mapping:Workspace<Contribution>={
  {[...contributions].map(([id,c])=>"Panel" in c&&<Action selected key={id} run={()=>open(id)}>{c.name}</Action>)}
  </Row></View>
  <Text style={{position:"absolute",left:4,bottom:4,fontSize:11,backgroundColor:"white"}}>© OpenStreetMap · OpenFreeMap · OpenMapTiles</Text>
- {panel==="Search"&&<Sheet close={close}><TextInput accessibilityLabel="Landmark" placeholder="Find a Singapore landmark" value={query} onChangeText={search} style={{minHeight:48}}/>{landmarks.filter(p=>p.name.toLowerCase().includes(query.toLowerCase())).map(p=><Action key={p.name} run={()=>{close();move(p.center)}}>{p.name}</Action>)}</Sheet>}
+ {panel==="Search"&&<Sheet close={close}>{place?<><Text>{place.name} · {place.source}</Text><Row>
+ {placeActions(contributions,place.center).map(({id,label})=><Action selected key={id} run={()=>{prefill(place.center);open(id)}}>{label}</Action>)}
+ <Action run={()=>saved.save("Place",place.name,place)}>Save place</Action>
+ <Action run={()=>choose(undefined)}>Back to results</Action>
+ </Row></>:<>
+ <TextInput accessibilityLabel="Landmark" placeholder="Find a Singapore landmark" value={query} onChangeText={value=>{search(value);found([])}} style={{minHeight:48}}/>
+ <Text>Only send public landmark names to Photon · © OpenStreetMap contributors</Text>
+ <Action run={remote}>Search Photon</Action>
+ {[...results,...landmarks.filter(p=>p.name.toLowerCase().includes(query.toLowerCase()))].map((p,index)=><Action key={index} run={()=>{choose(p);move(p.center)}}>{p.name} {p.detail} · {p.source}</Action>)}</>}</Sheet>}
  {(panel==="Layers"||current&&!("Panel" in current))&&<Sheet close={close}>
- {layers.map(([id,c])=><View key={id}><Action selected={visible(id,c)} run={()=>toggle({...hidden,[id]:visible(id,c)})}>{c.name} · {visible(id,c)?"Visible":"Hidden"}</Action>{"snapshot" in c&&<Text>{c.hint}</Text>}</View>)}
+ <Action run={()=>update("mapping",{style:night?"light":"dark"})}>{night?"Light":"Dark"} basemap</Action>
+ {layers.map(([id,c])=><View key={id}><Action selected={visible(id,c)} run={()=>"snapshot" in c?toggle({...hidden,[id]:visible(id,c)}):update(id,{visible:!visible(id,c)})}>{c.name} · {visible(id,c)?"Visible":"Hidden"}</Action>{"snapshot" in c&&<Text>{c.hint}</Text>}</View>)}
  {layers.some(([id,c])=>"load" in c&&visible(id,c))&&(info?<><Text>{info.source} · {info.accessed} · {info.freshness}</Text>
  {info.credits?.map(c=><Text key={c.url}>{c.source}</Text>)}<Action run={()=>Linking.openURL(info.licenceUrl)}>{info.licence}</Action>
  {info.groups?.filter(g=>g.visible).map(g=><Text key={g.id} style={{color:g.color}}>{g.label}</Text>)}</>:<Text>Layer data unavailable or loading</Text>)}
  </Sheet>}
- {current&&"Panel" in current&&<Sheet close={close}><current.Panel map={map}/></Sheet>}
+ {current&&"Panel" in current&&<Sheet close={close}><current.Panel map={map} at={destination}/></Sheet>}
  </>
  }
 }
