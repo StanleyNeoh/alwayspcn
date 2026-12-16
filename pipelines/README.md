@@ -139,3 +139,50 @@ calculations in the publishing transaction before it returns. A failed urgent
 calculation rolls back that source change too. The manual Airflow DAG runs
 one task per definition and the CLI drains changes immediately after source
 commit. Neither polls for new versions in the background.
+
+## Local Lornie routing trial
+
+Follow the [limited decision](../docs/research/gate.md#revised-decision-for-14--16-december-2026).
+Apply publication.sql and publish the reviewed Tracks input as above. This manual
+step reads only the retained Tracks bytes of the active publication. Loop and URA
+are never graph inputs, even when present in the parent snapshot.
+
+```sh
+python -m pipelines.graph
+TRACKS_FILE="$TRACKS_FILE" python -m pytest -q pipelines/test_graph.py
+# Configure PCN_DATABASE_URL for the web server as in web/pcn/README.md.
+cd web
+bun install --frozen-lockfile
+TEST_ROUTING_GRAPH=yes bun test routing/graph.test.ts
+```
+
+[Review and corrections](lornie.json) pin the digest, original zero-based inclusive
+vertex range and bidirectional use. Record verified closures as lower vertex
+indices in closed, blocking each adjacent pair both ways. Update evidence with
+each correction. Rebuild to activate a change or replay an earlier eligible
+review. Source geometry remains in pcn_versions. No inference at coincident
+points. Synthetic junctions require an explicit shared name, grade and identical
+coordinates. Unknown and denied permissions never grant access.
+
+The routing.v1 package contains required WGS84 nodes (longitude first), directed
+edges with permitted modes and EPSG:3414 lengths in metres, and a graph-wide
+optional PCN attribute from Tracks PARK_TYPE when compatible. All share one
+SHA-256 over UTF-8 payload text. Versioning includes the review, processor and
+parent publication. The transaction replaces a single pointer after validation.
+An invalid replacement leaves the last eligible package available. For this
+trial the graph expires at the Tracks warning threshold (30 days after access).
+A failed build cannot communicate an urgent closure. Suspend the trial if
+access is disputed.
+
+GET api/graph and serverGraph() both read routing_graph() independently of
+Airflow. Pass the original response text to decodeGraph on download and reuse.
+The checksum detects corruption. It does not authenticate the publisher.
+Keep this local. Always show the linked [NParks Tracks](https://data.gov.sg/datasets/d_306cc1018cb733346681883ee6d73054/view)
+credit, access date (16 December 2026), [Singapore Open Data Licence 1.0](https://data.gov.sg/open-data-licence)
+and warning, including for cached data. No endorsement or public release.
+
+Tracks-only replay on 16 December 2026 produced
+`020c0ced6d62669569a6a6026e0e5bd3ef0b78aa2566be0fd9ea4adbd99d6faa`.
+Bun decoded the same 4,118-byte uncompressed handler response as the server
+reader. Both modes cover only OBJECTID 15200 vertices 9–18, 656.10 m over
+nine pairs and 18 directed edges. No approaches, field checks or live closures.
