@@ -291,7 +291,7 @@
     border-radius: 8px;
     vertical-align: middle;
   }
-  .places strong {
+  .places strong:not([hidden]) {
     display: flex;
     align-items: center;
     min-height: 44px;

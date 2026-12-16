@@ -5,6 +5,11 @@ create table if not exists pcn_versions (
   published_at timestamptz default now()
 );
 
+create table if not exists pcn_loop_sources (
+  version text primary key references pcn_versions,
+  source bytea not null
+);
+
 create table if not exists pcn_active (version text references pcn_versions, singleton boolean primary key default true check (singleton));
 
 create table if not exists pcn_segments (
@@ -42,9 +47,10 @@ returns jsonb language sql stable as $$
     'type', 'FeatureCollection',
     'metadata', metadata || jsonb_build_object('publishedAt', published_at, 'freshness', freshness),
     'features', coalesce((select jsonb_agg(jsonb_build_object(
-      'type', 'Feature', 'id', id, 'geometry', ST_AsGeoJSON(line)::jsonb,
+      'type', 'Feature', 'id', case when id < 0 then 2147483648 - id else id end, 'geometry', ST_AsGeoJSON(line)::jsonb,
       'properties', jsonb_build_object('name', name, 'pathType', path_type,
-                                       'walking', walking, 'cycling', cycling)
+                                       'walking', walking, 'cycling', cycling) ||
+                    case when id < 0 then '{"source":"loop"}'::jsonb else '{}'::jsonb end
     ) order by id) from clipped where freshness <> 'expired' and not ST_IsEmpty(line)), '[]'::jsonb)
   ) from publication
 $$;

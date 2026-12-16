@@ -150,6 +150,26 @@ class GuestMap(unittest.TestCase):
         expect(self.page.get_by_label("Opacity")).to_have_value("50")
         self.assertEqual([], self.unexpected)
 
+    def test_indicative_loop(self):
+        data = self.connector()
+        data["metadata"]["supplement"] = {
+            "attribution": "NParks Park Connector Loop", "sourceUrl": "https://data.gov.sg/loop",
+        }
+        line = data["features"][0]
+        line["id"] = 2147561234
+        line["properties"] = {"source": "loop", "name": "Punggol Park Connector"}
+        self.page.route(self.url + "api/pcn?*", lambda r: r.fulfill(json=data))
+        self.page.set_viewport_size({"width": 320, "height": 568})
+        self.page.goto(self.url + "#map=1.32154,103.867642,15")
+        expect(self.page.get_by_role("link", name="NParks Park Connector Loop")).to_be_in_viewport(ratio=1)
+        self.expect_map_color(lambda rgb: rgb[2] > rgb[1] + 40)
+        self.page.mouse.click(160, 284)
+        dialog = self.page.get_by_role("dialog")
+        expect(dialog).to_contain_text("Punggol Park Connector")
+        expect(dialog).to_contain_text("Indicative")
+        expect(dialog).to_contain_text("Cycling unknown")
+        self.assertEqual([], self.unexpected)
+
     def test_connector(self):
         prefix = self.url + "proxy/3000/"
         self.page.route(

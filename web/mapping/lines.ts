@@ -1,5 +1,10 @@
 import { mapLink } from "./view";
-import type { LngLat, Map, GeoJSONSource } from "maplibre-gl";
+import type {
+  ExpressionSpecification,
+  LngLat,
+  Map,
+  GeoJSONSource,
+} from "maplibre-gl";
 import type { LinePlugin, Publication } from "./contract";
 import type { Panel } from "../panel";
 
@@ -26,6 +31,7 @@ export function mountLines(
   trigger.textContent = plugin.name;
   surface.append(trigger);
   const legend = document.createElement("strong");
+  const extraLegend = document.createElement("strong");
   legend.textContent = plugin.name;
   for (const item of [trigger, legend])
     item.style.setProperty("--line", plugin.color);
@@ -34,6 +40,7 @@ export function mountLines(
   controls.innerHTML = `<label>Show paths<input type="checkbox" checked></label>
  <label>Opacity<input type="range" min="0" max="100" value="100"><span>100%</span></label>
  <label>Layer order<select><option value="below">Below labels</option><option value="above">Above labels</option></select></label>`;
+  controls.prepend(extraLegend);
   const [visible, opacity] = controls.querySelectorAll("input");
   const order = controls.querySelector("select")!;
   function before() {
@@ -63,13 +70,17 @@ export function mountLines(
   trigger.onclick = () => panel.open(info, trigger, reset);
   let selected: string | number | undefined;
   function highlight() {
+    const extra = current?.supplement;
+    const color: string | ExpressionSpecification = extra
+      ? ["case", ["==", ["get", "source"], extra.id], extra.color, plugin.color]
+      : plugin.color;
     if (map.getLayer(id))
       map.setPaintProperty(
         id,
         "line-color",
         selected === undefined
-          ? plugin.color
-          : ["case", ["==", ["id"], selected], "#4450e6", plugin.color],
+          ? color
+          : ["case", ["==", ["id"], selected], "#4450e6", color],
       );
     legend.style.setProperty(
       "--line",
@@ -78,6 +89,7 @@ export function mountLines(
   }
   function reset() {
     selected = undefined;
+    legend.textContent = current?.supplement ? current.source : plugin.name;
     highlight();
     heading.textContent = "";
     details.textContent = "";
@@ -97,6 +109,9 @@ export function mountLines(
       (pub?.freshness === "fresh" || !visible.checked ? "" : " · " + state);
     trigger.classList.toggle("off", !pub || pub.freshness === "expired");
 
+    extraLegend.hidden = !pub?.supplement || pub.freshness === "expired";
+    if (selected === undefined)
+      legend.textContent = pub?.supplement ? pub.source : plugin.name;
     credit.replaceChildren();
     evidence.replaceChildren();
     const source = map.getSource<GeoJSONSource>(id);
@@ -115,6 +130,17 @@ export function mountLines(
     link.href = pub.url;
     link.target = "_blank";
     link.textContent = pub.source;
+    const links = document.createDocumentFragment();
+    links.append(link);
+    if (pub.supplement) {
+      const extra = document.createElement("a");
+      extra.href = pub.supplement.url;
+      extra.target = "_blank";
+      extra.textContent = pub.supplement.source;
+      links.append(" · ", extra);
+      extraLegend.textContent = pub.supplement.label;
+      extraLegend.style.setProperty("--line", pub.supplement.color);
+    }
     const licence = document.createElement("a");
     licence.href = pub.licenceUrl;
     licence.target = "_blank";
@@ -122,10 +148,14 @@ export function mountLines(
     const shortLicence = licence.cloneNode(true) as HTMLAnchorElement;
     shortLicence.textContent = "Licence";
     shortLicence.title = pub.licence;
-    credit.append(link, " · Accessed " + pub.accessed + " · ", shortLicence);
+    credit.append(
+      links.cloneNode(true),
+      " · Accessed " + pub.accessed + " · ",
+      shortLicence,
+    );
     evidence.append(
       state + " · Accessed " + pub.accessed + " · ",
-      link.cloneNode(true),
+      links,
       " · ",
       licence,
       " · Version " + pub.version.slice(0, 10),
@@ -147,8 +177,8 @@ export function mountLines(
         },
         before(),
       );
-      highlight();
     }
+    highlight();
   }
   let request: AbortController | undefined;
   async function refresh() {
@@ -195,6 +225,7 @@ export function mountLines(
       mapLink(map, point) + "&" + plugin.id + "=" + current.version + "." + fid;
     linkToSegment.textContent = "Segment link";
     panel.open(info, trigger, reset);
+    legend.textContent = plugin.name;
     heading.textContent = title;
     details.textContent = detail;
     details.after(linkToSegment);

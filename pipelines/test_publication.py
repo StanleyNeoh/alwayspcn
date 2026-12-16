@@ -128,3 +128,37 @@ def test_freshness_uses_source_access_date_even_after_replay(db):
         result = read(db)
         assert result["metadata"]["freshness"] == status
         assert bool(result["features"]) == (status != "expired")
+
+
+def test_loop_supplement_preserves_both_sources_and_never_infers_access(db):
+    from pipelines.publication import LOOP
+
+    tracks = sample(feature(1), feature(2, "Park"))
+    original = ingest(db, tracks)
+    line = feature(1)
+    line["properties"] = {
+        "OBJECTID": 1,
+        "PARK": "Punggol Park Connector",
+        "PCN_LOOP": "North Eastern Riverine Loop",
+    }
+    loops = sample(line)
+    today = db.execute("select current_date").fetchone()[0].isoformat()
+    base = dict(TRACKS, accessed=today, sha256=sha256(tracks).hexdigest())
+    supplement = dict(LOOP, accessed=today, sha256=sha256(loops).hexdigest())
+    version = publish(db, tracks, base, loops, supplement)
+    assert version != original
+    result = read(db)
+    assert result["metadata"]["supplement"] == supplement
+    reference, track = result["features"]
+    assert reference["id"] != track["id"] == 1
+    assert reference["properties"] == {
+        "name": "Punggol Park Connector",
+        "pathType": "North Eastern Riverine Loop",
+        "walking": None,
+        "cycling": None,
+        "source": "loop",
+    }
+    assert track["properties"]["walking"] == "Y"
+    with pytest.raises(ValueError):
+        publish(db, tracks, base, loops + b" ", supplement)
+    assert read(db) == result

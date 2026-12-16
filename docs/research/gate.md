@@ -26,3 +26,19 @@ Before choosing an engine or delivery strategy, compare complete and lazy worker
 The recorded probes incurred no provider fees. For planning only, 1,000 full benchmark downloads transfer 4.29 GB versus 1.94 GB for repeated cold short trips. At an illustrative USD 0.10/GB these cost USD 0.43 and 0.19 in transfer alone. Add generation, storage, tiles, search hosting and operations before approving a budget. [Provider pricing and limits](providers.md) rule out Google Places on this map and leave OneMap pending agreement review.
 
 After stock Mapping, PCN overlay and Routing, prioritize an optional rainfall Layer with station timestamps and missing readings. Hold haze pending cadence checks and Hawker Centres pending closure joins. [Catalogue gaps](catalogue.md#other-sources-and-limits) also preclude DataMall, Instagram and date-ideas use until access, rights and costs are verified.
+
+## Punggol coverage review
+
+16 December 2026, follow-up to 09. Extend the local **display only** trial to [NParks Park Connector Loop](https://data.gov.sg/datasets/d_a69ef89737379f231d2ae93fd1c5707f/view), October 2025, accessed 16 December 2026. Apply the Tracks rights and attribution conditions above under the [Singapore Open Data Licence](https://data.gov.sg/open-data-licence). Retain the [reviewed digest](../../pipelines/loop.json) and original separately. Display the indicative lines and names with unknown permissions. No changes to routing eligibility.
+
+The original API returned all 2,765 Tracks connector IDs. That check missed the coverage gap. To reproduce the comparison, use the [two reviewed files](../../pipelines/README.md), project each line part to EPSG:3414, divide it into equal intervals at most 5 m long and weight each midpoint by its interval length. Measure to the nearest Tracks geometry in each PARK_TYPE class.
+
+| Loop label | Sampled km | More than 10 m from a connector | Of those, within 10 m of a Park track |
+|---|---:|---:|---:|
+| Punggol Park Connector | 4.901 | 2.092 | 1.514 |
+| Punggol Waterway | 10.613 | 10.613 | 10.514 |
+| All labels including overlaps | 335.429 | 177.479 | 148.862 |
+
+These approximate lengths count overlaps. The distance threshold is diagnostic only. Proximity cannot establish a match, access, grade or continuity. Neither source guarantees present-day completeness. Preserve both geometries without snapping, filling gaps or promoting ordinary park paths.
+
+Airflow 3.1.8 manual run `manual__2026-12-16T10:16:12.949104+00:00` published version `c041a0d83b7c77699d804b6be40c90aae19c6fa59b3e7528d8575f7bc24ccac3`. With Airflow stopped, the full Singapore API viewport returned exactly the expected ID set including 878 Loop lines, five labelled Punggol Park Connector. All Loop permissions were null. Chromium through code-server selected Loop 77979 near 1.384694, 103.878417 and preserved the Kallang Tracks inspection on desktop and mobile.

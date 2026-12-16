@@ -13,6 +13,15 @@ curl -fsSL "$url" -o "$TRACKS_FILE"
 printf '%s  %s\n' "$(jq -r .sha256 pipelines/tracks.json)" "$TRACKS_FILE" | sha256sum -c -
 ```
 
+For the current map, also download the reviewed [NParks Park Connector Loop](https://data.gov.sg/datasets/d_a69ef89737379f231d2ae93fd1c5707f/view) from the same access date under the same licence. Omitting this file publishes the original Tracks-only view. Use both inputs to reproduce Punggol.
+
+```sh
+export LOOP_FILE="$(dirname "$TRACKS_FILE")/loop.geojson"
+url=$(curl -fsS https://api-open.data.gov.sg/v1/public/api/datasets/d_a69ef89737379f231d2ae93fd1c5707f/poll-download | jq -er '.data.url')
+curl -fsSL "$url" -o "$LOOP_FILE"
+printf '%s  %s\n' "$(jq -r .sha256 pipelines/loop.json)" "$LOOP_FILE" | sha256sum -c -
+```
+
 ### Run the publisher
 
 From the repository root, set libpq environment variables for a local PostgreSQL database with PostGIS enabled in public. Set TRACKS_FILE to the absolute GeoJSON path. Tests use isolated schemas and need schema creation privileges.
@@ -23,7 +32,7 @@ source /tmp/pcn-publication/bin/activate
 uv pip install 'psycopg[binary]==3.3.10' pytest
 psql -v ON_ERROR_STOP=1 -f pipelines/publication.sql
 python -m pytest -q pipelines
-python -m pipelines.publication "$TRACKS_FILE"
+python -m pipelines.publication "$TRACKS_FILE" "$LOOP_FILE"
 ```
 
 Airflow needs the same database environment and source path on the task worker. The following runs the manual DAG locally with isolated orchestration metadata.
@@ -46,7 +55,9 @@ psql -c "select p->'metadata', jsonb_array_length(p->'features') from pcn_paths(
 
 ## Reader contract
 
-Use `pcn_paths(west,south,east,north[,tolerance])` with validated WGS84 viewport bounds and optional nonnegative simplification tolerance in degrees (default zero). Returns SQL NULL before first publication, then a GeoJSON FeatureCollection with registry metadata. A feature has a clipped line or multiline, source OBJECTID scoped to the version, name, pathType, walking and cycling (Y, N or null for unknown). Show attribution, source link, access date and licence link with the layer. No routing inference.
+Use `pcn_paths(west,south,east,north[,tolerance])` with validated WGS84 viewport bounds and optional nonnegative simplification tolerance in degrees (default zero). Returns SQL NULL before first publication, then a GeoJSON FeatureCollection with registry metadata. A feature has a clipped line or multiline, numeric ID scoped to the version, name, pathType, walking and cycling (Y, N or null for unknown). Show attribution, source link, access date and licence link with the layer. No routing inference.
+
+Tracks keep their source OBJECTID. Loop records have `properties.source = "loop"`, the loop name in pathType and null permissions. Their API ID is 2³¹ + OBJECTID. PostGIS stores them under negative keys so they draw first. Both definitions determine the version. The Loop bytes are retained in pcn_loop_sources. Display both attribution links with the shared date and licence. [Coverage and limitations](../docs/research/gate.md#punggol-coverage-review).
 
 For this demo, warn at 30 days from source access and withhold features at 90 days. These are local policy choices. Replaying the same file does not renew it. Version identity hashes the sorted definition including the reviewed source digest. Advance the processor identifier and supported version check when changing transformation or validation semantics. The original bytes, metadata and spatial rows are committed with the active pointer. Historical snapshots are retained locally.
 

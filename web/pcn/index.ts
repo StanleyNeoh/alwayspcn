@@ -33,6 +33,13 @@ export const pcn: DatasetPlugin<LinePlugin> = {
           version: m.version,
           data: { type: "FeatureCollection", features },
           source: m.attribution,
+          supplement: m.supplement && {
+            id: "loop",
+            source: m.supplement.attribution,
+            url: m.supplement.sourceUrl,
+            color: "#2674cd",
+            label: "Indicative loop segments",
+          },
           url: m.sourceUrl,
           licence: m.licence,
           licenceUrl: m.licenceUrl,
@@ -41,6 +48,14 @@ export const pcn: DatasetPlugin<LinePlugin> = {
         };
       },
       describe(properties) {
+        if (properties.source === "loop")
+          return {
+            title: properties.name || "Park Connector Loop",
+            detail:
+              "Indicative NParks loop" +
+              (properties.pathType ? " · " + properties.pathType : "") +
+              " · Walking unknown · Cycling unknown",
+          };
         const permission = (flag: unknown) =>
           flag === "Y" ? "allowed" : flag === "N" ? "prohibited" : "unknown";
         return {

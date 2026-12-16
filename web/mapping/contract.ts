@@ -4,6 +4,14 @@ export interface Publication {
   data: FeatureCollection<LineString | MultiLineString>;
   source: string;
   url: string;
+  /** Same licence and access date. Matches features by properties.source. */
+  supplement?: {
+    id: string;
+    source: string;
+    url: string;
+    color: string;
+    label: string;
+  };
   licence: string;
   licenceUrl: string;
   accessed: string;

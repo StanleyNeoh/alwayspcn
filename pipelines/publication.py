@@ -7,12 +7,13 @@ from psycopg.types.json import Jsonb
 
 HERE = Path(__file__).parent
 TRACKS = json.loads((HERE / "tracks.json").read_text())
+LOOP = json.loads((HERE / "loop.json").read_text())
 
 
-def publish(db, data: bytes, definition=TRACKS):
+def validate(db, data, definition, processor):
     if (
         definition["schema"] != "pcn.v1"
-        or definition["processor"] != "tracks_v1"
+        or definition["processor"] != processor
         or definition["dependencies"]
         or definition["id"] != "pcn_paths"
     ):
@@ -36,18 +37,36 @@ def publish(db, data: bytes, definition=TRACKS):
         or not 0 < definition["warnDays"] < definition["expireDays"] < 2**31
     ):
         raise ValueError("Invalid freshness policy or access date")
-    version = sha256(json.dumps(definition, sort_keys=True).encode()).hexdigest()
+
     collection = json.loads(data)
     features = collection["features"]
     if collection["type"] != "FeatureCollection" or any(
         f["type"] != "Feature" for f in features
     ):
         raise ValueError("Expected GeoJSON features")
+    return features
+
+
+def publish(db, data: bytes, definition=TRACKS, loops=None, supplement=LOOP):
+    features = validate(db, data, definition, "tracks_v1")
+    references = []
+    identity = dict(definition)
+    if loops is not None:
+        references = validate(db, loops, supplement, "loop_v1")
+        if not references or any(
+            definition[key] != supplement[key]
+            for key in ("accessed", "licence", "licenceUrl", "warnDays", "expireDays")
+        ):
+            raise ValueError(
+                "Expected loop lines with matching attribution date and policy"
+            )
+        identity["supplement"] = supplement
+    version = sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
     paths = [f for f in features if f["properties"]["PARK_TYPE"] == "Park Connector"]
     if not paths:
         raise ValueError("No park connectors")
     metadata = {
-        **definition,
+        **identity,
         "version": version,
         "lineage": {
             "sha256": definition["sha256"],
@@ -65,19 +84,40 @@ def publish(db, data: bytes, definition=TRACKS):
             "limitations": "Null means unknown. Connectivity and traversability unverified.",
         },
     }
+    if references:
+        metadata["assessment"]["indicativeLoopFeatures"] = len(references)
+        metadata["lineage"]["supplement"] = supplement["sha256"]
     with db.transaction():
         inserted = db.execute(
             "insert into pcn_versions values (%s,%s,%s) on conflict do nothing",
             (version, Jsonb(metadata), data),
         ).rowcount
         if inserted:
+            if references:
+                db.execute(
+                    "insert into pcn_loop_sources values (%s,%s)", (version, loops)
+                )
             with db.cursor().copy("copy pcn_segments from stdin") as rows:
+                # Negative keys keep Loop IDs separate from positive Tracks IDs.
+                for feature in references:
+                    props = feature["properties"]
+                    rows.write_row(
+                        (
+                            version,
+                            -positive_id(props),
+                            props["PARK"],
+                            props["PCN_LOOP"],
+                            None,
+                            None,
+                            json.dumps(feature["geometry"]),
+                        )
+                    )
                 for feature in paths:
                     props = feature["properties"]
                     rows.write_row(
                         (
                             version,
-                            props["OBJECTID"],
+                            positive_id(props),
                             props["PARK"],
                             props["TYPE"],
                             props["ALLOW_WALKING"],
@@ -93,14 +133,25 @@ def publish(db, data: bytes, definition=TRACKS):
     return version
 
 
-def publish_file(path):
+def positive_id(props):
+    value = props["OBJECTID"]
+    if type(value) is not int or value <= 0:
+        raise ValueError("Expected positive source OBJECTID")
+    return value
+
+
+def publish_file(path, loop_path=None):
     import psycopg
 
     with psycopg.connect() as db:
-        return publish(db, Path(path).read_bytes())
+        return publish(
+            db,
+            Path(path).read_bytes(),
+            loops=Path(loop_path).read_bytes() if loop_path else None,
+        )
 
 
 if __name__ == "__main__":
     import sys
 
-    print(publish_file(sys.argv[1]))
+    print(publish_file(*sys.argv[1:]))

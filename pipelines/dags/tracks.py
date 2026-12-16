@@ -16,6 +16,6 @@ with DAG(
 
     @task(execution_timeout=timedelta(seconds=TRACKS["timeoutSeconds"]))
     def publish_tracks():
-        return publish_file(os.environ["TRACKS_FILE"])
+        return publish_file(os.environ["TRACKS_FILE"], os.getenv("LOOP_FILE"))
 
     publish_tracks()
