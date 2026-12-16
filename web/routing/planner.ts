@@ -5,6 +5,7 @@ import type { Mode } from "./graph";
 import { type Read } from "./load";
 import { execute, consent, optIn, interrupted, dismiss } from "./execution";
 import { preferences, explain } from "./preferences";
+import { navigate } from "./navigation";
 import "./planner.css";
 
 export function planner(
@@ -15,6 +16,7 @@ export function planner(
   saved: Saved,
   initial?: Trip,
   end?: Point,
+  location?: Geolocation,
 ) {
   content.classList.add("planner");
   content.innerHTML = `
@@ -52,6 +54,7 @@ export function planner(
   const saveRoute = document.createElement("button");
   saveRoute.textContent = "Save route";
   if (saved) calculate.after(saveRoute);
+  let stop: (() => void) | undefined;
   let active = 0;
   let controller: AbortController | undefined;
   const server = content.querySelector("input")!;
@@ -81,7 +84,7 @@ export function planner(
     }
   };
   function syncConsent() {
-    if (server.checked && !consent()) {
+    if (!stop && server.checked && !consent()) {
       server.checked = false;
       updateLabel();
       reset();
@@ -150,6 +153,7 @@ export function planner(
     map.draw(points);
   }
   function pick(point: Point) {
+    if (stop) return;
     if (active === -1) {
       points.splice(-1, 0, point);
       render(-1);
@@ -211,16 +215,17 @@ export function planner(
       result.scrollIntoView({ block: "nearest" });
     }
     try {
+      const request = {
+        tolerance: Number(tolerance.value),
+        origin,
+        waypoints,
+        destination,
+        weights,
+        mode: mode.value as Mode,
+      };
       const { graph, cached, routes } = await execute(
         read,
-        {
-          tolerance: Number(tolerance.value),
-          origin,
-          waypoints,
-          destination,
-          weights,
-          mode: mode.value as Mode,
-        },
+        request,
         signal,
         show,
         server.checked,
@@ -267,7 +272,37 @@ export function planner(
           (button, i) => (button.ariaPressed = String(i === index)),
         );
         const markers = route.stops;
-        selected.replaceChildren(explain(route, map, markers));
+        const start = document.createElement("button");
+        start.textContent = "Start navigation";
+        start.onclick = () => {
+          const plan = Array.from(content.childNodes);
+          content.replaceChildren();
+          map.draw(markers, route.geometry);
+          stop = navigate(
+            content,
+            map,
+            route,
+            request,
+            read,
+            (closed) => {
+              stop?.();
+              stop = undefined;
+              content.replaceChildren(...plan);
+              if (closed) {
+                reset();
+                result.textContent = "Path closed. Calculate a new route.";
+              } else map.draw(markers, route.geometry);
+              syncConsent();
+              (start.isConnected ? start : calculate).focus();
+            },
+            location,
+          );
+          content.append(details.cloneNode(true), version.cloneNode(true));
+        };
+        const privacy = document.createElement("small");
+        privacy.textContent =
+          "Uses location while visible. Progress stays on this device.";
+        selected.replaceChildren(start, privacy, explain(route, map, markers));
         map.draw(markers, route.geometry);
         map.fit(route.geometry);
       }
@@ -292,6 +327,7 @@ export function planner(
   };
   return () => {
     controller?.abort();
+    stop?.();
     window.removeEventListener("storage", syncConsent);
     map.draw([]);
   };

@@ -13,6 +13,45 @@ from playwright.sync_api import sync_playwright, expect
 
 
 class GuestMap(unittest.TestCase):
+    def test_closure_during_navigation(self):
+        self.graph_fixture(detour=True, close=True)
+        page = self.page
+        page.goto(self.url)
+        page.get_by_role("button", name="Plan route").click()
+        page.get_by_text("Use Lornie example").click()
+        page.get_by_text("Calculate route").click()
+        page.get_by_text("Start navigation").click(timeout=3000)
+        expect(page.get_by_role("dialog")).to_contain_text("Path closed")
+        expect(page.get_by_label("Point 1",exact=True)).to_have_count(0)
+        page.get_by_text("End navigation").click(timeout=2000)
+        expect(page.get_by_text("Start navigation")).to_have_count(0)
+        page.get_by_text("Calculate route").click(timeout=2000)
+        expect(page.get_by_role("dialog")).to_contain_text("700 m")
+
+    def test_foreground(self):
+        self.graph_fixture()
+        page = self.page
+        page.add_init_script("""navigator.geolocation.watchPosition = (ok, fail) => {
+            window.deny = () => fail({ code: 1 })
+            return 17
+        }
+        navigator.geolocation.clearWatch = id => window.cleared = id
+        """)
+        page.goto(self.url)
+        page.get_by_role("button", name="Plan route").click()
+        page.get_by_text("Use Lornie example").click()
+        page.get_by_text("Calculate route").click()
+        page.get_by_text("Start navigation").click(timeout=2000)
+        page.evaluate("deny()")
+        dialog = page.get_by_role("dialog")
+        expect(dialog).to_contain_text("Location permission denied")
+        page.context.set_offline(True)
+        expect(dialog).to_contain_text("Offline")
+        expect(dialog).to_contain_text("645 m remaining")
+        page.get_by_text("End navigation").click()
+        self.assertEqual(page.evaluate("window.cleared"), 17)
+        expect(page.get_by_text("Calculate route")).to_be_visible()
+
     def test_interrupted(self):
         calls = self.graph_fixture()
         page = self.page
@@ -380,7 +419,7 @@ class GuestMap(unittest.TestCase):
         expect(plan).to_be_visible()
         self.assertEqual([], self.unexpected)
 
-    def graph_fixture(self, pcn=True, detour=False):
+    def graph_fixture(self, pcn=True, detour=False, close=False):
         import hashlib
         import json
 
@@ -400,11 +439,13 @@ class GuestMap(unittest.TestCase):
                 {"from":"a","to":"c","metres":350,"modes":["walking"]},
                 {"from":"c","to":"b","metres":350,"modes":["walking"],"attributes":{"pcn":False}},
             ])
-        payload = json.dumps(network)
         def download(route):
             calls.append(route.request.url)
-            if len(calls)>1:
+            if len(calls)>1 and not close:
                 return route.abort()
+            if len(calls)==2:
+                network["edges"].pop(0)
+            payload = json.dumps(network)
             route.fulfill(json={"version":hashlib.sha256(payload.encode()).hexdigest(),"payload":payload})
         page = self.page
         page.route("**/api/graph*",download)

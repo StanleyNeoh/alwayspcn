@@ -11,10 +11,10 @@ export interface Request {
   waypoints?: Point[];
   destination: Point;
 }
-type Edge = Graph["edges"][number];
+type Edge = Graph["edges"][number] & { original: [string, string] };
 
 // Local tangent plane approximation for the bounded Singapore trial.
-function project([lng, lat]: Point, [x, y]: Point, [u, v]: Point) {
+export function project([lng, lat]: Point, [x, y]: Point, [u, v]: Point) {
   const scale = Math.cos((lat * Math.PI) / 180) * 111320;
   const dx = (u - x) * scale,
     dy = (v - y) * 110574;
@@ -68,7 +68,7 @@ export function alternatives(
   const nodes = { ...graph.nodes };
   const edges = graph.edges
     .filter((e) => e.modes.includes(mode))
-    .map((e) => ({ ...e }));
+    .map((e): Edge => ({ ...e, original: [e.from, e.to] }));
   function failed(leg: number, message: string) {
     return new Error(
       waypoints.length
@@ -95,6 +95,7 @@ export function alternatives(
   function describe(path: Edge[], cost: number) {
     const segments = path.map((edge) => ({
       metres: edge.metres,
+      original: edge.original,
       attributes: attributes(graph, edge),
     }));
     const metres = path.reduce((sum, edge) => sum + edge.metres, 0);
