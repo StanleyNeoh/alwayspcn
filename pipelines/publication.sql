@@ -90,3 +90,21 @@ create table if not exists pcn_current_assessment (
   version text not null,
   foreign key (dataset,version) references pcn_assessments
 );
+
+-- Required topology and eligibility and any compatible attributes travel together.
+create table if not exists routing_versions (
+  version text primary key,
+  parent text not null references pcn_versions,
+  expires date not null,
+  payload text not null,
+  check (version = encode(sha256(convert_to(payload,'UTF8')), 'hex'))
+);
+create table if not exists routing_active (
+  singleton boolean primary key default true check(singleton),
+  version text not null references routing_versions
+);
+create or replace function routing_graph() returns jsonb language sql stable as $$
+  select jsonb_build_object('version',version,'payload',payload)
+  from routing_versions join routing_active using(version)
+  where current_date < expires
+$$;
