@@ -12,7 +12,8 @@ export const routing: DatasetPlugin<MapTool> = {
   id: "routing",
   version: "0.1.0",
   dataset: "graph",
-  contribute(read, saved, launch) {
+  permissions: ["location"],
+  contribute(read, saved, launch, location) {
     let weights: Record<string, number> = {};
     let trip: Trip | undefined;
     function restore(value: object, route?: Trip) {
@@ -60,7 +61,7 @@ export const routing: DatasetPlugin<MapTool> = {
       open(content, map, at) {
         const initial = trip;
         trip = undefined;
-        return planner(content, map, read, weights, saved, initial, at);
+        return planner(content, map, read, weights, saved, initial, at, location);
       },
     };
   },

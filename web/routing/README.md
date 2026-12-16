@@ -74,3 +74,28 @@ An unfinished local attempt leaves an opaque marker alongside the graph
 cache when browser storage is available. Reopening the planner offers
 recovery without retaining stops. Both modes wait for a deliberate
 calculation and never fail over to each other.
+
+## Foreground progress
+
+Start navigation on the selected result. The shell supplies geolocation to
+plugins declaring location access. The browser adapter stops its watch when
+hidden, on exit and on plugin removal. It keeps the route, graph version and
+attribution available during network loss. It stores no location history.
+
+Reuse `journey(route, mode).update(input)` on other clients. Send fixes as
+longitude/latitude, accuracy in metres, heading in degrees clockwise from
+north or null, and timestamps in milliseconds. Send "lost" on a timeout or
+"denied" on permission failure. The adapter handles stale timestamps and a
+15-second silence. Matching uses the solver's local projection. The 20 m
+accuracy limit, minimum 5 m movement and second-fix check for jumps or gaps
+are trial heuristics awaiting device testing. Ambiguous retracing may pause
+progress until direction is available.
+
+Pass each integrity-checked graph publication to the same journey. The
+browser checks at start, on reconnect, on returning to the foreground and
+every 15 seconds while visible. The fixed Lornie review removes directed
+edges on closure. Original node pairs survive snapping and server calculation,
+so loss of eligibility for the selected mode stops guidance even on a partial
+edge. A new publication can populate the cache for later calculations.
+The active route stays pinned. This checks published changes only. There is
+no real-time closure feed or guarantee of offline updates.
