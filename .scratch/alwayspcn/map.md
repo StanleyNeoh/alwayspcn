@@ -87,3 +87,4 @@ Use the first open, unclaimed issue whose blockers are resolved. Claim it before
 - [12 · Inspect dataset evidence in admin](issues/12-inspect-dataset-evidence-in-admin.md) — [Admin inspection](../../../web/admin/README.md) verifies administrator authorization, source metadata, actual history and lineage without a running scheduler.
 - [20 · Control plugin access and dependencies](issues/20-control-plugin-access-and-dependencies.md) — [Plugin controls](../../../web/accounts.md) include dependency confirmation, audited availability, server authorization and revocation.
 - [16 · Tune and explain a route](issues/16-tune-and-explain-a-route.md) — Session weights, Prefer PCN and highlighting are available through Routing.
+- [17 · Compare distinct route alternatives](issues/17-compare-distinct-route-alternatives.md) — [Route comparison](../../../web/routing/README.md) uses an inclusive tolerance and provisional 80% shared-distance cutoff.
