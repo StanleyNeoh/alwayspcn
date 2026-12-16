@@ -24,3 +24,29 @@ Generate the [audit graphs](components.md#replay-from-repository-root) first. Ru
 ```sh
 PYTHONPATH=. uv run --offline --no-project --with osmium==4.4.0 python docs/research/sengkang.py "$OSM_FILE" /tmp/35graphs
 ```
+
+## Private riverbank experiment
+
+The independent [notice check and gate](gate.md#sengkang-riverbank-junction--16-december-2026) support a separate private planner version. The [official diversion map](https://www.nparks.gov.sg/docs/default-source/activities-doc/srp-track-full-closure-%28updated-28-july-2026%29.pdf) distinguishes the riverbank path from the closed side loop. The trial keeps the loop out. Both through segments, their exact geometry and access tags come from OSM. The offline [component figure](components.md) retains the original split as a baseline.
+
+The [independent replay](riverbank.txt) verifies 52.219 km of shared paths, including 22.207 km marked PCN, using processor `shared-ways-riverbank-v1`. West Sengkang (8204278386) to Punggol (1754669774) measures 5,141.447 m in either mode. Prefer PCN gives the same distance with 3,600.837 m marked. All four original example distances remain unchanged. This graph expires at the start of 31 December 2026 UTC. Review the notice and access before any replacement.
+
+### Cycling access remains unverified
+
+About 122.63 m of the example fall within 5 m of 16 NParks connector records marked ALLOW_CYCLING=N, falling to 46.46 m at 2 m and 27.13 m at 1 m. The nearby records cluster between roughly 2.6 and 3.0 km into the route from the west. Inspect stairs, boardwalks, bridge approaches and the cycle track fragments 4331 and 4332, as well as the works junction separately. These measurements use the [whole-segment method](connected.md#cycling-access-review--16-december-2026). They cannot assign restrictions to adjacent paths or establish safe passage.
+
+### Rebuild
+
+Use the pinned PBF, the [reviewed input files](../../pipelines/README.md) and a read-only PCN_DATABASE_URL. Run from the repository root. Leave earlier graphs in the same directory for versioned downloads.
+
+```sh
+export APCN_GRAPH_DIRECTORY="$PWD/.temp/connected"
+ALWAYSPCN_PUBLIC_GRAPH="$(uv run pipelines/osm.py "$OSM_FILE" "$APCN_GRAPH_DIRECTORY" --riverbank)" || exit 1
+export ALWAYSPCN_PUBLIC_GRAPH
+uv run docs/research/connected.py "$APCN_GRAPH_DIRECTORY/$ALWAYSPCN_PUBLIC_GRAPH.json" "$TRACKS_FILE" "$URA_CONNECTORS_FILE" "$URA_CYCLING_FILE"
+cd web
+bun test routing/connected.test.ts
+PORT=3002 bun run dev
+```
+
+Omit `--riverbank` and restart with the original digest to restore the earlier trial. The native planner uses the same examples with EXPO_PUBLIC_GRAPH set to the corresponding digest at build time.

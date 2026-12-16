@@ -22,7 +22,14 @@ envelope = json.loads(Path(sys.argv[1]).read_text())
 if hashlib.sha256(envelope["payload"].encode()).hexdigest() != envelope["version"]:
     raise ValueError("Graph digest")
 data = json.loads(envelope["payload"])
-if data["source"] != json.loads((base / "osm.json").read_text()):
+manifest = json.loads((base / "osm.json").read_text())
+riverbank = (
+    envelope["version"]
+    == "6eccad8ee4cebfdf963848b556953a8d2df0d178aa1b4a187a67b723df2ac7e4"
+)
+if riverbank:
+    manifest["processor"] = "shared-ways-riverbank-v1"
+if data["source"] != manifest:
     raise ValueError("Unexpected source")
 coords = data["nodes"]
 graph = nx.DiGraph()
@@ -54,12 +61,15 @@ print(
     round(graph.size(weight="pcn") / 2, 2),
 )
 print("Connected", nx.is_strongly_connected(graph))
-for a, b in [
+pairs = [
     ("1913644298", "1754669774"),
     ("1913644298", "8332712262"),
     ("8332712262", "1754669774"),
     ("5286793647", "1754687694@1"),
-]:
+]
+if riverbank:
+    pairs.append(("8204278386", "1754669774"))
+for a, b in pairs:
     for weight in ("d", "score"):
         route = nx.dijkstra_path(graph, a, b, weight)
         journeys[a, b, weight] = {tuple(sorted(pair)) for pair in pairwise(route)}
