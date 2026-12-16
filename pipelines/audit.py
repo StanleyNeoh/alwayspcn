@@ -18,7 +18,7 @@ def audit(path):
 
     conflicts = {}
     inputs = read_inputs(path, (103.59, 1.16, 104.10, 1.48))
-    results = ranked(components(*inputs, quarantine=conflicts))
+    results = ranked(components(**inputs, quarantine=conflicts))
     for pair, ways in conflicts.items():
         print("Excluded duplicate", *pair, "ways", *sorted(ways), file=sys.stderr)
     return results

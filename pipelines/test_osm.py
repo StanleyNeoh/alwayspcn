@@ -110,10 +110,16 @@ def test_ingest_keeps_coincident_paths_separate_without_proposed_link():
         2: (shared, [3, 4]),
         3: (dict(shared, proposed="yes"), [1, 4]),
     }
-    inputs = nodes, {}, ways, set(), []
-    graphs = list(components(*inputs))
+    inputs = {
+        "nodes": nodes,
+        "tags": {},
+        "ways": ways,
+        "restricted": set(),
+        "roads": [],
+    }
+    graphs = list(components(**inputs))
     assert [set(graph["nodes"]) for graph in graphs] == [{"0", "1", "2"}, {"3", "4"}]
-    assert build(*inputs) == graphs[0]
+    assert build(**inputs) == graphs[0]
 
 
 def test_audit_counts_each_segment_once_and_ranks_by_distance():
@@ -123,7 +129,9 @@ def test_audit_counts_each_segment_once_and_ranks_by_distance():
     shared = {"highway": "cycleway", "bicycle": "yes", "foot": "yes"}
     nodes = {i: [103.9, 1.3 + i / 1000] for i in (1, 2, 3, 4, 14)}
     ways = {1: (shared, [1, 2, 3]), 2: (shared, [4, 14])}
-    results = ranked(components(nodes, {}, ways, set(), []))
+    results = ranked(
+        components(nodes=nodes, tags={}, ways=ways, restricted=set(), roads=[])
+    )
     assert [m for m, _ in results] == [1105.74, 221.148]
 
 
@@ -154,10 +162,17 @@ def test_audit_quarantines_both_duplicate_segments_while_publication_fails():
 
     shared = {"highway": "path", "bicycle": "yes", "foot": "yes"}
     nodes = {i: [103.9, 1.3 + i / 1000] for i in range(4)}
-    inputs = nodes, {}, {1: (shared, [0, 1, 2, 3]), 2: (shared, [2, 1])}, set(), []
+    ways = {1: (shared, [0, 1, 2, 3]), 2: (shared, [2, 1])}
+    inputs = {
+        "nodes": nodes,
+        "tags": {},
+        "ways": ways,
+        "restricted": set(),
+        "roads": [],
+    }
     with pytest.raises(ValueError, match="Duplicate"):
-        build(*inputs)
+        build(**inputs)
     conflicts = {}
-    graphs = list(components(*inputs, quarantine=conflicts))
+    graphs = list(components(**inputs, quarantine=conflicts))
     assert conflicts == {("1", "2"): {1, 2}}
     assert [set(g["nodes"]) for g in graphs] == [{"0", "1"}, {"2", "3"}]
