@@ -45,3 +45,19 @@ Run `bun test workspace.test.ts` for session isolation. Set
 `APCN_TEST_DATABASE` to an isolated PostgreSQL database name and configure
 libpq connection variables including `PGUSER` to also exercise database writes
 inside a temporary schema and rolled-back transaction.
+
+## Saved
+
+Mapping and Routing declare the `saved` permission. The shell supplies a
+plugin-scoped Saved interface. Register each kind with a handler that validates
+and reopens its payload. Call `save(kind, suggestedName, value)` on explicit user
+action. Guests see the account prompt before any write. Routing stores weights
+for a profile. A route also includes mode, ordered points and score tolerance.
+Reopening restores planning inputs. Calculation is explicit, using the current
+graph and the device's execution setting.
+
+The client reloads Saved when opened or eligibility changes. Authenticated
+`./api/saved` GET and PUT requests include the expected account ID. Each object
+uses a separate `saved:<plugin>:<uuid>` document. Renaming keeps the ID and
+duplicating creates a new one. The server checks current workspace choices and
+plugin availability on reads and writes. Disabling a plugin retains its items.

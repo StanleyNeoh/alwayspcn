@@ -1,3 +1,5 @@
+import type { Trip } from "./index";
+import type { Saved } from "../saved";
 import type { Sketch, Point } from "../mapping/contract";
 import type { Mode } from "./graph";
 import { type Read } from "./load";
@@ -10,6 +12,8 @@ export function planner(
   map: Sketch,
   read: Read,
   weights: Record<string, number>,
+  saved: Saved,
+  initial?: Trip,
 ) {
   content.classList.add("planner");
   content.innerHTML = `
@@ -44,6 +48,9 @@ export function planner(
   const mode = content.querySelector("select")!;
   const result = content.querySelector<HTMLElement>("[aria-live]")!;
   const points: (Point | undefined)[] = [undefined, undefined];
+  const saveRoute = document.createElement("button");
+  saveRoute.textContent = "Save route";
+  if (saved) calculate.after(saveRoute);
   let active = 0;
   let controller: AbortController | undefined;
   const server = content.querySelector("input")!;
@@ -137,6 +144,7 @@ export function planner(
     controller?.abort();
     result.replaceChildren();
     add.disabled = !points[0];
+    saveRoute.disabled = !points[0] || !points.at(-1);
     calculate.disabled = !points[0] || !points.at(-1);
     map.draw(points.flatMap((p) => (p ? [p] : [])));
   }
@@ -150,6 +158,10 @@ export function planner(
     render(active === 0 ? points.length - 1 : 0);
   }
   preferences(content.querySelector(".preferences")!, weights, reset);
+  const saveProfile = document.createElement("button");
+  saveProfile.textContent = "Save profile";
+  saveProfile.onclick = () => saved.save("Profile", "My profile", { weights });
+  if (saved) content.querySelector(".preferences")!.append(saveProfile);
   const tolerance = content.querySelector<HTMLSelectElement>(".tolerance")!;
   tolerance.onchange = reset;
   mode.onchange = reset;
@@ -165,6 +177,19 @@ export function planner(
     map.fit(sample);
   };
   map.select(pick);
+  saveRoute.onclick = () =>
+    saved.save("Route", "My route", {
+      points,
+      weights,
+      mode: mode.value,
+      tolerance: tolerance.value,
+    });
+  if (initial) {
+    points.splice(0, points.length, ...initial.points);
+    mode.value = initial.mode;
+    tolerance.value = initial.tolerance;
+    map.fit(initial.points);
+  }
   render(0);
   calculate.onclick = async () => {
     const origin = points[0],
