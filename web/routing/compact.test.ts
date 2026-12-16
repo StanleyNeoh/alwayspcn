@@ -175,3 +175,34 @@ test("prefer riding trades pushing for a longer ride without changing neutral tr
       .score,
   ).toBe(1000);
 });
+
+test("an unreachable pin names the stop to move and keeps the failed leg", () => {
+  const far: Request["origin"] = [103.002, 1.003];
+  expect(() => solve(graph, { ...trip, origin: far })).toThrow(
+    /Move Start within 250 m/,
+  );
+  expect(() => solve(graph, { ...trip, destination: far })).toThrow(
+    /Move End within 250 m/,
+  );
+  expect(() =>
+    solve(graph, { ...trip, waypoints: [trip.origin, far] }),
+  ).toThrow(/Leg 2 .*Move Waypoint 2 within 250 m/);
+});
+
+test("opt-in server identifies the failed pin without sending coordinates", async () => {
+  const { routingHandler } = await import("./handler");
+  const handler = routingHandler(async () => graph);
+  const response = await handler.post(
+    new globalThis.Request("https://example.org/api/graph", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...trip,
+        waypoints: [[103.002, 1.003]],
+        serverConsent: true,
+      }),
+    }),
+  );
+  expect(response.status).toBe(422);
+  expect(await response.json()).toEqual({ unreachablePin: 1 });
+});

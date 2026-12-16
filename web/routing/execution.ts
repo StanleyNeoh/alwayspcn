@@ -1,3 +1,4 @@
+import { routeRejection } from "./unreachable";
 import { connectedVersion } from "./variant";
 import { load, type Read } from "./load";
 import { alternatives, type Request } from "./solve";
@@ -76,7 +77,7 @@ export async function execute(
   }).catch(() => null);
   signal.throwIfAborted();
   if (response?.status === 422)
-    throw Error("No eligible route. Check your stops and travel mode.");
+    throw await routeRejection(response, (input.waypoints?.length ?? 0) + 1);
   const result = response?.ok
     ? ((await response.json().catch(() => null)) as Calculation | null)
     : null;

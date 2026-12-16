@@ -1,3 +1,4 @@
+import { legMessage } from "./unreachable";
 import { compactNetwork } from "./compact";
 import type { Graph, Mode } from "./graph";
 
@@ -115,11 +116,7 @@ export function alternatives(
     .filter((e) => e.modes.includes(mode))
     .map((e): Edge => ({ ...e, original: [e.from, e.to] }));
   function failed(leg: number, message: string) {
-    return new Error(
-      waypoints.length
-        ? `Leg ${leg} (points ${leg} to ${leg + 1}). ${message}`
-        : message,
-    );
+    return new Error(legMessage(waypoints.length + 1, leg, message));
   }
   const inputs = [origin, ...waypoints, destination];
   const compact =
