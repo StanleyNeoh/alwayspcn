@@ -4,11 +4,10 @@ import { authPool, sessions } from "./sessions";
 import { handlers } from "./handlers";
 import { accountDocuments } from "./documents";
 import { workspaceAPI } from "./workspace-api";
-const workspace = workspaceAPI(
-  sessions,
-  authPool ? await accountDocuments(authPool) : undefined,
-  availability.flags,
-);
+import { savedAPI } from "./saved-api";
+const documents = authPool ? await accountDocuments(authPool) : undefined;
+const saved = savedAPI(sessions, documents, availability.flags);
+const workspace = workspaceAPI(sessions, documents, availability.flags);
 const build = await Bun.build({
   entrypoints: ["guest.ts", ...new Bun.Glob("*/*.worker.ts").scanSync(".")],
   naming: "[name].[ext]",
@@ -38,6 +37,7 @@ const server = Bun.serve({
   },
   async fetch(request, server) {
     const url = new URL(request.url);
+    if (url.pathname === "/api/saved") return saved(request);
     if (url.pathname === "/api/workspace") return workspace(request);
     if (url.pathname === "/api/plugins") {
       if (request.method === "GET" && server.upgrade(request)) return;
