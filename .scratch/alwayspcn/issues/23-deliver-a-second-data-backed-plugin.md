@@ -1,7 +1,7 @@
 # 23: Deliver a second data-backed plugin
 
 Triage: ready-for-agent
-Status: claimed
+Status: resolved
 Type: implementation
 Blocked by: 08, 20
 
@@ -13,8 +13,12 @@ Use the approved shortlist to demonstrate a materially different capability such
 
 ## Acceptance criteria
 
-- [ ] Publish a permitted source or use an approved live integration. Explain freshness and unavailable data. Avoid empty tabs.
-- [ ] Activate using ordinary registration. Hide the layer without disabling the plugin. Disable it and verify contribution cleanup.
-- [ ] Simulate missing optional data and a rendering or asynchronous failure. Unrelated map state remains usable.
+- [x] Publish a permitted source or use an approved live integration. Explain freshness and unavailable data. Avoid empty tabs.
+- [x] Activate using ordinary registration. Hide the layer without disabling the plugin. Disable it and verify contribution cleanup.
+- [x] Simulate missing optional data and a rendering or asynchronous failure. Unrelated map state remains usable.
 
 ## Comments
+
+## Answer
+
+[Rainfall](../../../web/weather/README.md) is an account-only optional point layer with five-minute request spacing per process. Chromium tested access, missing readings, errors and lifecycle on recorded data.
