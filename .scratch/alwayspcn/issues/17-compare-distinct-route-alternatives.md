@@ -1,7 +1,7 @@
 # 17: Compare distinct route alternatives
 
 Triage: ready-for-agent
-Status: open
+Status: claimed
 Type: implementation
 Blocked by: 16
 
