@@ -6,7 +6,7 @@ This is a provisional backlog. Reassess scope and sequencing after the first run
 
 ## Current checkpoint
 
-The owner approved proceeding through the remaining tickets. [33 · Connected northeast](issues/33-connected-northeast.md) adds a [private planning trial](../../docs/research/connected.md) alongside the separate section trials. Public launch, islandwide routing and native field sign-off remain gated.
+The owner approved proceeding through the remaining tickets. [33 · Connected northeast](issues/33-connected-northeast.md) adds a [private planning trial](../../docs/research/connected.md) alongside the separate section trials. The [wider audit](../../docs/research/components.md) supports offline comparison across twenty networks. Public launch, islandwide routing and native field sign-off remain gated.
 
 ## What to review first
 
@@ -104,3 +104,6 @@ Use the first open, unclaimed issue whose blockers are resolved. Claim it before
 - [31 · Verify release parity and recovery](issues/31-verify-release-parity-and-recovery.md) — The isolated recovery rehearsal succeeded and the release decision is hold.
 - [32 · Northeast trial](issues/32-northeast-trial.md) — Seven additional NParks records support separate northeast examples and a measurable PCN preference at the Serangoon fork. Gaps remain disconnected.
 - [33 · Connected northeast](issues/33-connected-northeast.md) — A separate OSM graph connects Hougang, Sengkang and Punggol. [Overlap review](../../docs/research/connected.md) flags Serangoon cycling access for inspection.
+- [34 · Review northeast cycling access](issues/34-access-review.md) — Tunnel crossings and a parallel footpath need on-site confirmation.
+- [35 · Audit Singapore components](issues/35-network-audit.md) — [Coverage figure](../../docs/research/components.md) shows the twenty longest networks and remaining fragments.
+- [36 · Replay Routing](issues/36-offline-routing.md) — Single-leg fallback now matches all 80 sampled reference scores and rejects disconnected trips.
