@@ -20,7 +20,8 @@ export function planner(
       <button>Use Lornie example</button>
     </div>
     <p>Pick a point on the map or use the map centre.</p>
-    <div class="endpoints"><button></button><button></button></div>
+    <div class="endpoints"></div>
+    <button>Add waypoint</button>
     <button>Use map centre</button>
     <div class="preferences"></div>
     <label>Score tolerance
@@ -32,63 +33,107 @@ export function planner(
     </label>
     <button class="calculate">Calculate route</button>
     <div aria-live="polite"></div>`;
-  const [example, start, end, center, calculate] =
-    content.querySelectorAll("button");
+  const [example, add, center, calculate] = content.querySelectorAll("button");
   const mode = content.querySelector("select")!;
   const result = content.querySelector<HTMLElement>("[aria-live]")!;
   const points: (Point | undefined)[] = [undefined, undefined];
   let active = 0;
   let controller: AbortController | undefined;
+  const endpoints = content.querySelector<HTMLElement>(".endpoints")!;
   function choose(index: number) {
     active = index;
-    [start, end].forEach((button, i) => {
-      button.ariaPressed = String(active === i);
-      const point = points[i];
+    add.ariaPressed = String(index === -1);
+    endpoints.querySelectorAll("button[aria-pressed]").forEach((button, i) => {
+      button.ariaPressed = String(index === i);
+    });
+  }
+  function render(index: number, focus = false) {
+    endpoints.replaceChildren();
+    const last = points.length - 1;
+    points.forEach((point, i) => {
+      const button = document.createElement("button");
+      const label = i === 0 ? "Start" : i === last ? "End" : "Waypoint " + i;
       button.textContent =
-        (i === 0 ? "1  Start" : "2  End") +
+        i +
+        1 +
+        "  " +
+        label +
         (point
           ? "  ·  " + point[1].toFixed(5) + ", " + point[0].toFixed(5)
           : "");
+      button.ariaPressed = "false";
+      button.onclick = () => choose(i);
+      endpoints.append(button);
+      if (i === 0 || i === last) return;
+      const actions = document.createElement("div");
+      actions.className = "route-options";
+      for (const delta of [-1, 1, 0]) {
+        const target = i + delta;
+        const action = document.createElement("button");
+        const direction = delta < 0 ? "up" : "down";
+        action.textContent = delta ? "Move " + direction : "Remove";
+        action.ariaLabel = delta
+          ? "Move waypoint " + i + " " + direction
+          : "Remove waypoint " + i;
+        action.disabled = target === 0 || target === last;
+        action.onclick = () => {
+          if (delta) [points[i], points[target]] = [points[target], points[i]];
+          else points.splice(i, 1);
+          render(target, true);
+        };
+        actions.append(action);
+      }
+      endpoints.append(actions);
     });
+    choose(index);
+    reset();
+    if (focus)
+      endpoints
+        .querySelector<HTMLButtonElement>('[aria-pressed="true"]')
+        ?.focus();
   }
   function reset() {
     controller?.abort();
     result.replaceChildren();
-    calculate.disabled = !points[0] || !points[1];
+    add.disabled = !points[0];
+    calculate.disabled = !points[0] || !points.at(-1);
     map.draw(points.flatMap((p) => (p ? [p] : [])));
   }
   function pick(point: Point) {
+    if (active === -1) {
+      points.splice(-1, 0, point);
+      render(-1);
+      return;
+    }
     points[active] = point;
-    choose(active === 0 ? 1 : 0);
-    reset();
+    render(active === 0 ? points.length - 1 : 0);
   }
   preferences(content.querySelector(".preferences")!, weights, reset);
   const tolerance = content.querySelector<HTMLSelectElement>(".tolerance")!;
   tolerance.onchange = reset;
   mode.onchange = reset;
-  start.onclick = () => choose(0);
-  end.onclick = () => choose(1);
+  add.onclick = () => choose(-1);
   center.onclick = () => pick(map.center());
   example.onclick = () => {
     const sample: Point[] = [
       [103.822176, 1.340493],
       [103.827931, 1.341192],
     ];
-    points.splice(0, 2, ...sample);
-    choose(0);
-    reset();
+    points.splice(0, points.length, ...sample);
+    render(0);
     map.fit(sample);
   };
   map.select(pick);
-  choose(0);
-  reset();
+  render(0);
   calculate.onclick = async () => {
-    const [origin, destination] = points;
+    const origin = points[0],
+      destination = points.at(-1);
+    const waypoints = points.slice(1, -1).filter((p): p is Point => !!p);
     if (!origin || !destination) return;
     calculate.disabled = true;
     controller = new AbortController();
     const { signal } = controller;
-    map.draw([origin, destination]);
+    map.draw([origin, ...waypoints, destination]);
     function show(message: string) {
       if (signal.aborted) return;
       result.textContent = message;
@@ -100,6 +145,7 @@ export function planner(
       const routes = alternatives(graph, {
         tolerance: Number(tolerance.value),
         origin,
+        waypoints,
         destination,
         weights,
         mode: mode.value as Mode,
@@ -143,7 +189,7 @@ export function planner(
         buttons.forEach(
           (button, i) => (button.ariaPressed = String(i === index)),
         );
-        const markers = [route.geometry[0], route.geometry.at(-1)!];
+        const markers = route.stops;
         selected.replaceChildren(explain(route, map, markers));
         map.draw(markers, route.geometry);
         map.fit(route.geometry);

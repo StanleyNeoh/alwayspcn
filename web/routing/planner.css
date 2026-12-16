@@ -5,11 +5,19 @@
     gap: 6px;
   }
   .comparison button,
-  .endpoints button {
+  .endpoints > button {
     display: block;
     width: 100%;
     text-align: left;
     padding-inline: 10px;
+  }
+  .endpoints .route-options {
+    margin-block: 2px 8px;
+    button {
+      padding-inline: 6px;
+      font-size: 13px;
+      min-height: 44px;
+    }
   }
   button[aria-pressed="true"] {
     background: #e6f7ee;

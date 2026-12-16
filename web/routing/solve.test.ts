@@ -195,3 +195,31 @@ test("score tolerance allows a much longer rewarded path and stops at three resu
     }).map((r) => r.metres),
   ).toEqual([210, 220, 320]);
 });
+
+test("cycling visits ordered waypoints even when a later leg retraces the path", () => {
+  const { a, b, c, d } = graph.nodes;
+  const network: Graph = {
+    ...graph,
+    edges: [
+      ...graph.edges,
+      { from: "d", to: "b", metres: 340, modes: ["cycling"] },
+    ],
+  };
+  const request = { origin: a, destination: c, mode: "cycling" as const };
+  const direct = solve(network, { ...request, waypoints: [b, d] });
+  expect(direct.geometry).toEqual([a, b, d, c]);
+  const backtrack = solve(network, { ...request, waypoints: [d, b] });
+  expect(backtrack.geometry).toEqual([a, b, d, b, d, c]);
+  expect(backtrack.score).toBe(1480);
+  expect(backtrack.minutes).toBe(6);
+  expect(backtrack.stops).toEqual([a, d, b, c]);
+});
+
+test("reports the failed leg for disconnected or unsnappable waypoints", () => {
+  const { b, d } = graph.nodes;
+  const plan = (waypoints: [number, number][]) =>
+    solve(graph, { ...trip, waypoints });
+  expect(() => plan([d, b])).toThrow(/Leg 2 .*connected/);
+  expect(() => plan([b, [103, 1.02]])).toThrow(/Leg 2 .*30 m/);
+  expect(() => plan([b, b])).toThrow(/Leg 2 .*different/);
+});
