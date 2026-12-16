@@ -146,3 +146,32 @@ test("cycling dismounts affect time and instructions but keep neutral ranking by
   expect(walk.segments[0].attributes).toEqual({ pcn: true });
   expect(walk.minutes).toBe(6);
 });
+
+test("prefer riding trades pushing for a longer ride without changing neutral trips", () => {
+  const network = {
+    ...graph,
+    compact: {
+      xy: [103, 1, 103.01, 1, 103.005, 1.01],
+      links: [0, 1, 1000, 47, 1, 0, 2, 1400, 31, 2, 2, 1, 1400, 31, 2],
+    },
+  };
+  const request: Request = {
+    ...trip,
+    origin: [103, 1],
+    destination: [103.01, 1],
+  };
+  expect(solve(network, request).score).toBe(1000);
+  const riding = solve(network, { ...request, weights: { dismount: -1 } });
+  expect(riding.metres).toBe(2800);
+  expect(riding.omitted).toEqual([]);
+  expect(
+    solve(network, { ...request, weights: { dismount: -1, pcn: 1 } }).score,
+  ).toBe(1400);
+  const mixed = solve(network, { ...request, weights: { dismount: -0.5 } });
+  expect(mixed.score).toBe(2062.5);
+  expect(mixed.segments[0].attributes.dismount).toBe(true);
+  expect(
+    solve(network, { ...request, mode: "walking", weights: { dismount: -1 } })
+      .score,
+  ).toBe(1000);
+});

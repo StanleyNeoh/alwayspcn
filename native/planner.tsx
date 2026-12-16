@@ -11,7 +11,7 @@ import {
   trialTip,
 } from "../web/routing/connected";
 import { registerTrips, placeAction, type Trip } from "../web/routing/restore";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Alert, Text, Linking } from "react-native";
 import { digestStringAsync, CryptoDigestAlgorithm } from "expo-crypto";
 import type { DatasetPlugin } from "../web/shell";
@@ -72,7 +72,15 @@ export const planner: DatasetPlugin<Tool, import("./platform").Services> = {
               : [points[0], undefined];
         const [mode, travel] = useState<Mode>(trip?.mode ?? "walking");
         const [tolerance, adjust] = useState(trip?.tolerance ?? "10");
-        const [weights, prefer] = useState(trip?.weights ?? { pcn: 0 });
+        const [profile, prefer] = useState<Trip["weights"]>(
+          trip?.weights ?? (singapore ? { pcn: 0, dismount: -1 } : { pcn: 0 }),
+        );
+        const weights = useMemo(() => {
+          if (!singapore || mode === "cycling") return profile;
+          const walking = { ...profile };
+          delete walking.dismount;
+          return walking;
+        }, [profile, mode]);
         const [routes, show] = useState<Awaited<ReturnType<typeof calculate>>>(
           [],
         );
@@ -410,12 +418,25 @@ export const planner: DatasetPlugin<Tool, import("./platform").Services> = {
                 </Action>
               ))}
             </Row>
+            {singapore && mode === "cycling" && (
+              <Action
+                selected={weights.dismount < 0}
+                run={() =>
+                  prefer({
+                    ...profile,
+                    dismount: weights.dismount < 0 ? 0 : -1,
+                  })
+                }
+              >
+                Prefer riding
+              </Action>
+            )}
             <Row>
               {["Avoid PCN", "Neutral", "Prefer PCN"].map((name, i) => (
                 <Action
                   key={name}
                   selected={weights.pcn === i - 1}
-                  run={() => prefer({ ...weights, pcn: i - 1 })}
+                  run={() => prefer({ ...profile, pcn: i - 1 })}
                 >
                   {name}
                 </Action>
@@ -429,7 +450,7 @@ export const planner: DatasetPlugin<Tool, import("./platform").Services> = {
               step={0.01}
               value={weights.pcn ?? 0}
               onSlidingComplete={(value) =>
-                prefer({ ...weights, pcn: Math.round(value * 100) / 100 })
+                prefer({ ...profile, pcn: Math.round(value * 100) / 100 })
               }
             />
             <Row>
