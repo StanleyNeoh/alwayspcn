@@ -10,11 +10,11 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { randomUUID } from "expo-crypto";
 import { catalog, resources } from "../web/catalog";
-import { library, type Flags } from "../web/plugins";
+import { authorizedServices, library, type Flags } from "../web/plugins";
 import { defaults, type Choices } from "../web/workspace";
 import type { SavedItem } from "../web/saved";
 import { destinations, type Build } from "./platform";
-import { api, login, logout, restore, locate, site } from "./device";
+import { services, api, login, logout, restore, locate, site } from "./device";
 import { Action, Row, Sheet } from "./ui";
 
 export function Shell<T>({
@@ -174,6 +174,7 @@ export function Shell<T>({
           },
           scope(p.id),
           () => open(p.id),
+          authorizedServices(manifest, services),
         ),
       );
     }

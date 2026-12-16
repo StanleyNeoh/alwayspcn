@@ -30,4 +30,8 @@ export interface Workspace<T> {
     locate?: () => Promise<Position>;
   }>;
 }
-export type Build<T> = { workspace: Workspace<T>; plugins: DatasetPlugin<T>[] };
+export type Services = Partial<typeof import("./device").services>;
+export type Build<T> = {
+  workspace: Workspace<T>;
+  plugins: DatasetPlugin<T, Services>[];
+};

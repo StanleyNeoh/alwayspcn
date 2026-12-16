@@ -202,3 +202,17 @@ test("share uses the configured web map fragment with only the chosen view", () 
     mapLink("https://example.test/proxy/3000", [103.822176, 1.340493], 15),
   ).toBe("https://example.test/proxy/3000/#map=1.340493,103.822176,15.00");
 });
+
+import { authorizedServices } from "../web/plugins";
+test("a replacement layer gets no location or speech service", () => {
+  const services = { location: { watch() {} }, speech: { speak() {} } };
+  const layer = catalog.find((p) => p.id === "pcn-overlay")!;
+  const replacement = { ...layer, id: "replacement" };
+  expect(authorizedServices(replacement, services)).toEqual({});
+  expect(
+    authorizedServices(
+      catalog.find((p) => p.id === "routing")!,
+      services,
+    ),
+  ).toEqual(services);
+});

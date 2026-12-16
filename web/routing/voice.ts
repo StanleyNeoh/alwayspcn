@@ -6,6 +6,7 @@ export function mountGuidance(
   content: HTMLElement,
   map: Sketch,
   signal: AbortSignal,
+  speech?: SpeechSynthesis,
 ) {
   const end = content.querySelector("button")!;
   const controls = document.createElement("div");
@@ -22,11 +23,10 @@ export function mountGuidance(
   let next: ReturnType<typeof guidance>;
   let enabled = false;
   let active: SpeechSynthesisUtterance | undefined;
-  const speech = window.speechSynthesis;
   function stop() {
     if (!active) return;
     active = undefined;
-    speech.cancel();
+    speech?.cancel();
   }
   function unavailable() {
     enabled = false;
@@ -34,7 +34,7 @@ export function mountGuidance(
     voice.textContent = "Voice unavailable";
   }
   function say(text: string) {
-    if (!enabled || !text || signal.aborted) return;
+    if (!speech || !enabled || !text || signal.aborted) return;
     stop();
     try {
       const prompt = new SpeechSynthesisUtterance(text);

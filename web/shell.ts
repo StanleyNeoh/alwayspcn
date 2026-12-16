@@ -1,10 +1,14 @@
 import { savedObjects, type Saved } from "./saved";
 import { createPanel, type Panel } from "./panel";
-export interface DatasetPlugin<T> {
+import { authorizedServices, type Manifest } from "./plugins";
+export type BrowserServices = {
+  location?: Geolocation;
+  speech?: SpeechSynthesis;
+};
+export interface DatasetPlugin<T, Services = BrowserServices> {
   id: string;
   version: string;
   dataset: string;
-  permissions?: readonly "location"[];
   contribute(
     read: (
       params: URLSearchParams,
@@ -13,7 +17,7 @@ export interface DatasetPlugin<T> {
     ) => Promise<Response>,
     saved: Saved,
     launch: () => void,
-    location?: Geolocation,
+    services: Services,
   ): T;
 }
 
@@ -21,6 +25,7 @@ function activate<T>(
   plugin: DatasetPlugin<T>,
   saved: Saved,
   launch: () => void,
+  manifest: Manifest,
 ) {
   return plugin.contribute(
     (params, signal, body) =>
@@ -42,7 +47,14 @@ function activate<T>(
       ),
     saved,
     launch,
-    plugin.permissions?.includes("location") ? navigator.geolocation : undefined,
+    authorizedServices(manifest, {
+      get location() {
+        return navigator.geolocation;
+      },
+      get speech() {
+        return window.speechSynthesis;
+      },
+    }),
   );
 }
 
@@ -80,7 +92,6 @@ export interface WorkspacePlugin<T = never> {
   name: string;
   version: string;
   destination?: string;
-  permissions: readonly "location"[];
   mount(surface: HTMLElement, platform: Platform<T>): () => void;
 }
 
@@ -88,10 +99,18 @@ export function openWorkspace<T>(
   surface: HTMLElement,
   plugins: WorkspacePlugin<T>[],
   id: string,
-  contributions: readonly DatasetPlugin<NoInfer<T>>[] = [],
+  contributions: readonly DatasetPlugin<NoInfer<T>>[],
+  catalog: Manifest[],
 ) {
   const workspace = plugins.find((plugin) => plugin.id === id);
-  if (!workspace) throw new Error(`Unknown workspace: ${id}`);
+  const host = catalog.find(
+    (p) =>
+      p.workspace &&
+      p.id === id &&
+      p.version === workspace?.version &&
+      p.platforms.includes("web"),
+  );
+  if (!workspace || !host) throw new Error(`Unknown workspace: ${id}`);
   const root = document.createElement("div");
   const shortcuts = document.createElement("nav");
   shortcuts.className = "shortcuts";
@@ -132,12 +151,27 @@ export function openWorkspace<T>(
     if (render)
       for (const plugin of contributions) {
         if (!enabled.includes(plugin.id) || mounted.has(plugin.id)) continue;
+        const manifest = catalog.find((p) => p.id === plugin.id);
+        if (
+          !manifest ||
+          manifest.version !== plugin.version ||
+          !manifest.platforms.includes("web") ||
+          !manifest.extends.includes(id) ||
+          !manifest.permissions.includes("dataset") ||
+          !manifest.datasets.includes(plugin.dataset)
+        )
+          continue;
         try {
           const trigger = document.createElement("button");
           mounted.set(
             plugin.id,
             render(
-              activate(plugin, saved.scope(plugin.id), () => trigger.click()),
+              activate(
+                plugin,
+                scope(manifest),
+                () => trigger.click(),
+                manifest,
+              ),
               trigger,
               preferences(plugin.id),
             ),
@@ -151,8 +185,13 @@ export function openWorkspace<T>(
   }
   const panel = createPanel(root);
   const saved = savedObjects(panel);
+  function scope(manifest: Manifest): Saved {
+    return manifest.permissions.includes("saved")
+      ? saved.scope(manifest.id)
+      : { register() {}, save() {} };
+  }
   const platform: Platform<T> = {
-    saved: saved.scope(id),
+    saved: scope(host),
     preferences: preferences(id),
     subscribe(mount) {
       render = mount;
@@ -163,7 +202,7 @@ export function openWorkspace<T>(
     },
     panel,
   };
-  if (workspace.permissions.includes("location") && navigator.geolocation) {
+  if (host.permissions.includes("location") && navigator.geolocation) {
     platform.locate = locate;
   }
   surface.replaceChildren(root);

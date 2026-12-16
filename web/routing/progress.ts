@@ -60,6 +60,9 @@ function match(route: Route, fix: Fix, travelled: number) {
 
 export function journey(route: Route, mode: Mode) {
   let progress: Progress = { metres: 0, status: "waiting" };
+  // A fix at a turnaround can establish the return leg even when jitter
+  // filtering keeps the displayed progress short of the waypoint.
+  let lastMatch = 0;
   let last = -Infinity,
     accepted = -Infinity;
   let pending: { time: number; metres: number } | undefined;
@@ -76,11 +79,20 @@ export function journey(route: Route, mode: Mode) {
       return hold(input);
     }
     if ("edges" in input) {
-      const allowed = route.segments.every(({ original: [from, to] }) =>
-        input.edges.some(
-          (edge) =>
-            edge.from === from && edge.to === to && edge.modes.includes(mode),
-        ),
+      let end = 0;
+      const allowed = route.segments.every(
+        ({ original: [from, to], metres }) => {
+          end += metres;
+          return (
+            end <= progress.metres ||
+            input.edges.some(
+              (edge) =>
+                edge.from === from &&
+                edge.to === to &&
+                edge.modes.includes(mode),
+            )
+          );
+        },
       );
       return allowed ? progress : hold("closed");
     }
@@ -90,7 +102,11 @@ export function journey(route: Route, mode: Mode) {
     const previous = pending;
     pending = undefined;
     if (!usable(input)) return hold("uncertain");
-    const { metres, distance, opposed } = match(route, input, progress.metres);
+    const { metres, distance, opposed } = match(
+      route,
+      input,
+      Math.max(progress.metres, lastMatch),
+    );
     const margin = Math.max(accuracy, 5);
     if (distance > 10 + margin) return hold("off-route", input);
     if (opposed || distance > margin + 3 || metres < progress.metres - margin)
@@ -111,8 +127,15 @@ export function journey(route: Route, mode: Mode) {
         return hold("uncertain");
       }
     }
-    if (delta > margin) progress = { metres, status: "tracking", fix: input };
+    const arrived =
+      progress.status === "tracking" &&
+      elapsed <= 10 &&
+      lastMatch === route.metres &&
+      metres === route.metres;
+    if (delta > margin || arrived)
+      progress = { metres, status: "tracking", fix: input };
     else hold("tracking", input);
+    lastMatch = metres;
     accepted = time;
     return progress;
   }

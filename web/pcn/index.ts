@@ -45,7 +45,7 @@ const planGroups = [
   { id: "PLANNED", label: "Planned cycling", color: "#d12b70", visible: false },
 ];
 
-export const pcn: DatasetPlugin<LinePlugin> = {
+export const pcn: DatasetPlugin<LinePlugin, unknown> = {
   id: "pcn-overlay",
   version: "0.1.0",
   dataset: "pcn",

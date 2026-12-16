@@ -28,7 +28,7 @@ export function navigate(
   read: Read,
   exit: (closed: boolean, replaced: boolean) => void,
   pinned: Graph | undefined,
-  location?: Geolocation,
+  services: import("../shell").BrowserServices = {},
 ) {
   const controller = new AbortController();
   const { signal } = controller;
@@ -59,7 +59,8 @@ export function navigate(
   const status = content.querySelector<HTMLElement>("[aria-live]")!;
   const distance = content.querySelector("p")!;
   const network = content.querySelector("small")!;
-  const guidance = mountGuidance(content, map, signal);
+  const { location, speech } = services;
+  const guidance = mountGuidance(content, map, signal, speech);
   let closed = false;
   let replaced = false;
   end.onclick = () => exit(closed, replaced);

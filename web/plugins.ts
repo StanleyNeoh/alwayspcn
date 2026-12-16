@@ -78,3 +78,13 @@ export function library(
   return { enable, disable, active, guest, data };
 }
 export class Restricted extends Error {}
+
+export function authorizedServices<T extends object>(
+  manifest: Manifest,
+  services: T,
+): Partial<T> {
+  const granted: Partial<T> = {};
+  for (const key of Object.keys(services) as (keyof T & string)[])
+    if (manifest.permissions.includes(key)) granted[key] = services[key];
+  return granted;
+}
