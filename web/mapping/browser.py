@@ -31,7 +31,7 @@ class GuestMap(unittest.TestCase):
 
     def setUp(self):
         self.page = self.browser.new_page(
-            reduced_motion="reduce", has_touch=self._testMethodName == "test_phone_back"
+            reduced_motion="reduce", has_touch=self._testMethodName in ("test_phone_back", "test_waypoints")
         )
         self.addCleanup(self.page.close)
         self.tiles = []
@@ -184,6 +184,35 @@ class GuestMap(unittest.TestCase):
         expect(page.get_by_label("Point 1",exact=True)).to_have_count(0)
         self.assertEqual(self.unexpected,[])
 
+    def test_waypoints(self):
+        calls = self.graph_fixture()
+        page = self.page
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.goto(self.url)
+        page.get_by_role("button", name="Plan route").tap(timeout=2500)
+        page.get_by_label("Travel mode").select_option("cycling")
+        page.get_by_text("Use Lornie example").tap()
+        start, end = [page.get_by_label(f"Point {n}", exact=True).bounding_box() for n in (1, 2)]
+        for fraction in (0.7, 0.3):
+            page.get_by_text("Add waypoint", exact=True).tap(timeout=2000)
+            page.touchscreen.tap(*[
+                start[axis] + (end[axis] - start[axis]) * fraction + start[size] / 2
+                for axis, size in (("x", "width"), ("y", "height"))
+            ])
+        calculate = page.get_by_text("Calculate route")
+        calculate.tap()
+        dialog = page.get_by_role("dialog")
+        expect(dialog).to_contain_text("Leg 2")
+        expect(page.get_by_label("Point 4", exact=True)).to_be_visible()
+        page.get_by_role("button", name="Move waypoint 2 up").press("Enter")
+        calculate.press("Enter")
+        expect(dialog).to_contain_text("645 m")
+        page.get_by_role("button", name="Remove waypoint 1").tap()
+        expect(page.get_by_label("Point 4", exact=True)).to_have_count(0)
+        expect(dialog).not_to_contain_text("645 m")
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(self.unexpected, [])
+
     def test_missing_pcn(self):
         self.graph_fixture(pcn=False)
         page = self.page
@@ -211,7 +240,7 @@ class GuestMap(unittest.TestCase):
                 body=script + b"""
                 const tool = routing.contribute((params, signal) => fetch("./api/graph?" + params, {signal}));
                 const sketch = {
-                    center: () => [103.827931,1.341192],
+                    center: () => window.centre || [103.827931,1.341192],
                     select: callback => window.pick = callback,
                     draw: (points,line,highlight) => {window.path = line || []; window.highlight=highlight},
                     fit: points => window.bounds = points
@@ -245,6 +274,23 @@ class GuestMap(unittest.TestCase):
         self.assertEqual(page.evaluate("window.path"), [])
         page.get_by_text("Neutral",exact=True).click()
         expect(slider).to_have_value("0")
+        page.get_by_text("Add waypoint", exact=True).press("Enter")
+        centre = page.get_by_text("Use map centre")
+        for longitude in (103.826, 103.824):
+            page.evaluate("lng => window.centre = [lng,1.3408]", longitude)
+            centre.press("Enter")
+        calculate = page.get_by_text("Calculate route")
+        calculate.press("Enter")
+        expect(page.get_by_role("main")).to_contain_text("Leg 2")
+        self.assertEqual(page.evaluate("window.path"), [])
+        page.get_by_role("button", name="Move waypoint 1 down").press("Enter")
+        calculate.press("Enter")
+        expect(page.get_by_role("main")).to_contain_text("645 m")
+        path = page.evaluate("window.path")
+        self.assertEqual(len(path), 4)
+        self.assertLess(path[1][0], path[2][0])
+        page.get_by_role("button", name="Remove waypoint 2").press("Enter")
+        self.assertEqual(page.evaluate("window.path"), [])
         page.evaluate("closeTool()")
         self.assertEqual(page.evaluate("window.path"), [])
         self.assertEqual(self.unexpected, [])

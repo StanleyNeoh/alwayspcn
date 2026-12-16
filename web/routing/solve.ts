@@ -8,6 +8,7 @@ export interface Request {
   weights?: Weights;
   tolerance?: number;
   origin: Point;
+  waypoints?: Point[];
   destination: Point;
 }
 type Edge = Graph["edges"][number];
@@ -55,17 +56,42 @@ function snap(nodes: Graph["nodes"], edges: Edge[], input: Point, id: string) {
 
 export function alternatives(
   graph: Graph,
-  { mode, origin, destination, weights = {}, tolerance = 0 }: Request,
+  {
+    mode,
+    origin,
+    waypoints = [],
+    destination,
+    weights = {},
+    tolerance = 0,
+  }: Request,
 ) {
   const nodes = { ...graph.nodes };
   const edges = graph.edges
     .filter((e) => e.modes.includes(mode))
     .map((e) => ({ ...e }));
-  const start = snap(nodes, edges, origin, "@start");
-  const end = snap(nodes, edges, destination, "@end");
-  if (start === end) throw new Error("Choose different points along the path.");
-  // Uniform-cost search over simple paths on the small trial graph.
-  const pending = [{ node: start, path: [] as Edge[], cost: 0 }];
+  function failed(leg: number, message: string) {
+    return new Error(
+      waypoints.length
+        ? `Leg ${leg} (points ${leg} to ${leg + 1}). ${message}`
+        : message,
+    );
+  }
+  const stops = [origin, ...waypoints, destination].map((point, index) => {
+    try {
+      return snap(nodes, edges, point, "@stop" + index);
+    } catch (error) {
+      if (!(error instanceof Error)) throw error;
+      throw failed(Math.max(1, index), error.message);
+    }
+  });
+  const start = stops[0];
+  const repeated = stops.findIndex((stop, i) => stop === stops[i + 1]);
+  if (repeated >= 0)
+    throw failed(repeated + 1, "Choose different points along the path.");
+  // Each leg must be simple, but later legs can retrace earlier ones.
+  const pending = [
+    { node: start, path: [] as Edge[], cost: 0, leg: 1, offset: 0 },
+  ];
   function describe(path: Edge[], cost: number) {
     const segments = path.map((edge) => ({
       metres: edge.metres,
@@ -73,6 +99,7 @@ export function alternatives(
     }));
     const metres = path.reduce((sum, edge) => sum + edge.metres, 0);
     return {
+      stops: stops.map((id) => nodes[id]),
       geometry: [nodes[start], ...path.map((edge) => nodes[edge.to])],
       metres,
       score: cost,
@@ -89,11 +116,17 @@ export function alternatives(
   const routes: ReturnType<typeof describe>[] = [];
   const accepted: Edge[][] = [];
   let limit = Infinity;
+  let furthestLeg = 1;
   while (pending.length) {
     pending.sort((a, b) => a.cost - b.cost);
-    const { node, path, cost } = pending.shift()!;
+    const { node, path, cost, leg, offset } = pending.shift()!;
+    furthestLeg = Math.max(leg, furthestLeg);
     if (cost > limit) break;
-    if (node === end) {
+    if (node === stops[leg]) {
+      if (leg < stops.length - 1) {
+        pending.push({ node, path, cost, leg: leg + 1, offset: path.length });
+        continue;
+      }
       if (!routes.length) limit = cost + (cost * tolerance) / 100;
       const candidate = describe(path, cost);
       const duplicate = accepted.some((other, i) => {
@@ -118,10 +151,12 @@ export function alternatives(
       if (
         edge.from !== node ||
         edge.to === node ||
-        path.some((e) => e.from === edge.to)
+        path.some((e, index) => index >= offset && e.from === edge.to)
       )
         continue;
       pending.push({
+        leg,
+        offset,
         node: edge.to,
         path: [...path, edge],
         cost: cost + score(graph, edge, weights),
@@ -129,7 +164,7 @@ export function alternatives(
     }
   }
   if (!routes.length)
-    throw new Error("No connected path for this travel mode.");
+    throw failed(furthestLeg, "No connected path for this travel mode.");
   return routes;
 }
 
