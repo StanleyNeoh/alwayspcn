@@ -1,0 +1,10 @@
+**
+!ops/
+!ops/test/
+!ops/test/init.sql
+!pipelines/
+!pipelines/*.json
+!pipelines/*.py
+!pipelines/publication.sql
+!pipelines/dags/
+!pipelines/dags/tracks.py

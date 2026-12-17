@@ -67,6 +67,8 @@ Open [the planner](http://127.0.0.1:3002/) or `/proxy/3002/`. The server binds t
 
 ### Optional services
 
+For an isolated database and Airflow scheduler, see the [Compose test stack](ops/test/README.md).
+
 | To enable | Setup |
 | --- | --- |
 | NParks and URA map layers | [Publish the reviewed data](pipelines/README.md), then set a read-only [PCN_DATABASE_URL](web/pcn/README.md) before starting the server. |
