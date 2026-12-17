@@ -67,6 +67,8 @@ Open [the planner](http://127.0.0.1:3002/) or `/proxy/3002/`. The server binds t
 
 ### Optional services
 
+Moving from the VPS to local Docker? Follow the [migration handoff](docs/local-docker-handoff.md) to restore the reviewed datasets and test the full stack.
+
 For an isolated database and Airflow scheduler, see the [Compose test stack](ops/test/README.md).
 
 | To enable | Setup |
