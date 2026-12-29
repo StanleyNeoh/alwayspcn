@@ -1,0 +1,273 @@
+"""Atomic snapshots shared by a manual run, cron or an Airflow worker."""
+
+import fcntl
+import gzip
+import json
+import os
+import re
+from contextlib import contextmanager
+from datetime import UTC, datetime
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+
+from . import layers, sources, streets
+
+SCHEMA = "singapore.v1"
+PROCESSOR = "portable-v1"
+
+
+def write(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile(dir=path.parent, delete=False) as worker:
+        temp = Path(worker.name)
+        try:
+            worker.write(data)
+            worker.flush()
+            os.fsync(worker.fileno())
+            os.replace(temp, path)
+        finally:
+            temp.unlink(missing_ok=True)
+
+
+@contextmanager
+def lock(root):
+    root.mkdir(parents=True, exist_ok=True)
+    with (root / ".lock").open("a") as file:
+        try:
+            fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise ValueError("Another network refresh is active") from None
+        yield
+
+
+def archive(root, raw, extension):
+    packed = gzip.compress(raw, compresslevel=6, mtime=0)
+    key = sources.digest(packed)
+    filename = f"{key}.{extension}.gz"
+    write(root / filename, packed)
+    return filename
+
+
+def valid(root, record):
+    files = [record["file"]]
+    if "graph" in record:
+        files.extend((record["graph"]["file"], record["places"]))
+    for name in files:
+        if not re.fullmatch(r"[a-f0-9]{64}\.(sqlite|json)\.gz", name):
+            return False
+        path = root / name
+        if not path.exists() or sources.digest(path.read_bytes()) != name[:64]:
+            return False
+    return True
+
+
+def identity(records):
+    # Checking an unchanged remote file updates health, never the feature IDs.
+    data = {
+        k: {field: v for field, v in r.items() if field != "checked"}
+        for k, r in records.items()
+    }
+    return sources.digest(layers.json_text(data).encode())
+
+
+def activate(root, records):
+    version = identity(records)
+    manifest = dict(schema=SCHEMA, version=version, sources=records)
+    data = (json.dumps(manifest, sort_keys=True, indent=2) + "\n").encode()
+    history = root / "releases" / f"{version}.json"
+    if not history.exists():
+        write(history, data)
+    write(root / "current.json", data)
+    return version
+
+
+def rollback(root, version):
+    if not re.fullmatch(r"[a-f0-9]{64}", version):
+        raise ValueError("Expected release digest")
+    manifest = json.loads((root / "releases" / f"{version}.json").read_bytes())
+    records = manifest["sources"]
+    if (
+        manifest["schema"] != SCHEMA
+        or identity(records) != version
+        or not all(valid(root, r) for r in records.values())
+    ):
+        raise ValueError("Incomplete or damaged rollback target")
+    return activate(root, records)
+
+
+def check_counts(counts, old):
+    for kind, count in old.get("counts", {}).items():
+        if count >= 100 and counts.get(kind, 0) < count * 0.8:
+            raise ValueError("Coverage fell by over 20 percent, review required")
+
+
+def update(root, key, old, client, today, guide=None, force=False):
+    processor = "portable-osm-v3" if key == "osm" else PROCESSOR
+    reusable = old.get("processor") == processor and valid(root, old)
+    acquired = today
+    info = {}
+    if key in sources.GOVERNMENT:
+        feed = sources.GOVERNMENT[key]
+        modified, size = sources.government_metadata(feed)
+        if modified < old.get("modified", ""):
+            raise ValueError("Upstream timestamp went backwards")
+        if (
+            not force
+            and reusable
+            and old["modified"] == modified
+            and old["bytes"] == size
+        ):
+            return dict(old, checked=today)
+        raw = client.government(feed, size)
+        info = dict(
+            attribution=feed.title,
+            sourceUrl=feed.page,
+            modified=modified,
+            licence="Singapore Open Data Licence 1.0",
+            licenceUrl=sources.SODL,
+            warnDays=30,
+            expireDays=90,
+        )
+        lines = layers.public_lines(key, raw, feed.minimum)
+    elif key == "guide":
+        if guide.stat().st_size > 16 * 1024 * 1024:
+            raise ValueError("Guide file exceeds size limit")
+        raw = guide.read_bytes()
+        acquired = datetime.fromtimestamp(guide.stat().st_mtime, UTC).date().isoformat()
+        if acquired > today:
+            raise ValueError("Guide file has a future timestamp")
+        same = sources.digest(raw) == old.get("sha256")
+        if same:
+            acquired = old["accessed"]
+        if (
+            datetime.fromisoformat(today) - datetime.fromisoformat(acquired)
+        ).days >= 30:
+            raise ValueError("Guide export has expired")
+        if same and reusable:
+            return old
+        if acquired < old.get("accessed", ""):
+            raise ValueError("Guide file is older than active snapshot")
+        info = dict(
+            attribution="PCN and Cycling Paths Singapore",
+            sourceUrl=sources.GUIDE,
+            licence="Community reference",
+            licenceUrl=sources.GUIDE,
+            warnDays=7,
+            expireDays=30,
+        )
+        lines = layers.guide_lines(raw, minimum=300)
+    else:
+        transfer = sources.osm_checksum()
+        if (
+            not force
+            and reusable
+            and old["transfer"] == transfer
+            and old["graph"]["expires"] > today
+        ):
+            return dict(old, checked=today)
+        cached = root / "raw" / (old.get("sha256", "") + ".osm.pbf")
+        raw = None
+        if not force and old.get("transfer") == transfer and cached.is_file():
+            candidate = cached.read_bytes()
+            if sources.digest(candidate) == old.get("sha256"):
+                raw = candidate
+        if raw is None:
+            raw = sources.osm_bytes(transfer)
+    sha = sources.digest(raw)
+    if sha == old.get("sha256"):
+        acquired = old["accessed"]
+    suffix = "osm.pbf" if key == "osm" else "kml" if key == "guide" else "geojson"
+    path = root / "raw" / f"{sha}.{suffix}"
+    write(path, raw)
+    if key == "osm":
+        stamp = streets.snapshot(path)
+        if stamp < old.get("modified", ""):
+            raise ValueError("OSM snapshot went backwards")
+        members = streets.connector_members(path)
+        places = {}
+        lines = streets.streets(path, members, places)
+        info = dict(
+            attribution="© OpenStreetMap contributors",
+            sourceUrl=sources.OSM["sourceUrl"],
+            licence=sources.OSM["licence"],
+            licenceUrl=sources.OSM["licenceUrl"],
+            warnDays=14,
+            expireDays=30,
+            modified=stamp,
+            transfer=transfer,
+        )
+    index, counts = layers.database(lines)
+    check_counts(counts, old)
+    if key == "tracks" and counts.get("", 0) < 2000:
+        raise ValueError("Missing connector tracks")
+    if key == "guide" and counts.get("guide-cycle", 0) < 1200:
+        raise ValueError("Insufficient guide cycling coverage")
+    if key == "osm":
+        if sum(counts.values()) < 60000 or len(places) < 1000:
+            raise ValueError("Insufficient street coverage")
+        graph, metrics = streets.planning(path, stamp, acquired, sha, members)
+        info["graph"] = dict(metrics, file=archive(root, graph, "json"))
+        info["places"] = archive(
+            root, layers.json_text(sorted(places.values())).encode(), "json"
+        )
+    return dict(
+        info,
+        file=archive(root, index, "sqlite"),
+        sha256=sha,
+        bytes=len(raw),
+        accessed=acquired,
+        checked=acquired if key == "guide" else today,
+        processor=processor,
+        counts=counts,
+    )
+
+
+def refresh(root, *, guide=None, force=False, remove_guide=False):
+    current = root / "current.json"
+    prior = json.loads(current.read_bytes()) if current.exists() else None
+    if prior and (
+        prior["schema"] != SCHEMA or prior["version"] != identity(prior["sources"])
+    ):
+        raise ValueError("Invalid active network manifest")
+    records = prior["sources"] if prior else {}
+    now = datetime.now(UTC)
+    today = now.date().isoformat()
+    client = sources.Downloads()
+    report = {"run": now.isoformat(), "errors": {}, "states": {}}
+    if remove_guide:
+        records.pop("guide", None)
+    keys = [*sources.GOVERNMENT, "osm"] + (["guide"] if guide else [])
+    for key in keys:
+        old = records.get(key, {})
+        try:
+            result = update(root, key, old, client, today, guide, force)
+            state = "unchanged" if result["file"] == old.get("file") else "published"
+            if key == "osm" and result["graph"] != old.get("graph"):
+                state = "published"
+            records[key] = result
+            report["states"][key] = state
+        except Exception as exc:
+            # Sources are independent. Never leak request URLs or upstream field contents.
+            message = (
+                str(exc)
+                if type(exc) is ValueError
+                and len(str(exc)) < 120
+                and "://" not in str(exc)
+                else type(exc).__name__
+            )
+            report["errors"][key] = message
+            report["states"][key] = "retained" if old else "missing"
+    if "guide" in records and not guide:
+        age = (
+            now.date() - datetime.fromisoformat(records["guide"]["accessed"]).date()
+        ).days
+        report["states"]["guide"] = "expired" if age >= 30 else "local"
+        if age >= 30:
+            report["errors"]["guide"] = (
+                "Guide expired. Provide a new export or use --remove-guide."
+            )
+    # A partial first run must never displace a working bundled release.
+    if prior or all(key in records for key in (*sources.GOVERNMENT, "osm")):
+        report["version"] = activate(root, records)
+    write(root / "refresh-status.json", (layers.json_text(report) + "\n").encode())
+    return report

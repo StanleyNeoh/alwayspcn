@@ -1,0 +1,4 @@
+# User crontab for a UTC host. 19:15 UTC = 03:15 Singapore the following day.
+# Install under the same user as the reader. Adjust checkout and uv paths.
+# Errors return nonzero. Arrange cron mail or capture output in your job monitor.
+15 19 * * * cd /opt/alwayspcn2 && /usr/local/bin/uv run --python 3.12 pipelines/sync.py

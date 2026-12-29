@@ -1,0 +1,33 @@
+# Singapore starter data
+
+[Release manifest](singapore/current.json) · [Refresh and reproduce](../docs/network-operations.md)
+
+The starter contains six separately attributed sources accessed on **29 December 2026**. Its graph expires at **00:00 UTC on 25 January 2027**. Each gzip filename is the SHA-256 digest of its compressed data. The manifest identifies each database and records its source dates, checksum, processing version, feature counts and licence.
+
+## Government layers
+
+Contains information from the datasets below, accessed from data.gov.sg on 29 December 2026 and made available under the [Singapore Open Data Licence version 1.0](https://data.gov.sg/open-data-licence).
+
+| Publisher | Dataset | Indexed geometry |
+| --- | --- | --- |
+| National Parks Board | [NParks Tracks](https://data.gov.sg/datasets/d_306cc1018cb733346681883ee6d73054/view) | 2,765 connector and 12,660 park tracks |
+| National Parks Board | [Park Connector Loop](https://data.gov.sg/datasets/d_a69ef89737379f231d2ae93fd1c5707f/view) | 878 lines, including five with separate section reviews |
+| Land Transport Authority | [Cycling Path Network](https://data.gov.sg/datasets/d_8f468b25193f64be8a16fa7d8f60f553/view) | 8,523 symbolic lines |
+| Urban Redevelopment Authority | [Master Plan 2025 Park Connector Line](https://data.gov.sg/datasets/d_cebde179d5cd6b85be36d618c8fe3b85/view) | 1,491 alignments across PCN, Round Island Route and Rail Corridor |
+| Urban Redevelopment Authority | [Master Plan 2025 Cycling Network](https://data.gov.sg/datasets/d_8fd4e04e7058ee19521d123caf28a855/view) | 736 existing, 3,821 planned and one conflicting alignment |
+
+Each overlay is a separate compressed SQLite database with a viewport index. Exact duplicate planning lines are grouped with their original source IDs. Simplified lines are available for wide views. Local reviews are separate annotations. These sources provide map context only.
+
+## OpenStreetMap
+
+Street data, places and routing © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The three derived databases are made available under the [Open Database Licence 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The [BBBike Singapore extract](https://download.bbbike.org/osm/bbbike/Singapore/) is dated 26 December 2026. These products use OSM data only.
+
+- `sources.osm.file` identifies the road and path SQLite database. It includes 124,564 road and street features, 4,594 cycleways and 1,899 connector ways.
+- `sources.osm.places` identifies the local JSON catalogue of 7,260 named locations and roads.
+- `sources.osm.graph.file` identifies the routing JSON envelope. It includes 601,612 vertices and 681,574 links with direction, mode, dismount, PCN evidence and path categories. The graph version hashes its uncompressed payload.
+
+All three files are available in this directory. For a running release the equivalent downloads are `./api/pcn?download=roads`, `./api/pcn?catalog=places` and `./api/graph?version=<graph digest>` relative to the app URL. The [extraction code](../pipelines/network/streets.py) and [routing builder](../pipelines/national.py) describe the transformations.
+
+## Other material
+
+The community guide and its derivatives are excluded from this directory. Review authorization before adding guide content to any environment. Base tiles have their own [provider conditions](../docs/research/gate.md) and credits in the map. The starter includes no tile cache. Coverage can be incomplete or out of date. Check posted signs and current access before travel.

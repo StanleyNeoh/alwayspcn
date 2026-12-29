@@ -1,4 +1,6 @@
-For the independent OSM walking and cycling graph, see [Singapore planning](national.md). The following pipeline publishes map layers and earlier trial sections.
+For the default Singapore map, use the [network refresh and operations guide](../docs/network-operations.md). It covers six public sources, an optional local guide, daily checks, independent source expiry and rollback.
+
+The following PostGIS and Airflow instructions reproduce earlier reviewed publications and trials. See [pinned Singapore planning](national.md) for the earlier OSM build.
 
 # Publish NParks Tracks
 

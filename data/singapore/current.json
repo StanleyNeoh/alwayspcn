@@ -1,0 +1,146 @@
+{
+  "schema": "singapore.v1",
+  "sources": {
+    "connectors": {
+      "accessed": "2026-12-29",
+      "attribution": "URA MP2025 Park Connector Line",
+      "bytes": 3850934,
+      "checked": "2026-12-29",
+      "counts": {
+        "PCN": 1211,
+        "RAIL CORRIDOR": 31,
+        "RIR": 249
+      },
+      "expireDays": 90,
+      "file": "89888eff15a7f4650d5ffa766c9e3ea73e52be6b8c494bc2ec2ce3b1e382e7b6.sqlite.gz",
+      "licence": "Singapore Open Data Licence 1.0",
+      "licenceUrl": "https://data.gov.sg/open-data-licence",
+      "modified": "2026-12-29T15:04:44+00:00",
+      "processor": "portable-v1",
+      "sha256": "0aa72268cbc3b5a2306058b64a28fb8a061dbc6bf58ae581f3894626548e1068",
+      "sourceUrl": "https://data.gov.sg/datasets/d_cebde179d5cd6b85be36d618c8fe3b85/view",
+      "warnDays": 30
+    },
+    "cycling": {
+      "accessed": "2026-12-29",
+      "attribution": "URA MP2025 Cycling Network",
+      "bytes": 12230800,
+      "checked": "2026-12-29",
+      "counts": {
+        "CONFLICT": 1,
+        "EXISTING": 736,
+        "PLANNED": 3821
+      },
+      "expireDays": 90,
+      "file": "a3ed79c60e20e5f7bfded46036fd168e707bc8198f2dfea896020a257b438acc.sqlite.gz",
+      "licence": "Singapore Open Data Licence 1.0",
+      "licenceUrl": "https://data.gov.sg/open-data-licence",
+      "modified": "2026-12-29T15:04:11+00:00",
+      "processor": "portable-v1",
+      "sha256": "65cf327092eaec7e1819a8a3f974de89400ee9fc0d879a0a8c528b3b44564f05",
+      "sourceUrl": "https://data.gov.sg/datasets/d_8fd4e04e7058ee19521d123caf28a855/view",
+      "warnDays": 30
+    },
+    "loop": {
+      "accessed": "2026-12-29",
+      "attribution": "NParks Park Connector Loop",
+      "bytes": 2008356,
+      "checked": "2026-12-29",
+      "counts": {
+        "existing": 5,
+        "loop": 873
+      },
+      "expireDays": 90,
+      "file": "83e2f91250654530f07d249aff09325d3c6617bb3072bbb9857b33d24f469395.sqlite.gz",
+      "licence": "Singapore Open Data Licence 1.0",
+      "licenceUrl": "https://data.gov.sg/open-data-licence",
+      "modified": "2026-07-12T16:19:27+00:00",
+      "processor": "portable-v1",
+      "sha256": "83c1838bea9ee355d2ba52c2060eb185612dd0e2e3fdb113aff9cdd6e5c27efd",
+      "sourceUrl": "https://data.gov.sg/datasets/d_a69ef89737379f231d2ae93fd1c5707f/view",
+      "warnDays": 30
+    },
+    "lta": {
+      "accessed": "2026-12-29",
+      "attribution": "LTA Cycling Path Network",
+      "bytes": 4896738,
+      "checked": "2026-12-29",
+      "counts": {
+        "lta": 8523
+      },
+      "expireDays": 90,
+      "file": "9dca55db35a122ca5500a715c09fdbda6902ebfc25faf11105d17506f558497b.sqlite.gz",
+      "licence": "Singapore Open Data Licence 1.0",
+      "licenceUrl": "https://data.gov.sg/open-data-licence",
+      "modified": "2026-07-12T05:02:25+00:00",
+      "processor": "portable-v1",
+      "sha256": "80288a2b1e08b9af00b3f03cf5af41cca18b1e46dfbc7f106468266d177cc199",
+      "sourceUrl": "https://data.gov.sg/datasets/d_8f468b25193f64be8a16fa7d8f60f553/view",
+      "warnDays": 30
+    },
+    "osm": {
+      "accessed": "2026-12-29",
+      "attribution": "\u00a9 OpenStreetMap contributors",
+      "bytes": 39322995,
+      "checked": "2026-12-29",
+      "counts": {
+        "osm-cycle": 4594,
+        "osm-pcn": 1899,
+        "roads": 43957,
+        "service": 37503,
+        "streets": 43104
+      },
+      "expireDays": 30,
+      "file": "57b0acb617918beb2e944a1e766b5a8429f0e0ac4416395c5c005b101f764a9b.sqlite.gz",
+      "graph": {
+        "expires": "2027-01-25",
+        "file": "337c182f84ec8fb9d8f5c172268919a7ea3ea24701b4b4234cbc22c9a63b7215.json.gz",
+        "km": {
+          "connector": 374.96,
+          "cycling": 6942.13,
+          "walking": 12327.09
+        },
+        "links": 681574,
+        "nodes": 601612,
+        "pathKm": {
+          "cycling_path": 536.49,
+          "footpath": 5022.85,
+          "pcn": 374.96,
+          "road_local": 4681.51,
+          "road_major": 762.28,
+          "road_secondary": 1025.31
+        },
+        "version": "34051e56dd61504b09f9fd9cd52f0db14ed8f759903a4f44cdbe7604fd5c75bf"
+      },
+      "licence": "ODbL 1.0",
+      "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+      "modified": "2026-12-26T00:00:00Z",
+      "places": "6d7fc4f996a53896e2debf1c532bb1e40682e9a5f985975a6e598f6066fe5db6.json.gz",
+      "processor": "portable-osm-v3",
+      "sha256": "4ee466c2581ff8fb9680593ac2353250ca2c53a45f3daad371699e79ec68fe69",
+      "sourceUrl": "https://www.openstreetmap.org/copyright",
+      "transfer": "006d51b4b4e05b455af2b633bdde590c",
+      "warnDays": 14
+    },
+    "tracks": {
+      "accessed": "2026-12-29",
+      "attribution": "NParks Tracks",
+      "bytes": 25252268,
+      "checked": "2026-12-29",
+      "counts": {
+        "": 2765,
+        "park": 12660
+      },
+      "expireDays": 90,
+      "file": "686a259bf33e1381857711d88a1494b4a2d69210a87ce7298738b628df889f7c.sqlite.gz",
+      "licence": "Singapore Open Data Licence 1.0",
+      "licenceUrl": "https://data.gov.sg/open-data-licence",
+      "modified": "2025-08-27T02:33:11+00:00",
+      "processor": "portable-v1",
+      "sha256": "b9aff1b3702d60e5adb87cdd02f41dc6e838bdce0983b2ac22deb1ba00ab0d4d",
+      "sourceUrl": "https://data.gov.sg/datasets/d_306cc1018cb733346681883ee6d73054/view",
+      "warnDays": 30
+    }
+  },
+  "version": "15f92b15c49436dbaefa1a9923e2225b06d4a97ce8d4edebbd25057315b7c303"
+}

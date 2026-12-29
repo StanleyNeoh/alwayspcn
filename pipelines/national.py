@@ -145,7 +145,28 @@ def compact(points, segments):
     return {"xy": xy, "links": links}
 
 
-def extract(path):
+# In the portable network the upper bits of each link flag carry a tariff
+# category. Keep access, direction, PCN and dismount in the original six bits.
+PATH_TYPES = ("road_local", "cycling_path", "footpath", "road_secondary", "road_major")
+
+
+def path_type(tags):
+    road = tags["highway"]
+    if road in ("primary", "primary_link"):
+        return "road_major"
+    if road in ("secondary", "tertiary", "secondary_link", "tertiary_link"):
+        return "road_secondary"
+    if road == "cycleway" or (
+        road in ("path", "footway", "pedestrian")
+        and tags.get("bicycle") == "designated"
+    ):
+        return "cycling_path"
+    if road in ("footway", "steps", "pedestrian", "path"):
+        return "footpath"
+    return "road_local"
+
+
+def extract(path, *, connector_ways=frozenset(), classify=False):
     import osmium
 
     west, south, east, north = SOURCE["bounds"]
@@ -223,10 +244,13 @@ def extract(path):
                 flags &= 3
             if not flags:
                 return
-            if t.get("leisure") == "park_connector" or t.get("name", "").endswith(
-                "Park Connector"
+            if (
+                w.id in connector_ways
+                or t.get("leisure") == "park_connector"
+                or t.get("name", "").endswith("Park Connector")
             ):
                 flags |= 16
+            category = (PATH_TYPES.index(path_type(t)) << 6) if classify else 0
             refs = []
             for j, n in enumerate(w.nodes):
                 if not n.location.valid() or not (
@@ -265,7 +289,7 @@ def extract(path):
                     3,
                 )
                 if d:
-                    segments.append((a, b, d, modes | (flags & 48), w.id))
+                    segments.append((a, b, d, modes | (flags & 48) | category, w.id))
 
     Read().apply_file(str(path), locations=True)
     for i, (a, b, d, flags, way) in enumerate(segments):
@@ -274,11 +298,14 @@ def extract(path):
             block |= 12
         if block:
             segments[i] = (a, b, d, flags & ~block, way)
+    network = compact(points, segments)
+    if classify:
+        network["pathTypes"] = list(PATH_TYPES)
     return {
         "nodes": {},
         "edges": [],
         "attributes": {"schema": "pcn.v1", "pcn": None},
-        "compact": compact(points, segments),
+        "compact": network,
     }
 
 
