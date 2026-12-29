@@ -1,5 +1,7 @@
 # Inspect a published connector
 
+The [current planner](../../docs/product-guide.md) uses the [portable Singapore release](../../docs/network-operations.md). The instructions below cover the retained research fixtures. Use the trial area or the indicated database configuration for those experiments.
+
 1. Follow [Publish NParks Tracks](../../pipelines/README.md) with the reviewed 16 December 2026 files. Let the DAG test exit. Leave PostGIS running with the active publication. The checksum rejection exercise in that guide leaves the valid publication in place.
 2. In `web/`, set `PCN_DATABASE_URL` to a local PostgreSQL connection URI for a read-only role with access to the publication function and underlying tables. Keep the URI on the server. For local Bun restarts you can save `PCN_DATABASE_URL=…` in the ignored `web/.env.local` file. Run `bun install --frozen-lockfile`, then `bun run dev`.
 3. Open [Kallang](http://127.0.0.1:3000/#map=1.32154,103.867642,15) or append `#map=1.32154,103.867642,15` to the proxy root ending in a slash. Click the green path at the centre. The selected line turns blue. On the reviewed publication, 15043 is Kallang Park Connector, a Cycle Track with walking and cycling reported as allowed. Check the NParks Tracks link, access date, licence, version and freshness. These are source attributes. Check posted signs before using paths.

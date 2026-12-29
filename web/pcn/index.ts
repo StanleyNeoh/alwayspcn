@@ -1,3 +1,5 @@
+import { decodePlaces } from "../mapping/search";
+import { network, describeNetwork, initialGroups } from "./layers";
 import type { LinePlugin } from "../mapping/contract";
 
 import type { DatasetPlugin } from "../shell";
@@ -53,8 +55,9 @@ export const pcn: DatasetPlugin<LinePlugin, unknown> = {
     return {
       id: "pcn",
       name: "Park connectors",
+      initialGroups,
       color: "#00966c",
-      async load([w, s, e, n], signal) {
+      async load([w, s, e, n], signal, visible) {
         const bounds = [
           Math.max(w, 103.5),
           Math.max(s, 1.1),
@@ -62,10 +65,12 @@ export const pcn: DatasetPlugin<LinePlugin, unknown> = {
           Math.min(n, 1.55),
         ];
         if (bounds[0] >= bounds[2] || bounds[1] >= bounds[3]) return null;
-        const response = await read(
-          new URLSearchParams({ bbox: bounds.join(",") }),
-          signal,
-        );
+        const query = new URLSearchParams({
+          bbox: bounds.join(","),
+          compress: "gzip",
+        });
+        if (visible) query.set("groups", JSON.stringify(visible));
+        const response = await read(query, signal);
         if (!response.ok) throw Error();
         const { metadata: m, features } = await response.json();
         if (
@@ -90,6 +95,23 @@ export const pcn: DatasetPlugin<LinePlugin, unknown> = {
             checked: review.checked,
             url: review.url,
           };
+        }
+        if (m.sources) {
+          const pub = network(m, features);
+          if (
+            pub.sources?.some(
+              (s) => s.id === "osm" && s.freshness !== "expired",
+            )
+          )
+            pub.places = async (signal) => {
+              const res = await read(
+                new URLSearchParams({ catalog: "places" }),
+                signal,
+              );
+              if (!res.ok) throw Error("Place list unavailable");
+              return decodePlaces(await res.json());
+            };
+          return pub;
         }
         return {
           version: m.version,
@@ -164,6 +186,8 @@ export const pcn: DatasetPlugin<LinePlugin, unknown> = {
         };
       },
       describe(properties) {
+        const detail = describeNetwork(properties);
+        if (detail) return detail;
         if (properties.source === "existing" || properties.source === "planned")
           return {
             title: properties.name || "Park connector",

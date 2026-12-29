@@ -3,7 +3,8 @@ export interface Graph {
   version: string;
   schema: "routing.v1";
   // Longitude/latitude pairs and [from, to, metres, access flags, OSM way ID].
-  compact?: { xy: number[]; links: number[] };
+  // Bits 0–5 retain access, PCN and dismount. Bits 6+ index pathTypes.
+  compact?: { xy: number[]; links: number[]; pathTypes?: string[] };
   nodes: Record<string, [number, number]>;
   edges: {
     from: string;

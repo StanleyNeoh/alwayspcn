@@ -1,3 +1,4 @@
+import { classifiedNetwork } from "./penalties";
 import { revalidate } from "./revalidate";
 import { connectedVersion, singaporePlanner } from "./variant";
 import { decodeGraph, type Graph } from "./graph";
@@ -33,7 +34,13 @@ async function nationalGraph(
   }
   async function verify(raw: string) {
     const graph = await decodeGraph(raw);
-    if (graph.version !== version || graph.source.id !== "singapore")
+    if (
+      version === "current"
+        ? !classifiedNetwork(graph)
+        : graph.version !== version ||
+          graph.source?.id !== "singapore" ||
+          !graph.compact
+    )
       throw Error("Graph changed. Reload the map.");
     return graph;
   }

@@ -70,6 +70,8 @@ type Mount<T> = (
   preferences: Preferences,
 ) => () => void;
 interface Platform<T> {
+  toolbar: HTMLElement;
+  menu: HTMLElement;
   saved: Saved;
   preferences: Preferences;
   subscribe(mount: Mount<T>): () => void;
@@ -112,6 +114,10 @@ export function openWorkspace<T>(
   );
   if (!workspace || !host) throw new Error(`Unknown workspace: ${id}`);
   const root = document.createElement("div");
+  const toolbar = document.createElement("div");
+  toolbar.className = "workspace-toolbar";
+  const menu = document.createElement("div");
+  menu.className = "workspace-options";
   const shortcuts = document.createElement("nav");
   shortcuts.className = "shortcuts";
   shortcuts.ariaLabel = "Shortcuts";
@@ -191,6 +197,8 @@ export function openWorkspace<T>(
       : { register() {}, save() {} };
   }
   const platform: Platform<T> = {
+    toolbar,
+    menu,
     saved: scope(host),
     preferences: preferences(id),
     subscribe(mount) {
@@ -207,11 +215,14 @@ export function openWorkspace<T>(
   }
   surface.replaceChildren(root);
   const unmount = workspace.mount(root, platform);
-  root.append(shortcuts);
+  toolbar.append(shortcuts);
+  root.append(toolbar);
   return {
     update,
     saved,
     destination: workspace.destination,
+    toolbar,
+    menu,
     restore(values: Record<string, Settings>, persist: () => void) {
       settings = { ...settings, ...values };
       save = persist;

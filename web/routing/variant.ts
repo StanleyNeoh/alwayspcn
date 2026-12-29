@@ -7,10 +7,4 @@ export function connectedVersion(): string | undefined {
   }
 }
 
-export function singaporePlanner() {
-  try {
-    return process.env.ALWAYSPCN_PUBLIC_AREA === "singapore";
-  } catch {
-    return false;
-  }
-}
+export { nationalMap as singaporePlanner } from "../public-map";

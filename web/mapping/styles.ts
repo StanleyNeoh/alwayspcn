@@ -7,7 +7,7 @@ export function streets(dark = false): StyleSpecification {
     "text-font": ["Noto Sans Regular"],
   } satisfies SymbolLayerSpecification["layout"];
   const lettering = {
-    "text-color": dark ? "#e0e9f4" : "#42546a",
+    "text-color": dark ? "#e0e9f4" : "#3c565e",
     "text-halo-color": dark ? "#172232" : "#ffffff",
     "text-halo-width": 1.5,
   };
@@ -21,14 +21,14 @@ export function streets(dark = false): StyleSpecification {
       {
         id: "land",
         type: "background",
-        paint: { "background-color": dark ? "#212d3d" : "#f4f5f2" },
+        paint: { "background-color": dark ? "#212d3d" : "#f7f7f3" },
       },
       {
         id: "parks",
         type: "fill",
         source,
         "source-layer": "park",
-        paint: { "fill-color": dark ? "#23483e" : "#c9edcf" },
+        paint: { "fill-color": dark ? "#23483e" : "#dbeed5" },
       },
       {
         id: "woods",
@@ -36,14 +36,14 @@ export function streets(dark = false): StyleSpecification {
         source,
         "source-layer": "landcover",
         filter: ["in", "class", "wood", "grass", "farmland"],
-        paint: { "fill-color": dark ? "#245548" : "#b4e5c0" },
+        paint: { "fill-color": dark ? "#245548" : "#c5e5c7" },
       },
       {
         id: "water",
         type: "fill",
         source,
         "source-layer": "water",
-        paint: { "fill-color": dark ? "#101e30" : "#a5d7f7" },
+        paint: { "fill-color": dark ? "#101e30" : "#baddeb" },
       },
       {
         id: "rivers",
@@ -51,7 +51,7 @@ export function streets(dark = false): StyleSpecification {
         source,
         "source-layer": "waterway",
         minzoom: 12,
-        paint: { "line-color": dark ? "#101e30" : "#a5d7f7", "line-width": 2 },
+        paint: { "line-color": dark ? "#101e30" : "#baddeb", "line-width": 2 },
       },
       {
         id: "buildings",
@@ -114,7 +114,7 @@ export function streets(dark = false): StyleSpecification {
         "source-layer": "transportation",
         filter: ["in", "class", "motorway", "trunk"],
         paint: {
-          "line-color": dark ? "#8195af" : "#aebed2",
+          "line-color": dark ? "#8195af" : "#c7d0d5",
           "line-width": [
             "interpolate",
             ["linear"],

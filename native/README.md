@@ -2,7 +2,9 @@
 
 The Expo development client targets Android and iOS. MapLibre Native and the Google SDK require a custom binary. The admin console stays on web.
 
-For [Singapore planning](../docs/prototype/README.md#choose-two-points-in-singapore), build with `EXPO_PUBLIC_AREA=singapore` and `EXPO_PUBLIC_GRAPH` equal to the server publication digest. Use an approved device API origin. Verify two map taps, Directions, changing modes, dismount sections, stop offsets, distant points and consent on each OS. No navigation in this trial.
+Singapore planning is the default. Set an approved HTTPS API URL and use the current Singapore server. Choose From and To by typing a place or tapping the map. The six road penalties use the same multipliers and graph as the [web planner](../docs/product-guide.md). The location button uses foreground permission. There is no background navigation or Saved panel in this mode.
+
+To reproduce a dated graph, set `EXPO_PUBLIC_AREA=singapore` and use its digest for `EXPO_PUBLIC_GRAPH`. Those graphs expose only the types supported by their flags. Use `EXPO_PUBLIC_AREA=trial` without a graph for the legacy navigation experiments. Rebuild the binary whenever the location configuration changes.
 
 ## Run locally
 
@@ -15,6 +17,8 @@ bun install --frozen-lockfile
 cd ../native
 bun install --frozen-lockfile
 export EXPO_PUBLIC_API_URL=https://example.org/alwayspcn/
+export EXPO_PUBLIC_AREA=singapore
+export EXPO_PUBLIC_GRAPH=current
 bunx tsc
 bun test
 bunx expo prebuild --no-install
@@ -27,9 +31,15 @@ Register Android package `sg.alwayspcn.app` and the signing certificate fingerpr
 
 ## Contracts
 
-The configured workspace and dataset plugins live in App.tsx. The shell checks the shared catalogue, platform, dependencies, dataset declarations and access flags before connecting contributions through DatasetPlugin. Mapping owns MapLibre, Sketch and place actions. Routing uses the same graph decoder and solver as web, with Expo SHA-256. Stop coordinates stay local unless a user saves them or enables server calculation explicitly. A pending flag survives process loss without recording stops. Revoking permission returns the planner to local execution. Server failure never silently switches modes. Local planning stores the selected public graph in the device cache, subject to OS eviction. A network failure before the response permits reuse after a fresh digest, schema and expiry check. Rejection or invalid data clears the cache. Map links share only centre and zoom via the device share sheet. Tile requests can disclose the area viewed.
+The configured workspace and dataset plugins live in App.tsx. The shell checks the shared catalogue, platform, dependencies, dataset declarations and access flags before connecting contributions through DatasetPlugin. Mapping owns MapLibre, Sketch and place actions. Routing uses the same graph decoder and solver as web, with Expo SHA-256. In Singapore mode stops stay local unless the user enables server calculation and presses Calculate on server. A pending flag survives process loss without recording stops. Revoking permission returns the planner to local execution. Server failure never silently switches modes. Local planning stores the selected public graph in the device cache, subject to OS eviction. A network failure before the response permits reuse after a fresh digest, schema and expiry check. Rejection or invalid data clears the cache. Map links share only centre and zoom via the device share sheet. Tile requests can disclose the area viewed.
 
-## Evidence and open checks
+## Singapore verification
+
+See [current checks](../docs/upgrade-verification.md) for the test run and outstanding device work. Test a trip on a phone on each OS before release. Check search, location denial, taps, route changes, route details, all six sliders, permission revocation, cache expiry and memory during the first graph download. Exercise large text, keyboard dismissal, sheet resizing and screen readers.
+
+## Earlier trial evidence and open checks
+
+For the Lornie and guided navigation checks below, build in trial mode. Historical observations apply to those builds only.
 
 On Linux on 16 December 2026, both TypeScript projects passed. Eleven native parity tests passed. The web suite passed 30 tests before integrating ticket 29 with three database fixtures skipped. Expo SDK 54 generated both platform projects with MapLibre React Native 10.4.2. Android declared coarse and fine location and iOS declared when-in-use location. Hermes exports succeeded for both platforms at 2.08 MB on Android and 2.07 MB on iOS. These are JS bundles. No APK or iOS binary was compiled or launched here. No Android toolchain, Xcode, attached devices or registered Google clients were available.
 

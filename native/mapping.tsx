@@ -1,5 +1,14 @@
-import { useState, useRef, useMemo, useEffect } from "react";
-import { Alert, Text, TextInput, View, Linking, Share } from "react-native";
+import { useState, useRef, useMemo, useEffect, useCallback } from "react";
+import {
+  Alert,
+  Text,
+  StyleSheet,
+  Pressable,
+  TextInput,
+  View,
+  Linking,
+  Share,
+} from "react-native";
 import {
   MapView,
   Camera,
@@ -9,101 +18,25 @@ import {
   CircleLayer,
 } from "@maplibre/maplibre-react-native";
 import { streets } from "../web/mapping/styles";
-import { landmarks, type Place } from "../web/mapping/landmarks";
+import { singapore as compact } from "./config";
+import { Lines, LayerOptions } from "./layers";
+import { placeSearch } from "../web/mapping/search";
+import { type Place } from "../web/mapping/landmarks";
 import type {
   Sketch,
   Point,
-  LinePlugin,
   PointLayer,
   Publication,
 } from "../web/mapping/contract";
 import type { Workspace } from "./platform";
 import { mapLink, placeActions, type Contribution } from "./contract";
-import { Action, Row, Sheet } from "./ui";
+import { Action, Row, Sheet, IconButton } from "./ui";
 export type { Contribution } from "./contract";
 const style = streets(),
   dark = streets(true);
 const singapore: Point = [103.82, 1.35];
 const initial = { centerCoordinate: singapore, zoomLevel: 10.6 };
 
-function Lines({
-  plugin,
-  bounds,
-  info,
-  settings,
-}: {
-  settings: Record<string, unknown>;
-  plugin: LinePlugin;
-  bounds: number[];
-  info: (p?: Publication) => void;
-}) {
-  const [data, update] = useState<Publication>();
-  useEffect(() => {
-    const c = new AbortController();
-    plugin
-      .load(bounds, c.signal)
-      .then((p) => {
-        if (!c.signal.aborted) {
-          update(p ?? undefined);
-          info(p ?? undefined);
-        }
-      })
-      .catch(() => {
-        if (!c.signal.aborted) {
-          update(undefined);
-          info(undefined);
-        }
-      });
-    return () => c.abort();
-  }, [plugin, bounds, info]);
-  if (!data) return null;
-  const groups = data.groups ?? [];
-  const enabled = settings.groups as Record<string, boolean> | undefined;
-  const opacity =
-    typeof settings.opacity === "number" ? settings.opacity / 100 : 1;
-  const shape = {
-    ...data.data,
-    features: data.data.features
-      .filter(
-        (f) =>
-          enabled?.[f.properties?.source || ""] ??
-          (!f.properties?.source ||
-            groups.some((g) => g.id === f.properties?.source && g.visible)),
-      )
-      .map((f) => ({
-        ...f,
-        properties: {
-          ...f.properties,
-          color:
-            groups.find((g) => g.id === f.properties?.source)?.color ??
-            plugin.color,
-        },
-      })),
-  };
-  return (
-    <ShapeSource
-      id={plugin.id}
-      shape={shape}
-      onPress={(e) => {
-        const p = e.features[0]?.properties;
-        if (!p) return;
-        const detail = plugin.describe(p);
-        Alert.alert(detail.title, detail.detail);
-      }}
-    >
-      <LineLayer
-        key={settings.order === "below" ? "below" : "above"}
-        belowLayerID={settings.order === "below" ? "roads" : undefined}
-        id={plugin.id + "-lines"}
-        style={{
-          lineColor: ["get", "color"],
-          lineWidth: 4,
-          lineOpacity: opacity,
-        }}
-      />
-    </ShapeSource>
-  );
-}
 function Rain({ plugin }: { plugin: PointLayer }) {
   const [data, update] =
     useState<Awaited<ReturnType<PointLayer["snapshot"]>>>();
@@ -173,6 +106,17 @@ export const mapping: Workspace<Contribution> = {
           >
             © OpenMapTiles
           </Text>
+          {compact && (
+            <Text
+              accessibilityRole="link"
+              onPress={() =>
+                Linking.openURL("https://data.gov.sg/open-data-licence")
+              }
+            >
+              {" "}
+              · data.gov.sg
+            </Text>
+          )}
         </Text>
       </View>
     );
@@ -183,9 +127,36 @@ export const mapping: Workspace<Contribution> = {
     const select = useRef<(p: Point) => void>(() => {});
     const [bounds, clip] = useState([103.5, 1.1, 104.15, 1.55]);
     const [hidden, toggle] = useState<Record<string, boolean>>({});
-    const [info, publish] = useState<Publication>();
+    const [info, setInfo] = useState<Record<string, Publication | undefined>>(
+      {},
+    );
+    const publish = useCallback(
+      (id: string, data?: Publication) =>
+        setInfo((previous) => ({ ...previous, [id]: data })),
+      [],
+    );
+    const catalog = Object.values(info).find(
+      (p) => p?.places && p.freshness !== "expired",
+    );
+    const [places, catalogue] = useState<Place[]>([]);
+    useEffect(() => {
+      catalogue([]);
+      if (!catalog?.places) return;
+      const c = new AbortController();
+      catalog
+        .places(c.signal)
+        .then((items) => {
+          if (!c.signal.aborted) catalogue(items);
+        })
+        .catch(() => {});
+      return () => c.abort();
+    }, [catalog?.version]);
+    const searchIndex = useMemo(() => placeSearch(places, !compact), [places]);
+    const searchRef = useRef(searchIndex);
+    searchRef.current = searchIndex;
+    const mapHeight = useRef(620);
     const [place, choose] = useState<Place>();
-    const [destination, prefill] = useState<Point>();
+    const [destination, prefill] = useState<Place>();
 
     const zoom = useRef(initial.zoomLevel);
     const site = process.env.EXPO_PUBLIC_API_URL;
@@ -206,6 +177,7 @@ export const mapping: Workspace<Contribution> = {
     const map = useMemo<Sketch>(
       () => ({
         center: () => center.current,
+        search: (text) => searchRef.current(text),
         select(fn) {
           select.current = fn;
         },
@@ -222,7 +194,7 @@ export const mapping: Workspace<Contribution> = {
           camera.current?.fitBounds(
             [Math.max(...xs), Math.max(...ys)],
             [Math.min(...xs), Math.min(...ys)],
-            [90, 40, 320, 40],
+            [56, 34, Math.ceil(mapHeight.current * 0.54) + 25, 34],
             400,
           );
         },
@@ -264,125 +236,160 @@ export const mapping: Workspace<Contribution> = {
     }
     return (
       <>
-        <MapView
+        <View
           style={{ flex: 1 }}
-          mapStyle={night ? dark : style}
-          onDidFailLoadingMap={() => Alert.alert("Basemap unavailable")}
-          onRegionDidChange={(e) => {
-            const [a, b] = e.properties.visibleBounds;
-            clip([
-              Math.min(a[0], b[0]),
-              Math.min(a[1], b[1]),
-              Math.max(a[0], b[0]),
-              Math.max(a[1], b[1]),
-            ]);
-            zoom.current = e.properties.zoomLevel;
-            center.current = e.geometry.coordinates as Point;
-          }}
-          onPress={(e) => {
-            if (e.geometry.type === "Point")
-              select.current(e.geometry.coordinates as Point);
+          onLayout={(e) => {
+            mapHeight.current = e.nativeEvent.layout.height;
           }}
         >
-          <Camera ref={camera} defaultSettings={initial} />
-          {layers.map(
-            ([id, c]) =>
-              visible(id, c) &&
-              ("load" in c ? (
-                <Lines
-                  key={id}
-                  plugin={c}
-                  bounds={bounds}
-                  info={publish}
-                  settings={preference(id)}
-                />
-              ) : "snapshot" in c ? (
-                <Rain key={id} plugin={c} />
-              ) : null),
-          )}
-          {place && panel === "Search" && (
-            <ShapeSource
-              id="place"
-              shape={{ type: "Point", coordinates: place.center }}
-            >
-              <CircleLayer
-                id="spot"
-                style={{
-                  circleRadius: 9,
-                  circleColor: "#18503e",
-                  circleStrokeWidth: 3,
-                  circleStrokeColor: "white",
-                }}
-              />
-            </ShapeSource>
-          )}
-          {!!drawing.line && (
-            <ShapeSource
-              id="sketch"
-              shape={{ type: "LineString", coordinates: drawing.line }}
-            >
-              <LineLayer
-                id="path"
-                style={{ lineColor: "#363fd3", lineWidth: 6 }}
-              />
-            </ShapeSource>
-          )}
-          {!!drawing.highlights?.length && (
-            <ShapeSource
-              id="highlights"
-              shape={{
-                type: "MultiLineString",
-                coordinates: drawing.highlights,
-              }}
-            >
-              <LineLayer
-                id="emphasis"
-                style={{ lineColor: "#fadd40", lineWidth: 4 }}
-              />
-            </ShapeSource>
-          )}
-          {drawing.points.length > 0 && (
-            <ShapeSource
-              id="stops"
-              shape={{ type: "MultiPoint", coordinates: drawing.points }}
-            >
-              <CircleLayer
-                id="pins"
-                style={{
-                  circleRadius: 7,
-                  circleColor: "#103baa",
-                  circleStrokeWidth: 2,
-                  circleStrokeColor: "white",
-                }}
-              />
-            </ShapeSource>
-          )}
-        </MapView>
-        <View style={{ position: "absolute", left: 8, top: 8, right: 104 }}>
-          <Row>
-            <Action run={() => open("Search")}>Search</Action>
-            <Action run={() => open("Layers")}>Layers</Action>
-            {!!locate && (
-              <Action
-                run={() =>
-                  void locate()
-                    .then((c) => move([c.longitude, c.latitude]))
-                    .catch((e) => Alert.alert(String(e)))
-                }
-              >
-                Locate
-              </Action>
-            )}
-            {[...contributions].map(
+          <MapView
+            style={{ flex: 1 }}
+            mapStyle={night ? dark : style}
+            onDidFailLoadingMap={() => Alert.alert("Basemap unavailable")}
+            onRegionDidChange={(e) => {
+              const [a, b] = e.properties.visibleBounds;
+              clip([
+                Math.min(a[0], b[0]),
+                Math.min(a[1], b[1]),
+                Math.max(a[0], b[0]),
+                Math.max(a[1], b[1]),
+              ]);
+              zoom.current = e.properties.zoomLevel;
+              center.current = e.geometry.coordinates as Point;
+            }}
+            onPress={(e) => {
+              if (e.geometry.type === "Point")
+                select.current(e.geometry.coordinates as Point);
+            }}
+          >
+            <Camera ref={camera} defaultSettings={initial} />
+            {layers.map(
               ([id, c]) =>
-                "Panel" in c && (
-                  <Action selected key={id} run={() => open(id)}>
-                    {c.name}
-                  </Action>
-                ),
+                (visible(id, c) ||
+                  (compact && "load" in c && !!c.initialGroups)) &&
+                ("load" in c ? (
+                  <Lines
+                    key={id}
+                    plugin={c}
+                    bounds={bounds}
+                    publish={publish}
+                    preview={!!drawing.line?.length}
+                    planning={!!current && "Panel" in current}
+                    settings={preference(id)}
+                  />
+                ) : "snapshot" in c ? (
+                  <Rain key={id} plugin={c} />
+                ) : null),
             )}
-          </Row>
+            {place && panel === "Search" && (
+              <ShapeSource
+                id="place"
+                shape={{ type: "Point", coordinates: place.center }}
+              >
+                <CircleLayer
+                  id="spot"
+                  style={{
+                    circleRadius: 9,
+                    circleColor: "#18503e",
+                    circleStrokeWidth: 3,
+                    circleStrokeColor: "white",
+                  }}
+                />
+              </ShapeSource>
+            )}
+            {!!drawing.line && (
+              <ShapeSource
+                id="sketch"
+                shape={{ type: "LineString", coordinates: drawing.line }}
+              >
+                <LineLayer
+                  id="path-halo"
+                  style={{ lineColor: "white", lineWidth: 10 }}
+                />
+                <LineLayer
+                  id="path"
+                  style={{ lineColor: "#5141d6", lineWidth: 6 }}
+                />
+              </ShapeSource>
+            )}
+            {!!drawing.highlights?.length && (
+              <ShapeSource
+                id="highlights"
+                shape={{
+                  type: "MultiLineString",
+                  coordinates: drawing.highlights,
+                }}
+              >
+                <LineLayer
+                  id="emphasis"
+                  style={{ lineColor: "#fadd40", lineWidth: 4 }}
+                />
+              </ShapeSource>
+            )}
+            {drawing.points.length > 0 && (
+              <ShapeSource
+                id="stops"
+                shape={{ type: "MultiPoint", coordinates: drawing.points }}
+              >
+                <CircleLayer
+                  id="pins"
+                  style={{
+                    circleRadius: 7,
+                    circleColor: "#103baa",
+                    circleStrokeWidth: 2,
+                    circleStrokeColor: "white",
+                  }}
+                />
+              </ShapeSource>
+            )}
+          </MapView>
         </View>
+        {!panel && (
+          <>
+            <View
+              style={[styles.bar, !compact && { right: 94, paddingLeft: 6 }]}
+            >
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Search places"
+                style={styles.search}
+                onPress={() => open("Search")}
+              >
+                <Text numberOfLines={1} style={styles.searchLabel}>
+                  Search places
+                </Text>
+              </Pressable>
+              {[...contributions].map(
+                ([id, c]) =>
+                  "Panel" in c && (
+                    <Action selected key={id} run={() => open(id)}>
+                      {c.name}
+                    </Action>
+                  ),
+              )}
+            </View>
+            <View style={[styles.fab, { top: 76 }]}>
+              <IconButton
+                name="layers"
+                label="Map layers"
+                run={() => open("Layers")}
+              />
+            </View>
+            {!!locate && (
+              <View style={[styles.fab, { bottom: 16 }]}>
+                <IconButton
+                  name="crosshair"
+                  label="Locate me"
+                  run={() =>
+                    void locate()
+                      .then((c) => move([c.longitude, c.latitude]))
+                      .catch((e) => Alert.alert(String(e)))
+                  }
+                />
+              </View>
+            )}
+          </>
+        )}
         {panel === "Search" && (
           <Sheet close={close}>
             {place ? (
@@ -397,7 +404,7 @@ export const mapping: Workspace<Contribution> = {
                         selected
                         key={id}
                         run={() => {
-                          prefill(place.center);
+                          prefill(place);
                           open(id);
                         }}
                       >
@@ -410,9 +417,11 @@ export const mapping: Workspace<Contribution> = {
                       Share place link
                     </Action>
                   )}
-                  <Action run={() => saved.save("Place", place.name, place)}>
-                    Save place
-                  </Action>
+                  {!compact && (
+                    <Action run={() => saved.save("Place", place.name, place)}>
+                      Save place
+                    </Action>
+                  )}
                   <Action run={() => choose(undefined)}>Back to results</Action>
                 </Row>
               </>
@@ -420,7 +429,7 @@ export const mapping: Workspace<Contribution> = {
               <>
                 <TextInput
                   accessibilityLabel="Landmark"
-                  placeholder="Find a Singapore landmark"
+                  placeholder="Park, station, road or coordinates"
                   value={query}
                   onChangeText={(value) => {
                     search(value);
@@ -432,11 +441,7 @@ export const mapping: Workspace<Contribution> = {
                     Share map view
                   </Action>
                 )}
-                {[
-                  ...landmarks.filter((p) =>
-                    p.name.toLowerCase().includes(query.toLowerCase()),
-                  ),
-                ].map((p, index) => (
+                {searchIndex(query).map((p, index) => (
                   <Action
                     key={index}
                     run={() => {
@@ -444,7 +449,8 @@ export const mapping: Workspace<Contribution> = {
                       move(p.center);
                     }}
                   >
-                    {p.name} {p.detail} · {p.source}
+                    {p.name}
+                    {p.detail ? " · " + p.detail : ""}
                   </Action>
                 ))}
               </>
@@ -471,91 +477,65 @@ export const mapping: Workspace<Contribution> = {
                   {c.name} · {visible(id, c) ? "Visible" : "Hidden"}
                 </Action>
                 {"snapshot" in c && <Text>{c.hint}</Text>}
+                {"load" in c &&
+                  visible(id, c) &&
+                  (info[c.id] ? (
+                    <LayerOptions
+                      data={info[c.id]!}
+                      settings={preference(id)}
+                      update={(next) => update(id, next)}
+                    />
+                  ) : (
+                    <Text>Layer data unavailable or loading</Text>
+                  ))}
               </View>
             ))}
-            {layers.some(([id, c]) => "load" in c && visible(id, c)) &&
-              (info ? (
-                <>
-                  <Text
-                    accessibilityRole="link"
-                    onPress={() => Linking.openURL(info.url)}
-                  >
-                    {info.source} · {info.accessed} · {info.freshness}
-                  </Text>
-                  {info.credits?.map((c) => (
-                    <Text
-                      key={c.url}
-                      accessibilityRole="link"
-                      onPress={() => Linking.openURL(c.url)}
-                    >
-                      {c.source}
-                    </Text>
-                  ))}
-                  <Action run={() => Linking.openURL(info.licenceUrl)}>
-                    {info.licence}
-                  </Action>
-                  {layers.map(([id, c]) => {
-                    if (!("load" in c)) return null;
-                    const settings = preference(id);
-                    const groups = settings.groups as
-                      Record<string, boolean> | undefined;
-                    return (
-                      <View key={id}>
-                        <Action
-                          run={() =>
-                            update(id, {
-                              order:
-                                settings.order === "below" ? "above" : "below",
-                            })
-                          }
-                        >
-                          {settings.order === "below"
-                            ? "Move above labels"
-                            : "Move below labels"}
-                        </Action>
-                        <Action
-                          run={() =>
-                            update(id, {
-                              opacity: settings.opacity === 50 ? 100 : 50,
-                            })
-                          }
-                        >
-                          Opacity {settings.opacity === 50 ? "50%" : "100%"}
-                        </Action>
-                        {[
-                          { id: "", visible: true, label: info.source },
-                          ...(info.groups ?? []),
-                        ].map((g) => {
-                          const enabled = groups?.[g.id] ?? g.visible;
-                          return (
-                            <Action
-                              key={g.id}
-                              selected={enabled}
-                              run={() =>
-                                update(id, {
-                                  groups: { ...groups, [g.id]: !enabled },
-                                })
-                              }
-                            >
-                              {g.label}
-                            </Action>
-                          );
-                        })}
-                      </View>
-                    );
-                  })}
-                </>
-              ) : (
-                <Text>Layer data unavailable or loading</Text>
-              ))}
           </Sheet>
         )}
         {current && "Panel" in current && (
           <Sheet close={close}>
-            <current.Panel map={map} at={destination} />
+            <current.Panel
+              map={map}
+              at={destination?.center}
+              name={destination?.name}
+            />
           </Sheet>
         )}
       </>
     );
   },
 };
+
+const shadow = {
+  elevation: 5,
+  shadowColor: "#122d25",
+  shadowOpacity: 0.15,
+  shadowRadius: 8,
+};
+const styles = StyleSheet.create({
+  bar: {
+    ...shadow,
+    position: "absolute",
+    top: 12,
+    left: 12,
+    right: 12,
+    backgroundColor: "white",
+    padding: 5,
+    paddingLeft: 52,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    borderRadius: 30,
+    borderCurve: "continuous",
+  },
+  search: { flex: 1, minHeight: 44, justifyContent: "center", paddingLeft: 6 },
+  searchLabel: { color: "#4a645e", fontSize: 16 },
+  fab: {
+    ...shadow,
+    position: "absolute",
+    right: 12,
+    backgroundColor: "white",
+    borderRadius: 24,
+    borderCurve: "continuous",
+  },
+});

@@ -2,110 +2,411 @@
 # requires-python = ">=3.11"
 # dependencies = ["playwright==1.66.0"]
 # ///
+"""End-to-end checks for the compact map, isolated from tile and data providers."""
+
+import hashlib
+import json
 import os
 import subprocess
 import unittest
+from urllib.parse import parse_qs, urlsplit
 
-from playwright.sync_api import sync_playwright, expect
+from playwright.sync_api import expect, sync_playwright
+
+
+def fixture():
+    # Longer connector alternative, shorter street alternative. Keeping this tiny
+    # lets the actual device worker run in CI independently of the release date.
+    payload = json.dumps(
+        {
+            "schema": "routing.v1",
+            "expires": "2099-01-01T00:00:00Z",
+            "source": {
+                "id": "singapore",
+                "attribution": "OpenStreetMap",
+                "sourceUrl": "https://www.openstreetmap.org/",
+                "licence": "ODbL",
+                "licenceUrl": "https://example.org/",
+                "accessed": "2026-12-01",
+            },
+            "warning": "Test data",
+            "nodes": {},
+            "edges": [],
+            "attributes": {"schema": "pcn.v1", "pcn": False},
+            "compact": {
+                "pathTypes": [
+                    "road_local",
+                    "cycling_path",
+                    "footpath",
+                    "road_secondary",
+                    "road_major",
+                ],
+                "xy": [103.8636, 1.2816, 103.9126, 1.3008, 103.88, 1.308],
+                "links": [0, 1, 5800, 15, 1, 0, 2, 3500, 31, 2, 2, 1, 3900, 31, 3],
+            },
+        }
+    )
+    return {"version": hashlib.sha256(payload.encode()).hexdigest(), "payload": payload}
 
 
 class SingaporePlanner(unittest.TestCase):
-    def test_pick_and_edit(self):
-        self.pick_and_edit(False)
-
-    def test_phone(self):
-        self.pick_and_edit(True)
-
-    def pick_and_edit(self, phone):
+    @classmethod
+    def setUpClass(cls):
         server = subprocess.Popen(
             ["bun", "server.ts"],
-            env={**os.environ, "PORT": "0", "ALWAYSPCN_PUBLIC_AREA": "singapore",
-                 "ALWAYSPCN_PUBLIC_GRAPH": "country"},
-            stdout=subprocess.PIPE, text=True,
+            env={
+                **os.environ,
+                "PORT": "0",
+                "ALWAYSPCN_PUBLIC_AREA": "singapore",
+                "ALWAYSPCN_PUBLIC_GRAPH": "current",
+            },
+            stdout=subprocess.PIPE,
+            text=True,
         )
-        self.addCleanup(server.wait)
-        self.addCleanup(server.terminate)
-        url = server.stdout.readline().strip()
+        cls.addClassCleanup(server.wait)
+        cls.addClassCleanup(server.terminate)
+        cls.url = server.stdout.readline().strip()
         server.stdout.close()
-        browser = self.enterContext(sync_playwright()).chromium.launch()
-        self.addCleanup(browser.close)
-        page = browser.new_page()
-        if phone:
-            page.set_viewport_size({"width": 390, "height": 844})
-        page.set_default_timeout(3000)
-        page.route("**/*", lambda route: route.continue_()
-                   if route.request.url.startswith(url) else route.abort())
-        page.route("**/api/workspace", lambda route: route.fulfill(json={
-            "enabled": ["mapping", "routing"], "pins": ["routing"], "preferences": {}
-        }))
-        page.goto(url)
-        def click(name):
-            page.get_by_role("button", name=name, exact=True).click()
+        engine = cls.enterClassContext(sync_playwright())
+        cls.browser = engine.chromium.launch(args=["--enable-unsafe-swiftshader"])
+        cls.addClassCleanup(cls.browser.close)
 
-        click("Plan route")
-        expect(page.get_by_label("Trial section")).to_have_count(0)
-        expect(page.get_by_role("button", name="Calculate route")).to_be_in_viewport(ratio=1)
-        if phone:
-            page.mouse.click(90, 265)
-            page.mouse.click(250, 225)
-        else:
-            page.mouse.click(680, 300)
-            page.mouse.click(800, 340)
-        start = page.get_by_role("button", name="1 Start")
-        end = page.get_by_role("button", name="2 End")
-        before = start.inner_text().split("·")[-1]
+    def open(self, width):
+        page = self.browser.new_page(
+            viewport={"width": width, "height": 568 if width == 320 else 844},
+            has_touch=width < 600,
+            reduced_motion="reduce",
+        )
+        self.addCleanup(page.close)
+        page.set_default_timeout(4500)
+        page.route(
+            "**/*",
+            lambda route: (
+                route.continue_()
+                if route.request.url.startswith(self.url)
+                else route.abort()
+            ),
+        )
+        page.route("**/api/pcn*", lambda route: route.fulfill(status=503))
+        self.errors = []
+        page.on("pageerror", lambda error: self.errors.append(str(error)))
+        self.page = page
+        self.click = lambda name: page.get_by_role(
+            "button", name=name, exact=True
+        ).click()
+        self.field = lambda name: page.get_by_role("combobox", name=name, exact=True)
+        self.requests = []
+        self.graph = fixture()
+
+        def respond(route):
+            request = route.request
+            self.requests.append(request)
+            query = parse_qs(urlsplit(request.url).query)
+            if query.get("known") == [self.graph["version"]]:
+                route.fulfill(status=204)
+            else:
+                route.fulfill(json=self.graph)
+
+        page.route("**/api/graph*", respond)
+        page.goto(self.url)
+        expect(page.get_by_role("button", name="Saved", exact=True)).to_have_count(0)
+        expect(page.locator(".brand")).to_have_count(0)
+        expect(page.get_by_text("Plugins", exact=True)).to_be_hidden()
+        self.click("Plan route")
+        expect(self.field("From")).to_be_in_viewport(ratio=1)
+        expect(self.field("To")).to_be_in_viewport(ratio=1)
+        expect(page.get_by_role("slider")).to_have_count(0)
+        expect(page.get_by_text("Calculate on server")).to_be_hidden()
+        expect(page.get_by_text("Prefer PCN")).to_have_count(0)
+        expect(page.get_by_role("button", name="Cycling")).to_have_attribute(
+            "aria-pressed", "true"
+        )
+        return page
+
+    def test_missing_webgl_explains_recovery(self):
+        page = self.browser.new_page()
+        self.addCleanup(page.close)
+        page.add_init_script("""const get=HTMLCanvasElement.prototype.getContext;
+          HTMLCanvasElement.prototype.getContext=function(type,...args) {
+            return type.startsWith("webgl")?null:get.call(this,type,...args);
+          };""")
+        page.goto(self.url)
+        expect(page.get_by_text("Map unavailable", exact=True)).to_be_visible()
+        expect(page.get_by_role("button", name="Reload map")).to_be_visible()
+
+    def test_search_with_hidden_paths_after_restore(self):
+        page = self.open(390)
+        page.route(
+            "**/api/session",
+            lambda r: r.fulfill(
+                json={
+                    "account": {"id": "member", "admin": False},
+                    "google": True,
+                }
+            ),
+        )
+        page.route(
+            "**/api/workspace",
+            lambda r: r.fulfill(
+                json={
+                    "enabled": ["pcn-overlay", "routing"],
+                    "pins": ["pcn-overlay", "routing"],
+                    "preferences": {"pcn-overlay": {"visible": False}},
+                }
+            ),
+        )
+        groups = []
+
+        def connector(route):
+            query = parse_qs(urlsplit(route.request.url).query)
+            if query.get("catalog") == ["places"]:
+                route.fulfill(json=[["Upper Paya Lebar Road", "Road", 103.89, 1.34]])
+                return
+            groups.append(query.get("groups"))
+            route.fulfill(
+                json={
+                    "metadata": {
+                        "schema": "pcn.v1",
+                        "version": "test",
+                        "partial": True,
+                        "freshness": "fresh",
+                        "overview": True,
+                        "missing": [],
+                        "sources": {
+                            "osm": {
+                                "attribution": "OpenStreetMap",
+                                "sourceUrl": "https://www.openstreetmap.org/",
+                                "licence": "ODbL",
+                                "licenceUrl": "https://example.org/",
+                                "accessed": "2026-12-01",
+                                "checked": "2026-12-01",
+                                "freshness": "fresh",
+                                "counts": {"streets": 1},
+                            }
+                        },
+                    },
+                    "features": [],
+                }
+            )
+
+        page.route("**/api/pcn*", connector)
+        with page.expect_response("**/api/pcn?catalog=places"):
+            page.reload()
+        self.click("Plan route")
+        self.field("From").fill("paya lebar road")
+        expect(page.get_by_role("option").first).to_contain_text(
+            "Upper Paya Lebar Road"
+        )
+        self.assertIn(["[]"], groups)
+        self.assertFalse(self.errors)
+
+    def test_migrates_only_supported_penalties_on_small_screens(self):
+        page = self.open(320)
+        self.click("Close panel")
+        page.evaluate("""localStorage.setItem("alwayspcn_adv",JSON.stringify({weights:{
+            pcn:1.25,road_local:1.55,road_major:0,road_bridge:4,future_network:0.75
+        }}))""")
+        self.click("Plan route")
+        self.click("Route settings")
+        expect(page.get_by_role("slider")).to_have_count(6)
+        expect(page.get_by_role("slider", name="Park connectors")).to_have_value("1.25")
+        expect(page.get_by_role("slider", name="Local roads")).to_have_value("1.55")
+        slider = page.get_by_role("slider", name="Major roads")
+        expect(slider).to_have_value("2.5")
+        expect(slider).to_be_in_viewport(ratio=1)
+        expect(page.get_by_role("button", name="Done")).to_be_in_viewport(ratio=1)
+        slider.press("ArrowRight")
+        expect(slider).to_have_attribute("aria-valuetext", "2.55×")
+        self.click("Done")
+        self.click("Close panel")
+        self.click("Plan route")
+        self.click("Route settings")
+        expect(slider).to_have_value("2.55")
+        self.click("Reset")
+        expect(slider).to_have_value("2.5")
+        self.assertFalse(self.requests)
+        self.assertFalse(self.errors)
+
+    def test_keyboard_reranking(self):
+        page = self.open(1280)
+        start, end = self.field("From"), self.field("To")
+        start.fill("Gardens by")
+        start.press("ArrowDown")
+        start.press("Escape")
+        expect(start).to_have_value("")
+        start.fill("Gardens by the Bay")
+        start.press("Enter")
+        expect(end).to_be_focused()
+        end.fill("east coast park")
+        end.press("Enter")
+        result = page.locator(".comparison")
+        expect(result).to_contain_text("7.4 km")
+        expect(result).to_contain_text("100% PCN")
+        expect(page.locator(".sketch-point")).to_have_count(2)
+        self.click("Route settings")
+        slider = page.get_by_role("slider", name="Park connectors")
+        expect(page.get_by_role("slider")).to_have_count(6)
+        expect(slider).to_have_value("0.5")
+        slider.press("End")
+        expect(result).to_contain_text("5.8 km")
+        expect(result).to_contain_text("0% PCN")
+        expect(slider).to_have_value("5")
+        expect(page.get_by_text("Fewer", exact=True)).to_have_count(0)
+        expect(page.get_by_text("More", exact=True)).to_have_count(0)
+        self.click("Reset")
+        expect(result).to_contain_text("7.4 km")
+        slider.press("End")
+        self.click("Walking")
+        expect(page.get_by_role("slider", name="Stay on the bike")).to_have_count(0)
+        self.click("Done")
+        expect(result).to_contain_text("5.8 km")
+        self.click("Swap")
+        expect(self.field("From")).to_have_value("East Coast Park")
+        expect(self.field("To")).to_have_value("Gardens by the Bay")
+        expect(result).to_contain_text("5.8 km")
+        self.assertGreaterEqual(len(self.requests), 3)
+        for request in self.requests:
+            self.assertEqual(request.method, "GET")
+            self.assertFalse(
+                set(parse_qs(urlsplit(request.url).query)) - {"known", "compress"}
+            )
+        self.click("Clear")
+        expect(self.field("From")).to_have_value("")
+        expect(result).to_have_count(0)
+        self.assertFalse(self.errors)
+
+    def test_small_phone_search_and_location(self):
+        page = self.open(320)
+        page.context.grant_permissions(["geolocation"])
+        page.context.set_geolocation({"longitude": 103.8636, "latitude": 1.2816})
+        page.get_by_role("button", name="Use my location").tap()
+        expect(self.field("From")).to_have_value("My location")
+        self.field("To").fill("east coast")
+        page.get_by_role("option", name="East Coast Park").first.tap()
+        expect(self.field("To")).to_have_value("East Coast Park")
+        expect(page.locator(".comparison")).to_contain_text("7.4 km")
+        self.assertLessEqual(page.evaluate("document.body.scrollWidth"), 320)
+        for marker in page.locator(".sketch-point").all():
+            box = marker.bounding_box()
+            sheet = page.get_by_role("dialog").bounding_box()
+            self.assertLess(box["y"] + box["height"], sheet["y"])
+        self.click("Collapse")
+        expect(self.field("From")).to_be_hidden()
+        self.click("Restore")
+        expect(self.field("To")).to_have_value("East Coast Park")
+        self.click("Close panel")
+        self.click("Menu")
+        expect(page.get_by_label("Map style")).to_be_visible()
+        expect(page.get_by_text("Plugins", exact=True)).to_be_visible()
+        self.assertFalse(self.errors)
+
+    def test_place_to_directions(self):
+        page = self.open(390)
+        self.click("Close panel")
+        self.click("Search places")
+        page.get_by_role("searchbox").fill("East Coast Park")
+        self.click("East Coast Park")
+        expect(page.get_by_text("Save place")).to_have_count(0)
+        self.click("Directions")
+        expect(self.field("To")).to_have_value("East Coast Park")
+        self.field("From").fill("1.2816,103.8636")
+        self.field("From").press("Enter")
+        expect(page.locator(".comparison")).to_contain_text("7.4 km")
+        self.assertFalse(self.errors)
+
+    def test_pick_and_edit(self):
+        self.pick_and_edit(1280)
+
+    def test_phone(self):
+        self.pick_and_edit(390)
+
+    def pick_and_edit(self, width):
+        page = self.open(width)
+        click = self.click
+        click("Route settings")
+        page.get_by_text("Calculation", exact=True).click()
+        page.get_by_label("Calculate on server").check()
+        click("Done")
+        phone = width < 600
+        page.mouse.click(*((90, 265) if phone else (680, 300)))
+        page.mouse.click(*((250, 225) if phone else (800, 340)))
+        before = self.field("From").input_value()
         click("Swap")
-        expect(end).to_contain_text(before)
-        click("Add waypoint")
+        expect(self.field("To")).to_have_value(before)
+        click("Add stop")
         page.mouse.click(*((150, 240) if phone else (740, 320)))
         click("Remove waypoint 1")
+        self.assertFalse(self.requests)
+        sent = []
+
         def calculate(route):
             data = route.request.post_data_json
-            self.assertEqual(data["mode"], "cycling")
-            self.assertEqual(data["weights"]["pcn"], 1)
-            self.assertEqual(data["weights"]["dismount"], -1)
+            sent.append(data)
             x, y = data["origin"]
             stops = [[x, y + 0.001], data["destination"]]
-            route.fulfill(json={
-                "graph": {"version": "country", "source": {
-                    "id": "singapore", "licence": "ODbL", "licenceUrl": "https://example.org/"
-                }},
-                "routes": [{
-                    "geometry": [stops[0], [x + 0.001, y], stops[1]], "stops": stops,
-                    "score": 412, "metres": 412, "minutes": 3, "omitted": [],
-                    "segments": [
-                        {"metres": 152, "attributes": {"dismount": True}},
-                        {"metres": 260, "attributes": {"pcn": True}},
-                    ]
-                }]
-            })
+            route.fulfill(
+                json={
+                    "graph": {
+                        "version": self.graph["version"],
+                        "source": json.loads(self.graph["payload"])["source"],
+                    },
+                    "routes": [
+                        {
+                            "geometry": [stops[0], [x + 0.001, y], stops[1]],
+                            "stops": stops,
+                            "score": 412,
+                            "metres": 412,
+                            "minutes": 3,
+                            "omitted": [],
+                            "segments": [
+                                {"metres": 152, "attributes": {"dismount": True}},
+                                {"metres": 260, "attributes": {"pcn": True}},
+                            ],
+                        }
+                    ],
+                }
+            )
+
         page.route("**/api/graph*", calculate)
-        page.get_by_label("Travel mode").select_option("cycling")
-        click("Prefer PCN")
-        riding = page.get_by_label("Prefer riding")
-        expect(riding).to_be_checked()
-        page.get_by_label("Calculate on server").check()
         if phone:
             click("Expand")
-        click("Calculate route")
-        expect(page.get_by_text("111 m from pin")).to_be_visible()
+        click("Calculate on server")
+        expect(page.get_by_text("Walk your bike for 152 m")).to_be_visible()
+        self.assertEqual(len(sent), 1)
+        self.assertEqual(sent[0]["mode"], "cycling")
+        self.assertEqual(
+            sent[0]["penalties"],
+            {
+                "pcn": 0.5,
+                "cycling_path": 1,
+                "footpath": 3,
+                "road_local": 2.5,
+                "road_secondary": 2.2,
+                "road_major": 2.5,
+            },
+        )
+        self.assertNotIn("weights", sent[0])
+        self.assertTrue(sent[0]["serverConsent"])
         if phone:
             expect(page.get_by_role("button", name="Expand")).to_be_visible()
-        expect(page.get_by_role("link", name="ODbL")).to_be_visible()
         expect(page.get_by_text("Start navigation")).to_have_count(0)
-        expect(page.get_by_text("Walk your bike for 152 m")).to_be_visible()
-        click("Show walk-bike sections")
-        click("Highlight PCN")
-        expect(page.get_by_role("button", name="Show walk-bike sections")).to_have_attribute("aria-pressed", "false")
-        page.get_by_label("Travel mode").select_option("walking")
-        expect(riding).to_be_hidden()
-        expect(page.get_by_role("button", name="Calculate route")).to_be_enabled()
+        walk = page.get_by_role("button", name="Show walk-bike sections")
+        walk.click()
+        page.get_by_role("button", name="Highlight PCN").click()
+        expect(walk).to_have_attribute("aria-pressed", "false")
+        page.get_by_text("Route details").click()
+        expect(page.get_by_text("111 m from pin")).to_be_visible()
+        expect(page.get_by_role("link", name="ODbL")).to_be_visible()
+        click("Walking")
+        self.assertEqual(len(sent), 1)
         page.route("**/api/graph*", lambda route: route.fulfill(status=422, json={}))
-        click("Calculate route")
-        expect(page.get_by_role("button", name="Calculate route")).to_be_enabled()
+        click("Calculate on server")
+        expect(page.get_by_text("No eligible route.", exact=False)).to_be_visible()
+        expect(page.get_by_role("button", name="Calculate on server")).to_be_enabled()
         expect(page.get_by_role("button", name="Cancel calculation")).to_be_hidden()
         click("Clear")
-        expect(page.get_by_role("button", name="Calculate route")).to_be_disabled()
+        expect(page.get_by_role("button", name="Calculate on server")).to_be_hidden()
+        self.assertFalse(self.errors)
 
 
 if __name__ == "__main__":

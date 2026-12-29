@@ -1,4 +1,7 @@
-import { onAccountChange, showAccount } from "./account";
+import { Menu, Puzzle } from "lucide";
+import { icon } from "./icons";
+import { nationalMap } from "./public-map";
+import { accountTrigger, onAccountChange, showAccount } from "./account";
 import type { Account } from "./auth";
 import type { openWorkspace } from "./shell";
 import { defaults, type Choices } from "./workspace";
@@ -22,8 +25,25 @@ export function launch(workspace: ReturnType<typeof openWorkspace>) {
   const saved = document.createElement("button");
   saved.textContent = "Saved";
   saved.onclick = () => workspace.saved.open(saved);
-  nav.append(home, trigger, saved);
-  document.querySelector("main")!.firstElementChild!.append(nav);
+  const compact = nationalMap();
+  let panel = content;
+  if (compact) {
+    trigger.title = trigger.ariaLabel = "Menu";
+    trigger.replaceChildren(icon(Menu, 22));
+    const plugins = document.createElement("details");
+    const label = document.createElement("summary");
+    label.append(icon(Puzzle), "Plugins");
+    plugins.append(label, content);
+    plugins.open = location.hash === "#plugins";
+    panel = document.createElement("section");
+    panel.className = "settings-menu";
+    panel.ariaLabel = "Menu";
+    panel.innerHTML = "<h2>Settings</h2>";
+    accountTrigger.append("Account");
+    panel.append(workspace.menu, accountTrigger, plugins);
+    nav.append(trigger);
+  } else nav.append(home, trigger, saved);
+  workspace.toolbar.prepend(nav);
   let flags: Flags | undefined;
   let choices: Choices | undefined;
   let failed = false;
@@ -58,7 +78,7 @@ export function launch(workspace: ReturnType<typeof openWorkspace>) {
   let user: Account | null = null;
   const name = (id: string) => catalog.find((p) => p.id === id)?.name ?? id;
   function render() {
-    content.innerHTML = "<h2>Plugins</h2>";
+    content.innerHTML = compact ? "" : "<h2>Plugins</h2>";
     if (!flags) {
       content.append("Connecting to the plugin library…");
       return;
@@ -86,7 +106,7 @@ export function launch(workspace: ReturnType<typeof openWorkspace>) {
     content.append(status, overflow);
     const order = workspace.arrange(
       user ? state.pins : state.pins.toReversed(),
-      user && phone.matches ? 1 : 2,
+      user && phone.matches && !compact ? 1 : 2,
       overflow,
     );
     if (user) {
@@ -150,7 +170,8 @@ export function launch(workspace: ReturnType<typeof openWorkspace>) {
         line.textContent = label + " · " + (values.join(", ") || "None");
         details.append(line);
       }
-      article.append(heading, summary, details);
+      article.append(heading);
+      if (!compact || user?.admin) article.append(summary, details);
       const enabled = active.includes(p.id);
       const button = document.createElement("button");
       try {
@@ -220,7 +241,7 @@ export function launch(workspace: ReturnType<typeof openWorkspace>) {
       content.append(article);
     }
   }
-  trigger.onclick = () => workspace.panel.open(content, trigger, () => {});
+  trigger.onclick = () => workspace.panel.open(panel, trigger, () => {});
   onAccountChange(async (account) => {
     user = account;
     choices = undefined;

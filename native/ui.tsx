@@ -1,5 +1,50 @@
-import { PanResponder, Pressable, ScrollView, Text, View } from "react-native";
+import Feather from "@expo/vector-icons/Feather";
+import type { ComponentProps } from "react";
+import {
+  PanResponder,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+  KeyboardAvoidingView,
+  Platform,
+} from "react-native";
 import { useState, type ReactNode } from "react";
+export function IconButton({
+  name,
+  label,
+  run,
+  selected = false,
+}: {
+  name: ComponentProps<typeof Feather>["name"];
+  label: string;
+  run: () => void;
+  selected?: boolean;
+}) {
+  return (
+    <Pressable
+      accessibilityLabel={label}
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      onPress={run}
+      style={({ pressed }) => ({
+        alignItems: "center",
+        justifyContent: "center",
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        backgroundColor: selected
+          ? "#006951"
+          : pressed
+            ? "#e1f5ec"
+            : "transparent",
+      })}
+    >
+      <Feather name={name} color={selected ? "white" : "#173f35"} size={20} />
+    </Pressable>
+  );
+}
+
 export function Action({
   children,
   run,
@@ -15,8 +60,9 @@ export function Action({
       accessibilityState={{ selected }}
       onPress={run}
       style={({ pressed }) => ({
-        backgroundColor: selected ? "#15624c" : pressed ? "#b6e5d1" : "#eff7f2",
-        borderRadius: 12,
+        backgroundColor: selected ? "#006951" : pressed ? "#b6e5d1" : "#eff7f2",
+        borderRadius: 16,
+        borderCurve: "continuous",
         paddingHorizontal: 10,
         minHeight: 46,
         minWidth: 46,
@@ -63,47 +109,72 @@ export function Sheet({
     },
   });
   return (
-    <View
+    <KeyboardAvoidingView
+      pointerEvents="box-none"
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
       style={{
         position: "absolute",
-        bottom: 0,
+        top: 0,
         left: 0,
         right: 0,
-        backgroundColor: "white",
-        borderTopLeftRadius: 20,
-        borderTopRightRadius: 20,
-        padding: 10,
-        height: size === 0 ? 68 : size === 1 ? "44%" : "82%",
-        elevation: 6,
+        bottom: 0,
+        justifyContent: "flex-end",
       }}
     >
       <View
-        {...drag.panHandlers}
         style={{
-          flexDirection: "row",
-          justifyContent: "space-between",
-          alignItems: "center",
+          left: 0,
+          right: 0,
+          backgroundColor: "white",
+          borderTopLeftRadius: 20,
+          borderTopRightRadius: 20,
+          padding: 10,
+          maxHeight: size === 0 ? 64 : size === 1 ? "54%" : "94%",
+          borderCurve: "continuous",
+          shadowColor: "#122d25",
+          shadowOpacity: 0.16,
+          shadowRadius: 12,
+          elevation: 6,
         }}
       >
-        <Action run={() => resize((size + 1) % 3)}>
-          {["Open", "Expand", "Collapse"][size]}
-        </Action>
         <View
+          {...drag.panHandlers}
           style={{
-            width: 50,
-            height: 5,
-            borderRadius: 4,
-            backgroundColor: "#9ab5ab",
+            flexDirection: "row",
+            justifyContent: "space-between",
+            alignItems: "center",
           }}
-        />
-        <Action run={close}>Close</Action>
+        >
+          <IconButton
+            name={
+              size === 0
+                ? "chevron-up"
+                : size === 1
+                  ? "maximize-2"
+                  : "chevron-down"
+            }
+            label={["Open", "Expand", "Collapse"][size]}
+            run={() => resize((size + 1) % 3)}
+          />
+          <View
+            style={{
+              width: 50,
+              height: 5,
+              borderRadius: 4,
+              backgroundColor: "#9ab5ab",
+            }}
+          />
+          <IconButton name="x" label="Close" run={close} />
+        </View>
+        <ScrollView
+          style={{ display: size === 0 ? "none" : "flex" }}
+          contentInsetAdjustmentBehavior="automatic"
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ padding: 6, gap: 8 }}
+        >
+          {children}
+        </ScrollView>
       </View>
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ padding: 6, gap: 8 }}
-      >
-        {children}
-      </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }

@@ -284,7 +284,7 @@ class GuestMap(unittest.TestCase):
     def setUpClass(cls):
         server = subprocess.Popen(
             ["bun", "server.ts"],
-            env={**os.environ, "PORT": "0"},
+            env={**os.environ, "PORT": "0", "ALWAYSPCN_PUBLIC_AREA": "trial", "ALWAYSPCN_PUBLIC_GRAPH": ""},
             stdout=subprocess.PIPE,
             text=True,
         )

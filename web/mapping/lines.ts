@@ -1,13 +1,18 @@
-import type { Preferences } from "../shell";
-import { mapLink } from "./view";
+import { nationalMap } from "../public-map";
+import { Layers3 } from "lucide";
 import type {
   ExpressionSpecification,
+  GeoJSONSource,
   LngLat,
   Map as MapLibreMap,
-  GeoJSONSource,
 } from "maplibre-gl";
-import type { LinePlugin, Publication } from "./contract";
+import { icon } from "../icons";
 import type { Panel } from "../panel";
+import type { Preferences } from "../shell";
+import type { Key, LinePlugin, Publication } from "./contract";
+import type { Place } from "./landmarks";
+import { layerMenu, link, miniKey, sources } from "./layer-menu";
+import { mapLink } from "./view";
 
 export function mountLines(
   surface: HTMLElement,
@@ -16,65 +21,74 @@ export function mountLines(
   plugin: LinePlugin,
   trigger: HTMLButtonElement,
   preferences: Preferences,
+  catalogue: (places?: Place[]) => void,
 ) {
   const id = "overlay-" + plugin.id;
+  const ids = [id, id + "-dashed"];
   const credit = document.createElement("span");
-  const footer = surface.querySelector(".credit")!;
-  footer.append(credit);
+  surface.querySelector(".credit")!.append(credit);
+  const summary = document.createElement("button");
+  summary.className = "mini-key";
+  summary.hidden = true;
+  summary.title = "Visible map layers";
+  surface.append(summary);
   const info = document.createElement("section");
   info.ariaLabel = plugin.name;
-  info.className = "places";
+  info.className = "places layer-panel";
+  const legend = document.createElement("strong");
   const heading = document.createElement("h2");
   const details = document.createElement("p");
-  let pending = new URLSearchParams(location.hash.slice(1)).get(plugin.id);
-  const linkToSegment = document.createElement("a");
-  linkToSegment.target = "_blank";
-  const citation = document.createElement("a");
-  citation.target = "_blank";
-  citation.rel = "noopener noreferrer";
-  const evidence = document.createElement("p");
-
-  trigger.className = "line-trigger";
-  trigger.textContent = plugin.name;
-
-  const legend = document.createElement("strong");
-  const groups = document.createElement("div");
-  groups.className = "line-groups";
-  const choices = new Map<string, boolean>();
-  legend.textContent = plugin.name;
-  for (const item of [trigger, legend])
-    item.style.setProperty("--line", plugin.color);
+  const refs = document.createElement("div");
+  const evidence = document.createElement("div");
+  evidence.className = "evidence";
   const controls = document.createElement("div");
   controls.className = "line-controls";
-  controls.innerHTML = `<label>Show paths<input type="checkbox" checked></label>
- <label>Opacity<input type="range" min="0" max="100" value="100"><span>100%</span></label>
- <label>Layer order<select><option value="below">Below labels</option><option value="above">Above labels</option></select></label>`;
-  controls.firstElementChild!.after(groups);
-  const [visible, opacity] = controls.querySelectorAll("input");
-  const order = controls.querySelector("select")!;
-  function restore({
-    visible: show,
-    order: position,
-    opacity: amount,
-    groups: stored,
-  }: Record<string, unknown>) {
-    if (typeof show === "boolean") visible.checked = show;
-    if (position === "above" || position === "below") order.value = position;
-    if (typeof amount === "number" && amount >= 0 && amount <= 100)
-      opacity.valueAsNumber = amount;
-    controls.querySelector("span")!.textContent = opacity.value + "%";
-    if (stored && typeof stored === "object")
-      for (const [key, value] of Object.entries(stored))
-        if (typeof value === "boolean") choices.set(key, value);
+  controls.innerHTML =
+    '<label>Show paths<input type="checkbox" checked></label><div class="line-groups"></div>' +
+    '<label>Opacity<input type="range" min="0" max="100" value="100"><output>100%</output></label>' +
+    '<label>Layer order<select><option value="below">Below labels</option><option value="above">Above labels</option></select></label>';
+  if (nationalMap()) {
+    const advanced = document.createElement("details");
+    advanced.className = "layer-settings";
+    advanced.innerHTML = "<summary>Appearance</summary>";
+    advanced.append(...Array.from(controls.children).slice(2));
+    controls.append(advanced);
   }
-  controls.addEventListener("change", () =>
-    preferences.save({
-      visible: visible.checked,
-      order: order.value,
-      opacity: opacity.valueAsNumber,
-      groups: Object.fromEntries(choices),
-    }),
-  );
+  const groups = controls.querySelector<HTMLElement>(".line-groups")!;
+  const [visible, opacity] = controls.querySelectorAll("input");
+  const amount = controls.querySelector("output")!;
+  const order = controls.querySelector("select")!;
+  info.append(legend, heading, details, refs, controls, evidence);
+  trigger.className = "line-trigger";
+  trigger.style.setProperty("--line", plugin.color);
+  function label(text: string) {
+    if (!nationalMap()) {
+      trigger.textContent = text;
+      return;
+    }
+    trigger.ariaLabel = trigger.title = text;
+    const span = document.createElement("span");
+    span.textContent = "Layers";
+    trigger.replaceChildren(icon(Layers3, 20), span);
+  }
+  label(nationalMap() ? "Map layers" : plugin.name);
+  legend.textContent = plugin.name;
+  const choices = new Map<string, boolean>();
+  let options: Key[] = [];
+  let menuStamp = "",
+    sourceStamp = "",
+    catalogVersion = "";
+  let pending = new URLSearchParams(location.hash.slice(1)).get(plugin.id);
+  let selected: string | number | undefined;
+  let request: AbortController | undefined;
+  let lookup: AbortController | undefined;
+  let current: Publication | null = null;
+  let sync = () => {};
+  function open() {
+    panel.open(info, trigger, reset);
+  }
+  trigger.onclick = summary.onclick = open;
+
   function before() {
     const labels = map
       .getStyle()
@@ -83,36 +97,55 @@ export function mountLines(
     order.title = labels ? "" : "Labels are part of the basemap image";
     return order.value === "below" ? labels?.id : undefined;
   }
-  order.onchange = () => {
-    if (map.getLayer(id)) map.moveLayer(id, before());
-  };
-  opacity.oninput = () => {
-    controls.querySelector("span")!.textContent = opacity.value + "%";
-    if (map.getLayer(id))
-      map.setPaintProperty(id, "line-opacity", opacity.valueAsNumber / 100);
-  };
+  function reorder() {
+    for (const layer of ids)
+      if (map.getLayer(layer)) map.moveLayer(layer, before());
+  }
+  let preview = false;
+  const strength = () => (opacity.valueAsNumber / 100) * (preview ? 0.38 : 1);
+  function sketch(event: Event) {
+    preview = !!(event as CustomEvent<boolean>).detail;
+    changeOpacity();
+  }
+  map.getContainer().addEventListener("sketch-preview", sketch);
+  function changeOpacity() {
+    amount.value = opacity.value + "%";
+    for (const layer of ids)
+      if (map.getLayer(layer))
+        map.setPaintProperty(layer, "line-opacity", strength());
+  }
+  order.onchange = reorder;
+  opacity.oninput = changeOpacity;
   visible.onchange = () => {
-    trigger.classList.toggle("off", !visible.checked);
-    if (visible.checked) refresh();
-    else {
+    if (!visible.checked) {
       request?.abort();
       render(null);
     }
+    void refresh();
   };
-  trigger.onclick = () => panel.open(info, trigger, reset);
-  let selected: string | number | undefined;
+  controls.addEventListener("change", () =>
+    preferences.save({
+      visible: visible.checked,
+      order: order.value,
+      opacity: opacity.valueAsNumber,
+      groups: Object.fromEntries(choices),
+    }),
+  );
+  function clear() {
+    for (const layer of ids) if (map.getLayer(layer)) map.removeLayer(layer);
+    if (map.getSource(id)) map.removeSource(id);
+  }
   function highlight() {
-    let color: string | ExpressionSpecification = plugin.color;
-    for (const group of current?.groups ?? [])
-      color = ["case", ["==", ["get", "source"], group.id], group.color, color];
-    if (map.getLayer(id))
-      map.setPaintProperty(
-        id,
-        "line-color",
-        selected === undefined
-          ? color
-          : ["case", ["==", ["id"], selected], "#4450e6", color],
-      );
+    const stroke: ExpressionSpecification = ["get", "stroke"];
+    for (const layer of ids)
+      if (map.getLayer(layer))
+        map.setPaintProperty(
+          layer,
+          "line-color",
+          selected === undefined
+            ? stroke
+            : ["case", ["==", ["id"], selected], "#4450e6", stroke],
+        );
     legend.style.setProperty(
       "--line",
       selected === undefined ? plugin.color : "#4450e6",
@@ -120,177 +153,185 @@ export function mountLines(
   }
   function reset() {
     selected = undefined;
-    legend.textContent = plugin.name;
-    highlight();
-    heading.textContent = "";
-    details.textContent = "";
-    linkToSegment.remove();
-    citation.remove();
+    legend.textContent = current?.sources ? "Map layers" : plugin.name;
+    heading.textContent = details.textContent = "";
+    refs.replaceChildren();
     controls.hidden = false;
+    highlight();
   }
-  info.append(legend, heading, details, controls, evidence);
-  let current: Publication | null = null;
+
+  function draw() {
+    if (!visible.checked || !current || current.freshness === "expired") return;
+    const keys = new Map(options.map((g) => [g.id, g]));
+    const features = [];
+    for (const f of current.data.features) {
+      const kind = f.properties?.source ?? "";
+      if (!choices.get(kind)) continue;
+      const group = keys.get(kind);
+      features.push({
+        ...f,
+        properties: {
+          stroke: group?.color ?? plugin.color,
+          dash: !!group?.dashed,
+        },
+      });
+    }
+    const data = { type: "FeatureCollection" as const, features };
+    const source = map.getSource<GeoJSONSource>(id);
+    if (source) source.setData(data);
+    else {
+      map.addSource(id, { type: "geojson", data });
+      ids.forEach((layer, i) => {
+        map.addLayer(
+          {
+            id: layer,
+            type: "line",
+            source: id,
+            filter: ["==", ["get", "dash"], !!i],
+            layout: { "line-join": "round", "line-cap": "round" },
+            paint: {
+              "line-opacity": strength(),
+              "line-color": ["get", "stroke"],
+              "line-width": [
+                "interpolate",
+                ["linear"],
+                ["zoom"],
+                9,
+                1.1,
+                11,
+                1.95,
+                14,
+                3.7,
+                17,
+                6,
+              ],
+              ...(i ? { "line-dasharray": [1.7, 1.7] } : {}),
+            },
+          },
+          before(),
+        );
+      });
+    }
+    highlight();
+    summary.hidden = !current.sources;
+    if (!summary.hidden) miniKey(summary, options, choices);
+  }
+
+  function catalog(pub: Publication | null) {
+    const version = pub?.places ? pub.version : "";
+    if (catalogVersion === version) return;
+    catalogVersion = version;
+    lookup?.abort();
+    catalogue();
+    if (!pub?.places) return;
+    const c = (lookup = new AbortController());
+    pub
+      .places(AbortSignal.any([c.signal, AbortSignal.timeout(15000)]))
+      .then((items) => {
+        if (!c.signal.aborted) catalogue(items);
+      })
+      .catch(() => {
+        if (!c.signal.aborted) catalogVersion = "";
+      });
+  }
   function render(pub: Publication | null, reason = "Outside coverage") {
-    if (current?.version !== pub?.version) reset();
+    const changed = current?.version !== pub?.version;
     current = pub;
     const state = pub
       ? { fresh: "Fresh", stale: "Stale", expired: "Expired" }[pub.freshness]
       : reason;
-    trigger.textContent =
-      plugin.name +
-      (pub?.freshness === "fresh" || !visible.checked ? "" : " · " + state);
+    const title = nationalMap() || pub?.sources ? "Map layers" : plugin.name;
+    if (
+      changed ||
+      (selected !== undefined &&
+        !pub?.data.features.some((f) => f.id === selected))
+    )
+      reset();
+    label(
+      title +
+        (pub?.freshness === "fresh" || !visible.checked ? "" : " · " + state),
+    );
+    trigger.classList.toggle(
+      "attention",
+      visible.checked && pub?.freshness !== "fresh",
+    );
     trigger.classList.toggle("off", !pub || pub.freshness === "expired");
-
-    if (!pub || pub.freshness === "expired") groups.replaceChildren();
-    credit.replaceChildren();
-    evidence.replaceChildren();
-    const source = map.getSource<GeoJSONSource>(id);
+    if (!nationalMap() && pub?.sources) trigger.prepend(icon(Layers3, 18));
     if (!pub || pub.freshness === "expired") {
-      if (source) {
-        map.removeLayer(id);
-        map.removeSource(id);
-      }
+      groups.replaceChildren();
+      credit.replaceChildren();
+      summary.hidden = true;
+      menuStamp = sourceStamp = "";
+      clear();
       reset();
       evidence.textContent = visible.checked
         ? state + " · Paths hidden."
         : "Paths hidden.";
+      // Hiding a layer doesn't disable the plugin or local search.
+      if (
+        visible.checked ||
+        pub?.freshness === "expired" ||
+        reason === "Unavailable"
+      )
+        catalog(null);
       return;
     }
-    const link = document.createElement("a");
-    link.href = pub.url;
-    link.target = "_blank";
-    link.textContent = pub.source;
-    const links = document.createDocumentFragment();
-    links.append(link);
-    for (const item of pub.credits ?? []) {
-      const extra = document.createElement("a");
-      extra.href = item.url;
-      extra.target = "_blank";
-      extra.textContent = item.source;
-      links.append(" · ", extra);
+    catalog(pub);
+    const stamp = JSON.stringify([
+      pub.version,
+      pub.freshness,
+      pub.sources,
+      pub.notice,
+    ]);
+    if (sourceStamp !== stamp) {
+      sourceStamp = stamp;
+      sources(pub, state, credit, evidence, open);
     }
-    const licence = document.createElement("a");
-    licence.href = pub.licenceUrl;
-    licence.target = "_blank";
-    licence.textContent = pub.licence;
-    const shortLicence = licence.cloneNode(true) as HTMLAnchorElement;
-    shortLicence.textContent = "Licence";
-    shortLicence.title = pub.licence;
-    credit.append(
-      links.cloneNode(true),
-      " · Accessed " + pub.accessed + " · ",
-      shortLicence,
-    );
-    evidence.append(
-      state + " · Accessed " + pub.accessed + " · ",
-      links,
-      " · ",
-      licence,
-      " · Version " + pub.version.slice(0, 10),
-    );
-    const options = [
-      { id: "", label: pub.source, color: plugin.color, visible: true },
-      ...(pub.groups ?? []),
-    ];
+    options = pub.sources
+      ? (pub.groups ?? [])
+      : [
+          { id: "", label: pub.source, color: plugin.color, visible: true },
+          ...(pub.groups ?? []),
+        ];
+    for (const g of options)
+      if (!choices.has(g.id)) choices.set(g.id, g.visible);
     const target =
       pending &&
       pub.data.features.find((f) => pending === pub.version + "." + f.id);
     if (target) choices.set(target.properties?.source ?? "", true);
-    const data = () => ({
-      ...pub.data,
-      features: pub.data.features.filter((f) =>
-        choices.get(f.properties?.source ?? ""),
-      ),
-    });
-    groups.replaceChildren();
-    const selectedGroups = new Map<string, HTMLInputElement>();
-    for (const group of options)
-      if (!choices.has(group.id)) choices.set(group.id, group.visible);
-    const presets = pub.presets;
-    const select = document.createElement("select");
-    const hint = document.createElement("p");
-    function reflectChoices() {
-      const preset = presets?.options.find((item) =>
-        options.every(
-          (group) => item.ids.includes(group.id) === choices.get(group.id),
-        ),
-      );
-      select.value = preset?.label ?? "";
-      hint.textContent = preset?.detail ?? "Custom selection";
-    }
-    if (presets) {
-      const label = document.createElement("label");
-      label.append(presets.label, select);
-      select.ariaLabel = presets.label;
-      select.add(new Option("Custom", ""));
-      select.options[0].disabled = true;
-      for (const item of presets.options)
-        select.add(new Option(item.label, item.label));
-      select.onchange = () => {
-        const preset = presets.options.find(
-          (item) => item.label === select.value,
-        );
-        if (!preset) return;
-        for (const [key, check] of selectedGroups) {
-          check.checked = preset.ids.includes(key);
-          choices.set(key, check.checked);
-        }
-        reflectChoices();
-        map.getSource<GeoJSONSource>(id)?.setData(data());
-      };
-      reflectChoices();
-      groups.append(label, hint);
-    }
-    for (const group of options) {
-      const label = document.createElement("label");
-      label.style.setProperty("--line", group.color);
-      const check = document.createElement("input");
-      check.type = "checkbox";
-      selectedGroups.set(group.id, check);
-      label.className = "line-key";
-      check.checked = choices.get(group.id)!;
-      check.onchange = () => {
-        choices.set(group.id, check.checked);
-        reflectChoices();
-        map.getSource<GeoJSONSource>(id)?.setData(data());
-      };
-      label.append(group.label, check);
-      groups.append(label);
-    }
-    if (source) source.setData(data());
-    else {
-      map.addSource(id, { type: "geojson", data: data() });
-      map.addLayer(
-        {
-          id,
-          type: "line",
-          source: id,
-          layout: { "line-join": "round", "line-cap": "round" },
-          paint: {
-            "line-opacity": opacity.valueAsNumber / 100,
-            "line-color": plugin.color,
-            "line-width": ["interpolate", ["linear"], ["zoom"], 10, 2, 15, 6],
-          },
-        },
-        before(),
-      );
-    }
-    highlight();
+    const next = JSON.stringify([options, pub.presets]);
+    if (menuStamp !== next) {
+      menuStamp = next;
+      sync = layerMenu(groups, options, pub.presets, choices, () => {
+        draw();
+        if (current?.partial) void refresh();
+      });
+    } else sync();
+    draw();
   }
-  let request: AbortController | undefined;
   async function refresh() {
-    if (!visible.checked) return;
+    // Layer visibility is separate from local search. Recheck the catalogue
+    // even after a reload with the line display switched off.
+    if (!visible.checked && !(nationalMap() && plugin.initialGroups)) return;
     request?.abort();
-    const controller = (request = new AbortController());
+    const c = (request = new AbortController());
     const b = map.getBounds();
     try {
+      const selectedGroups = !visible.checked
+        ? []
+        : pending
+          ? undefined
+          : choices.size
+            ? [...choices.keys()].filter((k) => choices.get(k))
+            : plugin.initialGroups;
       const pub = await plugin.load(
         [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()],
-        AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
+        AbortSignal.any([c.signal, AbortSignal.timeout(15000)]),
+        selectedGroups,
       );
-      if (controller.signal.aborted) return;
+      if (c.signal.aborted) return;
       render(pub);
-      if (pending && pub) {
+      if (visible.checked && pending && pub) {
         const feature = pub.data.features.find(
           (f) => pending === pub.version + "." + f.id,
         );
@@ -298,22 +339,9 @@ export function mountLines(
         if (feature) inspect(feature.id, map.getCenter());
       }
     } catch {
-      if (!controller.signal.aborted) render(null, "Unavailable");
+      if (!c.signal.aborted) render(null, "Unavailable");
     }
   }
-  const click = map.on("click", (event) => {
-    if (surface.querySelector(".workspace-panel .map-sketch")) return;
-    if (!map.getLayer(id) || !opacity.valueAsNumber) return;
-    const { x, y } = event.point;
-    const [hit] = map.queryRenderedFeatures(
-      [
-        [x - 5, y - 5],
-        [x + 5, y + 5],
-      ],
-      { layers: [id] },
-    );
-    if (hit) inspect(hit.id, event.lngLat);
-  });
   function inspect(fid: unknown, point: LngLat) {
     if (!current || current.freshness === "expired") return;
     const feature = current.data.features.find((f) => f.id === fid);
@@ -323,58 +351,83 @@ export function mountLines(
       detail,
       evidence: reference,
     } = plugin.describe(feature.properties);
-    linkToSegment.href =
+    open();
+    const share = link("Segment link", "");
+    share.href =
       mapLink(map, point) + "&" + plugin.id + "=" + current.version + "." + fid;
-    linkToSegment.textContent = "Segment link";
-    panel.open(info, trigger, reset);
-    legend.textContent = plugin.name;
     heading.textContent = title;
     details.textContent = detail;
-    details.after(linkToSegment);
-    citation.remove();
-    if (reference && reference.url.startsWith("https://")) {
-      citation.href = reference.url;
-      citation.textContent = reference.label;
-      linkToSegment.before(citation);
-    }
+    if (reference?.url.startsWith("https://"))
+      refs.append(link(reference.label, reference.url));
+    refs.append(share);
     controls.hidden = true;
     selected = feature.id;
     highlight();
   }
+  const click = map.on("click", (event) => {
+    if (
+      surface.querySelector(".workspace-panel .map-sketch") ||
+      !map.getLayer(id) ||
+      !opacity.valueAsNumber
+    )
+      return;
+    const { x, y } = event.point;
+    const [hit] = map.queryRenderedFeatures(
+      [
+        [x - 5, y - 5],
+        [x + 5, y + 5],
+      ],
+      { layers: ids },
+    );
+    if (hit) inspect(hit.id, event.lngLat);
+  });
   const style = map.on("style.load", () => {
     before();
-    if (current) render(current);
-    refresh();
+    if (current) draw();
+    void refresh();
   });
   function apply(settings: Record<string, unknown>) {
-    restore(settings);
+    const {
+      visible: show,
+      order: position,
+      opacity: value,
+      groups: stored,
+    } = settings;
+    if (typeof show === "boolean") visible.checked = show;
+    if (position === "above" || position === "below") order.value = position;
+    if (typeof value === "number" && value >= 0 && value <= 100)
+      opacity.valueAsNumber = value;
+    if (stored && typeof stored === "object")
+      for (const [k, v] of Object.entries(stored))
+        if (typeof v === "boolean") choices.set(k, v);
+    changeOpacity();
     if (!visible.checked) {
       request?.abort();
       render(null);
-    } else if (map.getStyle()?.layers?.length) {
-      if (map.getLayer(id)) {
-        map.setPaintProperty(id, "line-opacity", opacity.valueAsNumber / 100);
-        map.moveLayer(id, before());
-      }
-      refresh();
+    }
+    if (map.getStyle()?.layers?.length) {
+      reorder();
+      void refresh();
     }
   }
   const stop = preferences.onRestore(apply);
   const timer = setInterval(refresh, 60000);
-
   const move = map.on("moveend", refresh);
   apply(preferences.read());
   return () => {
     stop();
+    map.getContainer().removeEventListener("sketch-preview", sketch);
     click.unsubscribe();
     move.unsubscribe();
     style.unsubscribe();
     if (info.isConnected) panel.close();
     credit.remove();
+    summary.remove();
     trigger.remove();
-    if (map.getLayer(id)) map.removeLayer(id);
-    if (map.getSource(id)) map.removeSource(id);
+    clear();
     clearInterval(timer);
     request?.abort();
+    lookup?.abort();
+    catalogue();
   };
 }

@@ -1,3 +1,6 @@
+import { nationalMap } from "../public-map";
+import { placeSearch } from "./search";
+import type { Place } from "./landmarks";
 import { mountPoints } from "./points";
 import type { MapContribution } from "./contract";
 import { mountTool } from "./tool";
@@ -14,15 +17,13 @@ export const mapping: WorkspacePlugin<MapContribution> = {
   name: "Mapping",
   destination: "Map",
   version: "0.1.0",
-  mount(surface, { locate, panel, subscribe, preferences, saved }) {
-    surface.className = "mapping";
+  mount(
+    surface,
+    { locate, panel, subscribe, preferences, saved, toolbar, menu },
+  ) {
+    surface.className = nationalMap() ? "mapping national" : "mapping";
     surface.innerHTML = `
       <div class="map"></div>
-      <div class="brand">
-        <svg viewBox="0 0 36 32" width="36" height="32" fill="none" aria-hidden="true">
-          <path d="M3 28 15 6Q18 1 21 6L32 26Q33 28 30 28H17Q13 28 15 24L19 17" stroke="#bbf889" stroke-width="5" stroke-linecap="round"/>
-        </svg>AlwaysPCN
-      </div>
       <label class="styles">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
           <path d="m2 8 10-5 10 5-10 5Z M2 12l10 5 10-5 M2 16l10 5 10-5"/>
@@ -54,16 +55,28 @@ export const mapping: WorkspacePlugin<MapContribution> = {
       <div role="alert"></div>
       <div class="credit"><span><a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">© OpenMapTiles</a> · </span>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></div>`;
     setWorkerUrl(new URL("./tiles.worker.js", document.baseURI).href);
-    const map = new Map({
-      container: surface.querySelector<HTMLElement>(".map")!,
-      center: [103.833, 1.336],
-      zoom: 11,
-      maxZoom: 18,
-      attributionControl: false,
-      style: streets(),
-    });
+    let map: Map;
+    try {
+      map = new Map({
+        container: surface.querySelector<HTMLElement>(".map")!,
+        center: [103.833, 1.336],
+        zoom: 11,
+        maxZoom: 18,
+        attributionControl: false,
+        style: streets(),
+      });
+    } catch {
+      surface.innerHTML = `<section class="map-unavailable" role="alert">
+        <h1>Map unavailable</h1>
+        <p>Enable hardware acceleration or open this map in a browser with WebGL 2.</p>
+        <button>Reload map</button>
+      </section>`;
+      surface.querySelector("button")!.onclick = () => location.reload();
+      return () => surface.replaceChildren();
+    }
     const alert = surface.querySelector<HTMLElement>("[role=alert]")!;
     const styles = surface.querySelector<HTMLSelectElement>("select")!;
+    if (nationalMap()) menu.append(styles.parentElement!);
     const credit = surface.querySelector<HTMLElement>(".credit span")!;
     const footer = surface.querySelector(".credit")!;
     const size = new ResizeObserver(() => {
@@ -112,6 +125,8 @@ export const mapping: WorkspacePlugin<MapContribution> = {
     function reflectView() {
       const bearing = map.getBearing();
       north.querySelector("svg")!.style.transform = `rotate(${-bearing}deg)`;
+      north.hidden =
+        nationalMap() && Math.abs(bearing) < 0.1 && map.getPitch() < 0.1;
       north.ariaLabel = `Reset north (${Math.round(bearing)}°)`;
       plus.disabled = map.getZoom() >= map.getMaxZoom();
       minus.disabled = map.getZoom() <= map.getMinZoom();
@@ -137,6 +152,7 @@ export const mapping: WorkspacePlugin<MapContribution> = {
           className: "position",
           element: document.createElement("div"),
         });
+        pin.getElement().role = "img";
         pin.getElement().setAttribute("aria-label", "Your location");
         pin.setLngLat(center).addTo(map);
         map.jumpTo({ center, zoom: 15 });
@@ -150,13 +166,37 @@ export const mapping: WorkspacePlugin<MapContribution> = {
         button.disabled = false;
       }
     };
-    const register = mountPlaces(surface, map, panel, saved);
+    const catalogs = new globalThis.Map<string, Place[]>();
+    let lookup = placeSearch([], !nationalMap());
+    const search = (text: string) => lookup(text);
+    const register = mountPlaces(
+      nationalMap() ? toolbar : surface,
+      map,
+      panel,
+      saved,
+      search,
+    );
     const cleanup = subscribe((plugin, trigger, settings) =>
       "open" in plugin
-        ? mountTool(trigger, map, panel, plugin, register)
+        ? mountTool(trigger, map, panel, plugin, register, search)
         : "snapshot" in plugin
           ? mountPoints(surface, map, panel, plugin, trigger, settings)
-          : mountLines(surface, map, panel, plugin, trigger, settings),
+          : mountLines(
+              surface,
+              map,
+              panel,
+              plugin,
+              trigger,
+              settings,
+              (places) => {
+                if (places) catalogs.set(plugin.id, places);
+                else catalogs.delete(plugin.id);
+                lookup = placeSearch(
+                  [...catalogs.values()].flat(),
+                  !nationalMap(),
+                );
+              },
+            ),
     );
     return () => {
       active = false;

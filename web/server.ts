@@ -1,3 +1,4 @@
+import "./defaults";
 import { availability, pluginSettings } from "./availability";
 import { admin } from "./admin";
 import { authPool, sessions } from "./sessions";
@@ -12,7 +13,14 @@ const build = await Bun.build({
   entrypoints: ["guest.ts", ...new Bun.Glob("*/*.worker.ts").scanSync(".")],
   naming: "[name].[ext]",
   minify: true,
-  env: "ALWAYSPCN_PUBLIC_*",
+  define: {
+    "process.env.ALWAYSPCN_PUBLIC_GRAPH": JSON.stringify(
+      process.env.ALWAYSPCN_PUBLIC_GRAPH ?? "",
+    ),
+    "process.env.ALWAYSPCN_PUBLIC_AREA": JSON.stringify(
+      process.env.ALWAYSPCN_PUBLIC_AREA ?? "",
+    ),
+  },
 });
 if (!build.success) throw new AggregateError(build.logs);
 const files = new Map<string, Blob>();

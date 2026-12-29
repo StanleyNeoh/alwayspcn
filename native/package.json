@@ -4,6 +4,7 @@
   "main": "expo/AppEntry",
   "version": "0.1.0",
   "dependencies": {
+    "@expo/vector-icons": "15.1.1",
     "@maplibre/maplibre-react-native": "^10.4.0",
     "@react-native-community/slider": "5.0.1",
     "@react-native-google-signin/google-signin": "^16.0.0",

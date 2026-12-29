@@ -16,5 +16,40 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - run: bun install --frozen-lockfile
       - run: bunx tsc
+      - run: bun test
       - run: uvx --from playwright==1.66.0 playwright install --with-deps chromium --only-shell
       - run: uv run mapping/browser.py
+      - run: uv run routing/browser.py
+  network:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: >-
+          uv run --python 3.12 --with pytest --with 'psycopg[binary]'
+          --with osmium==4.4.0 --with scipy==1.16.3 --with shapely==2.2.0
+          --with requests==2.34.2 --with defusedxml==0.7.1
+          python -m pytest -q pipelines/test_network.py
+  native:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+        working-directory: web
+      - run: bun install --frozen-lockfile
+      - run: bunx tsc
+      - run: bun test
+      - run: bunx expo export --platform all
+        env:
+          EXPO_PUBLIC_API_URL: https://example.org/alwayspcn/
+          EXPO_PUBLIC_AREA: singapore
+          EXPO_PUBLIC_GRAPH: current

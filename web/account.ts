@@ -22,6 +22,7 @@ trigger.ariaLabel = "Account";
 trigger.title = "Account";
 trigger.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/></svg>`;
 document.body.append(trigger, dialog);
+export { trigger as accountTrigger };
 let user: Account | null = null;
 let configured = false;
 const changes = new BroadcastChannel("alwayspcn-session");

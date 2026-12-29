@@ -1,5 +1,6 @@
 import { routeRejection } from "./unreachable";
-import { connectedVersion } from "./variant";
+import { connectedVersion, singaporePlanner } from "./variant";
+import { onDevice } from "./device";
 import { load, type Read } from "./load";
 import { alternatives, type Request } from "./solve";
 import type { Graph } from "./graph";
@@ -34,7 +35,7 @@ export function dismiss() {
     localStorage.removeItem(marker);
   } catch {}
 }
-type Calculation = {
+export type Calculation = {
   routes: ReturnType<typeof alternatives>;
   cached: boolean;
   pinned?: Graph;
@@ -54,6 +55,12 @@ export async function execute(
       localStorage.setItem(marker, token);
     } catch {}
     try {
+      if (
+        singaporePlanner() &&
+        typeof Worker !== "undefined" &&
+        typeof document !== "undefined"
+      )
+        return await onDevice(read, input, signal, progress);
       const { graph, cached } = await load(read, signal, progress);
       signal.throwIfAborted();
       return {
@@ -86,7 +93,11 @@ export async function execute(
       "Server unavailable. Reconnect and retry or turn off server calculation.",
     );
   const expected = connectedVersion();
-  if (expected && result.graph.version !== expected)
+  if (
+    expected === "current"
+      ? result.graph.source.id !== "singapore"
+      : expected && result.graph.version !== expected
+  )
     throw Error("Trial graph changed. Reload and try again.");
   return { graph: result.graph, cached: result.cached, routes: result.routes };
 }

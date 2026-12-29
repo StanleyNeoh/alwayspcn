@@ -2,7 +2,10 @@ import { expect, test } from "bun:test";
 import { decodeGraph } from "./graph";
 
 const singapore = process.env.ALWAYSPCN_PUBLIC_AREA === "singapore";
-const version = process.env.ALWAYSPCN_PUBLIC_GRAPH;
+const current = process.env.ALWAYSPCN_PUBLIC_GRAPH === "current";
+const version = current
+  ? (await import("../publication")).publication().sources.osm.graph?.version
+  : process.env.ALWAYSPCN_PUBLIC_GRAPH;
 test.skipIf(!singapore)(
   "national publication transfers compressed, revalidates the pinned version and offers the complete attributed download",
   async () => {
@@ -34,9 +37,15 @@ test.skipIf(!singapore)(
   "revalidate the public download without sending points, discard it when withdrawn",
   async () => {
     const { load } = await import("./load");
-    const raw = await Bun.file(
-      process.env.APCN_GRAPH_DIRECTORY + "/" + version + ".json",
-    ).text();
+    const raw = current
+      ? await (
+          await (
+            await import("./handler")
+          ).graphHandler.get(new URLSearchParams({ version: version! }))
+        ).text()
+      : await Bun.file(
+          process.env.APCN_GRAPH_DIRECTORY + "/" + version + ".json",
+        ).text();
     const signal = new AbortController().signal;
     const calls: string[] = [];
     const read = async (query: URLSearchParams) => {

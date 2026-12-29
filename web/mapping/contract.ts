@@ -1,4 +1,28 @@
+import type { Place } from "./landmarks";
+import type { LocalSearch } from "./search";
 import type { FeatureCollection, LineString, MultiLineString } from "geojson";
+export interface LayerSource {
+  id: string;
+  attribution: string;
+  sourceUrl: string;
+  accessed: string;
+  modified?: string;
+  checked: string;
+  licence: string;
+  licenceUrl: string;
+  freshness: "fresh" | "stale" | "expired";
+  counts: Record<string, number>;
+  download?: { label: string; url: string };
+}
+export interface Key {
+  id: string;
+  visible: boolean;
+  color: string;
+  label: string;
+  section?: string;
+  dashed?: boolean;
+  zoomIn?: boolean;
+}
 export interface Publication {
   version: string;
   data: FeatureCollection<LineString | MultiLineString>;
@@ -11,12 +35,13 @@ export interface Publication {
     label: string;
     options: { label: string; ids: string[]; detail: string }[];
   };
-  groups?: {
-    id: string;
-    visible: boolean;
-    color: string;
-    label: string;
-  }[];
+  groups?: Key[];
+  /** A portable release can have independent sources, dates and licences. */
+  sources?: LayerSource[];
+  notice?: string;
+  partial?: boolean;
+  places?(signal: AbortSignal): Promise<Place[]>;
+  reference?: { label: string; url: string };
   licence: string;
   licenceUrl: string;
   accessed: string;
@@ -26,7 +51,14 @@ export interface LinePlugin {
   id: string;
   name: string;
   color: string;
-  load(bounds: number[], signal: AbortSignal): Promise<Publication | null>;
+  // A filtered layer can return metadata with no geometries for [].
+  // Passing undefined requests all groups for a shared segment link.
+  initialGroups?: string[];
+  load(
+    bounds: number[],
+    signal: AbortSignal,
+    visible?: string[],
+  ): Promise<Publication | null>;
   describe(properties: Record<string, string | null>): {
     title: string;
     detail: string;
@@ -38,8 +70,13 @@ export type Point = [number, number];
 export interface Sketch {
   select(listener: (point: Point) => void): void;
   center(): Point;
+  search?: LocalSearch;
   /** Leave a slot empty to preserve numbering for incomplete sketches. */
-  draw(points: (Point | undefined)[], line?: Point[], highlights?: Point[][]): void;
+  draw(
+    points: (Point | undefined)[],
+    line?: Point[],
+    highlights?: Point[][],
+  ): void;
   fit(points: Point[]): void;
 }
 export interface MapTool {
@@ -47,7 +84,12 @@ export interface MapTool {
   name: string;
   /** A label makes the action available. Selecting it calls open with the point. */
   placeAction?(at: Point): string | undefined;
-  open(content: HTMLElement, sketch: Sketch, at?: Point): () => void;
+  open(
+    content: HTMLElement,
+    sketch: Sketch,
+    at?: Point,
+    name?: string,
+  ): () => void;
 }
 export type MapContribution = MapTool | LinePlugin | PointLayer;
 

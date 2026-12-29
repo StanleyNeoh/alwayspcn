@@ -4,7 +4,7 @@ import type { Request, Edge, project } from "./solve";
 type Point = Request["origin"];
 
 export function compactNetwork(
-  { xy, links }: NonNullable<Graph["compact"]>,
+  { xy, links, pathTypes }: NonNullable<Graph["compact"]>,
   mode: Request["mode"],
   inputs: Point[],
   nodes: Graph["nodes"],
@@ -66,6 +66,7 @@ export function compactNetwork(
   // Reserve two consecutive arcs per piece, even on a one-way link.
   // Flipping bit zero retrieves the tail without a second endpoint array.
   const capacity = links.length / 5 + inputs.length;
+  const classCount = pathTypes?.length ?? 1;
   const head = new Int32Array(count).fill(-1);
   const next = new Int32Array(capacity * 2);
   const to = new Int32Array(capacity * 2);
@@ -89,6 +90,8 @@ export function compactNetwork(
     length[pieces++] = links[i + 2] * fraction;
   }
   for (let i = 0; i < links.length; i += 5) {
+    if (links[i + 3] >>> 6 >= classCount)
+      throw Error("Missing path type. Refresh the network.");
     let a = links[i],
       t = 0;
     const splits = cuts.get(i);
@@ -155,7 +158,7 @@ export function compactNetwork(
       for (let arc = head[node]; arc !== -1; arc = next[arc]) {
         const v = to[arc],
           piece = arc >> 1;
-        const rate = rates[(links[record[piece] + 3] >> 4) & 3];
+        const rate = rates[links[record[piece] + 3] >>> 4];
         const cost =
           distance[node] + length[piece] * rate * (used[piece] ? factor : 1);
         if (cost >= distance[v]) continue;
@@ -184,7 +187,7 @@ export function compactNetwork(
       for (const arc of arcs) {
         const piece = arc >> 1;
         used[piece] = 1;
-        cost += length[piece] * rates[(links[record[piece] + 3] >> 4) & 3];
+        cost += length[piece] * rates[links[record[piece] + 3] >>> 4];
       }
       result.push({ path, cost });
     }

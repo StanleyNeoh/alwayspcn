@@ -211,10 +211,7 @@ test("a replacement layer gets no location or speech service", () => {
   const replacement = { ...layer, id: "replacement" };
   expect(authorizedServices(replacement, services)).toEqual({});
   expect(
-    authorizedServices(
-      catalog.find((p) => p.id === "routing")!,
-      services,
-    ),
+    authorizedServices(catalog.find((p) => p.id === "routing")!, services),
   ).toEqual(services);
 });
 
@@ -307,7 +304,8 @@ test("a graph expiring during revalidation cannot be reused", async () => {
   });
   const plan = routing(
     async (query) => {
-      if (!query.has("known")) return Response.json({ payload, version: "pinned" });
+      if (!query.has("known"))
+        return Response.json({ payload, version: "pinned" });
       setSystemTime(new Date("2099-01-01"));
       return new Response(null, { status: 204 });
     },
@@ -327,4 +325,74 @@ test("a graph expiring during revalidation cannot be reused", async () => {
   } finally {
     setSystemTime();
   }
+});
+
+import { defaultPenalties, pathTypes } from "../web/routing/penalties";
+import { directionsRequest } from "../web/routing/stops";
+import { alternatives } from "../web/routing/solve";
+
+test("native Singapore planning handles every road rate locally and rejects unclassified releases", async () => {
+  const compact = {
+    xy: [103.8, 1.31, 103.81, 1.31, 103.805, 1.312],
+    links: [0, 1, 1100, (2 << 6) | 15, 1, 0, 2, 640, 31, 2, 2, 1, 640, 31, 2],
+    pathTypes: [
+      "road_local",
+      "cycling_path",
+      "road_major",
+      "road_secondary",
+      "footpath",
+    ],
+  };
+  function release(id: string, classified = true) {
+    const payload = JSON.stringify({
+      schema: "routing.v1",
+      expires: "2099-01-01",
+      source: { id },
+      nodes: {},
+      edges: [],
+      attributes: { schema: "pcn.v1", pcn: null },
+      compact: classified ? compact : { ...compact, pathTypes: undefined },
+    });
+    return {
+      payload,
+      version: new Bun.CryptoHasher("sha256").update(payload).digest("hex"),
+    };
+  }
+  let active = release("singapore");
+  const plan = routing(
+    async (query, signal, body) => {
+      expect(body).toBeUndefined();
+      expect(
+        [...query.keys()].every((k) => k === "known" || k === "compress"),
+      ).toBeTrue();
+      return query.get("known") === active.version
+        ? new Response(null, { status: 204 })
+        : Response.json(active);
+    },
+    async (s) => new Bun.CryptoHasher("sha256").update(s).digest("hex"),
+    undefined,
+    undefined,
+    "current",
+  );
+  const signal = new AbortController().signal;
+  const graph = { ...JSON.parse(active.payload), version: active.version };
+  const trip = directionsRequest(
+    [
+      [103.8, 1.31],
+      [103.81, 1.31],
+    ],
+    "cycling",
+    defaultPenalties,
+  )!;
+  expect((await plan(trip, signal))[0].metres).toBe(1280);
+  for (const key of pathTypes) {
+    const input = { ...trip, penalties: { ...defaultPenalties, [key]: 5 } };
+    const result = await plan(input, signal);
+    expect(result).toEqual(alternatives(graph, input));
+    expect(result[0].metres).toBe(key === "pcn" ? 1100 : 1280);
+  }
+  active = release("singapore", false);
+  await expect(plan(trip, signal)).rejects.toThrow("version");
+  active = release("northeast-shared");
+  await expect(plan(trip, signal)).rejects.toThrow("version");
 });

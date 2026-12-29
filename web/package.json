@@ -2,11 +2,13 @@
   "name": "alwayspcn-web",
   "private": true,
   "scripts": {
-    "dev": "bun server.ts"
+    "dev": "bun server.ts",
+    "refresh": "uv run ../pipelines/sync.py"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.2",
     "better-auth": "^1.7.30",
+    "lucide": "0.577.0",
     "maplibre-gl": "^6.22.0",
     "pg": "^8.23.1"
   },

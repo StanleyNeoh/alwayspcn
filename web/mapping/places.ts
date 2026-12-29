@@ -1,3 +1,5 @@
+import { nationalMap } from "../public-map";
+import type { LocalSearch } from "./search";
 import type { Point } from "./contract";
 import type { Saved } from "../saved";
 import { mapLink as viewLink, restoreView } from "./view";
@@ -18,10 +20,11 @@ export function mountPlaces(
   map: Renderer,
   panel: Panel,
   saved: Saved,
+  search: LocalSearch,
 ) {
   type Action = {
     label(at: Point): string | undefined;
-    open(trigger: HTMLElement, at: Point): void;
+    open(trigger: HTMLElement, at: Point, name?: string): void;
   };
   const actions = new Set<Action>();
   let offer: ((action: Action) => void) | undefined;
@@ -39,16 +42,24 @@ export function mountPlaces(
     const content = document.createElement("div");
     content.className = "places";
     content.ariaLabel = "Places";
-    content.innerHTML = `<input type="search" autocomplete="off" aria-label="Search places" placeholder="Search Singapore" autofocus>
+    content.innerHTML = `<input type="search" autocomplete="off" aria-label="Search places" placeholder="Park, station, road or lat, lng" autofocus>
  <div class="providers"><select aria-label="Filter by source"><option>All sources</option><option>Local</option><option>Photon</option></select>
  <button class="remote">Search Photon</button></div>
  <section><h3>Photon</h3><p>Only send public landmark names to Photon. <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></p>
  <div class="results" aria-live="polite"></div></section>
- <section><h3>AlwaysPCN landmarks</h3><div class="results" aria-live="polite"></div></section>`;
-    content.append(mapLink);
-    const query = content.querySelector("input")!;
+ <section><h3>On this device</h3><div class="results" aria-live="polite"></div></section>`;
     const [external, local] = content.querySelectorAll("section");
-    const [online, results] = content.querySelectorAll(".results");
+    if (nationalMap()) {
+      content.classList.add("place-search");
+      const options = document.createElement("details");
+      options.innerHTML = "<summary>More search options</summary>";
+      const providers = content.querySelector(".providers")!;
+      options.append(providers, external, mapLink);
+      content.append(options);
+    } else content.append(mapLink);
+    const query = content.querySelector("input")!;
+    const online = external.querySelector(".results")!,
+      results = local.querySelector(".results")!;
     const provider = content.querySelector("select")!;
     const remote = content.querySelector<HTMLButtonElement>(".remote")!;
     let request: AbortController | undefined;
@@ -110,10 +121,13 @@ export function mountPlaces(
         content.querySelector("p")!.append(" · ", external.querySelector("a")!);
       else {
         const link = mapLink.cloneNode() as HTMLAnchorElement;
-        link.href = new URL(
-          "#place=" + encodeURIComponent(place.name),
-          location.href,
-        ).href;
+        link.href = landmarks.some((p) => p.name === place.name)
+          ? new URL("#place=" + encodeURIComponent(place.name), location.href)
+              .href
+          : new URL(
+              "#map=" + place.center[1] + "," + place.center[0] + ",15",
+              location.href,
+            ).href;
         link.textContent = "Place link";
         content.append(link);
       }
@@ -132,7 +146,7 @@ export function mountPlaces(
         button.textContent = label;
         button.onclick = () => {
           if (buttons.get(action) === button)
-            action.open(trigger, [...place.center]);
+            action.open(trigger, [...place.center], place.name);
         };
         buttons.set(action, button);
         options.append(button);
@@ -141,9 +155,10 @@ export function mountPlaces(
       const save = document.createElement("button");
       save.textContent = "Save place";
       save.onclick = () => saved.save("Place", place.name, place);
-      content.append(save);
+      if (!nationalMap()) content.append(save);
       heading.focus();
       pin = new Marker({ color: "#004e40" }).setLngLat(place.center).addTo(map);
+      pin.getElement().role = "img";
       pin.getElement().ariaLabel = "Selected place";
       map.jumpTo({ center: place.center, zoom: 15 });
     }
@@ -156,9 +171,7 @@ export function mountPlaces(
           "Enter a public landmark name without coordinates or a postcode.";
       remote.disabled = !query.value.trim() || restricted;
       results.replaceChildren();
-      for (const place of landmarks.filter((p) =>
-        p.name.toLowerCase().includes(query.value.trim().toLowerCase()),
-      )) {
+      for (const place of search(query.value)) {
         addResult(results, place);
       }
       if (!results.childElementCount)

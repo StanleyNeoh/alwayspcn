@@ -1,9 +1,11 @@
+import { classifiedNetwork, isPenalties } from "./penalties";
 import { MAX_STOPS } from "./stops";
 import { UnreachablePin } from "./unreachable";
 import { alternatives, type Request as RouteRequest } from "./solve";
 import { SQL } from "bun";
 import type { Handler } from "../handlers";
 import { decodeGraph } from "./graph";
+import { directory as networkDirectory, routingFile } from "../publication";
 
 const sql = process.env.PCN_DATABASE_URL
   ? new SQL(process.env.PCN_DATABASE_URL)
@@ -13,7 +15,7 @@ const connected = process.env.ALWAYSPCN_PUBLIC_GRAPH;
 const national = process.env.ALWAYSPCN_PUBLIC_AREA === "singapore";
 let current:
   | {
-      stamp: number;
+      stamp: number | string;
       raw: string;
       graph: Awaited<ReturnType<typeof decodeGraph>>;
       gzip?: Uint8Array<ArrayBuffer>;
@@ -21,6 +23,27 @@ let current:
   | undefined;
 
 async function publication(version = connected) {
+  if (connected === "current" && national) {
+    const file = routingFile(networkDirectory(), version);
+    if (
+      current?.stamp === file.key &&
+      current.graph.version === file.version &&
+      Date.parse(current.graph.expires) > Date.now()
+    )
+      return current;
+    const gzip = file.read();
+    const raw = new TextDecoder().decode(Bun.gunzipSync(gzip));
+    const graph = await decodeGraph(raw);
+    if (
+      graph.version !== file.version ||
+      !classifiedNetwork(graph) ||
+      graph.source.licence !== "ODbL 1.0"
+    )
+      throw Error("Mismatched Singapore graph");
+    const result = { stamp: file.key, gzip, raw, graph };
+    if (file.active) current = result;
+    return result;
+  }
   if (connected) {
     const directory = process.env.APCN_GRAPH_DIRECTORY;
     if (!directory || !version || !/^[a-f0-9]{64}$/.test(version))
@@ -77,7 +100,11 @@ export const graphHandler: Handler = {
           headers: { "Cache-Control": "no-store" },
         });
       const compressed =
-        national && !version && params.get("compress") === "gzip" && current;
+        national &&
+        !version &&
+        params.get("compress") === "gzip" &&
+        current?.graph.version === graph.version &&
+        current;
       if (compressed) compressed.gzip ??= Bun.gzipSync(raw);
       return new Response(compressed ? compressed.gzip : raw, {
         headers: {
@@ -117,6 +144,7 @@ export function routingHandler(loadGraph: typeof serverGraph) {
           waypoints = [],
           mode,
           weights = {},
+          penalties,
           tolerance = 0,
         } = input;
         if (
@@ -127,9 +155,12 @@ export function routingHandler(loadGraph: typeof serverGraph) {
               Array.isArray(p) && p.length === 2 && p.every(Number.isFinite),
           ) ||
           (mode !== "walking" && mode !== "cycling") ||
+          weights === null ||
           typeof weights !== "object" ||
           Array.isArray(weights) ||
           !Object.values(weights).every(Number.isFinite) ||
+          (penalties !== undefined &&
+            (!isPenalties(penalties) || Object.keys(weights).length > 0)) ||
           !Number.isFinite(tolerance) ||
           tolerance < 0 ||
           tolerance > 100
@@ -156,7 +187,10 @@ export function routingHandler(loadGraph: typeof serverGraph) {
         });
       } catch (error) {
         if (error instanceof UnreachablePin)
-          return Response.json({ unreachablePin: error.index }, { status: 422 });
+          return Response.json(
+            { unreachablePin: error.index },
+            { status: 422 },
+          );
         return new Response(null, { status: 422 });
       }
     },

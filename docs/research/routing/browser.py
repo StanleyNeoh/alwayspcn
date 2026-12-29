@@ -1,17 +1,19 @@
 # /// script
+# requires-python = ">=3.11"
 # dependencies = ["playwright==1.66.0"]
 # ///
-"""Run only against a local Singapore preview. Uses synthetic public map pins."""
+"""Compare local, cached and opt-in server results on a running Singapore map."""
 
 import sys
-from urllib.parse import urlsplit, parse_qs
-from playwright.sync_api import sync_playwright
+from urllib.parse import parse_qs, urlsplit
 
-base = sys.argv[1]
+from playwright.sync_api import expect, sync_playwright
+
+base = sys.argv[1].rstrip("/") + "/"
 assert urlsplit(base).hostname in {"127.0.0.1", "localhost"}
 with sync_playwright() as p:
-    browser = p.chromium.launch()
-    page = browser.new_page(viewport=dict(width=1280, height=850))
+    browser = p.chromium.launch(args=["--enable-unsafe-swiftshader"])
+    page = browser.new_page(viewport={"width": 1280, "height": 850})
     page.set_default_timeout(30000)
     network = []
     page.on(
@@ -25,35 +27,41 @@ with sync_playwright() as p:
         ),
     )
 
-    def plan():
-        page.goto(base + "#map=1.31,103.795,11")
-        page.get_by_role("button", name="Plan route", exact=True).click()
-        page.wait_for_timeout(700)
-        page.mouse.click(486, 348)
-        page.mouse.click(815, 505)
-        page.get_by_label("Travel mode").select_option("cycling")
-        page.get_by_label("Prefer riding").check()
-        page.get_by_role("button", name="Prefer PCN", exact=True).click()
+    def click(label):
+        page.get_by_role("button", name=label, exact=True).click()
 
-    def run():
-        dialog = page.get_by_role("dialog")
-        page.get_by_role("button", name="Calculate route", exact=True).click()
-        dialog.get_by_text("Download graph").wait_for()
-        result = dialog.inner_text().split("Route 1 · ")[1].split("Highlight PCN")[0]
-        print(result, flush=True)
-        return result
+    def plan():
+        page.goto(base)
+        click("Plan route")
+        for label, place in [("From", "Gardens by the Bay"), ("To", "East Coast Park")]:
+            field = page.get_by_role("combobox", name=label, exact=True)
+            field.fill(place)
+            field.press("Enter")
+
+    def results():
+        choices = page.locator(".comparison")
+        choices.wait_for()
+        page.get_by_text("Route details", exact=True).click()
+        download = page.get_by_role("link", name="Download graph")
+        expect(download).to_be_visible()
+        return choices.inner_text(), download.get_attribute("href")
 
     plan()
-    reference = run()
+    reference = results()
     page.goto("about:blank")
     page.route("**/api/graph*", lambda route: route.abort())
     plan()
-    assert run() == reference
-    page.get_by_text("Cached graph ", exact=False).wait_for()
+    assert results() == reference
+    expect(page.get_by_text("Offline data.", exact=False)).to_be_visible()
     page.unroute("**/api/graph*")
+    click("Route settings")
+    page.get_by_text("Calculation", exact=True).click()
     page.get_by_label("Calculate on server").check()
-    assert run() == reference
-    print(network)
+    click("Done")
+    assert [(m, s) for m, s, q in network] == [("GET", 200)]
+    click("Calculate on server")
+    assert results() == reference
     assert [(m, s) for m, s, q in network] == [("GET", 200), ("POST", 200)]
     assert network[0][2] == dict(compress=["gzip"])
+    print("Device, cached and opt-in server results agree.", reference, network)
     browser.close()

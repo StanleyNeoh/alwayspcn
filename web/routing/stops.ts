@@ -1,10 +1,41 @@
+import type { Penalties } from "./penalties";
+import type { Mode } from "./graph";
+import type { Request } from "./solve";
 import type { Point } from "../mapping/contract";
 
 export const MAX_STOPS = 34;
-export const pickTip =
-  "Tap the map to set your start and end. Select a stop to move it.";
-export const snapTip =
-  "Planning only. Stops can move up to 250 m to a mapped path. Check access to each path yourself.";
+
+export function directionsRequest(
+  points: (Point | undefined)[],
+  mode: Mode,
+  penalties: Penalties,
+  tolerance = 20,
+): Request | undefined {
+  if (
+    points.length < 2 ||
+    points.length > MAX_STOPS ||
+    !points.every((point): point is Point => !!point)
+  )
+    return;
+  return {
+    mode,
+    origin: points[0],
+    destination: points[points.length - 1],
+    waypoints: points.slice(1, -1),
+    penalties: { ...penalties },
+    tolerance,
+  };
+}
+
+export function distanceLabel(metres: number) {
+  return metres >= 1000
+    ? (metres / 1000).toFixed(1) + " km"
+    : Math.round(metres) + " m";
+}
+
+export function fieldName(i: number, last: number) {
+  return i === 0 ? "From" : i === last ? "To" : "Via " + i;
+}
 
 export function stopName(i: number, last: number) {
   return i === 0 ? "Start" : i === last ? "End" : "Waypoint " + i;
@@ -22,7 +53,7 @@ export function snappedStops(points: Point[], stops: Point[]) {
       (stop[1] - lat) * 110574,
     );
     return (
-      stopName(i, stops.length - 1) +
+      fieldName(i, stops.length - 1) +
       " · " +
       coordinates(stop) +
       " · " +

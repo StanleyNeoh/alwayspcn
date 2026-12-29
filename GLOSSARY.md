@@ -74,6 +74,10 @@ _Avoid_: Routing profile
 A preset of preference slider weights used to rank routes eligible for a **Travel Mode**.
 _Avoid_: Travel mode, hard exclusions
 
+**Road Penalty**:
+A positive distance multiplier used in Singapore planning. Exactly one applies to each eligible section. A cycling dismount uses the footpath multiplier. Otherwise connector evidence takes precedence over the underlying road type.
+_Avoid_: Access permission, travel time
+
 **Route Score**:
 The cost of a complete candidate route under the selected preferences. Lower scores are better.
 _Avoid_: Distance, travel time

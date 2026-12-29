@@ -16,31 +16,15 @@
     position: absolute;
     inset: 0;
   }
-  .brand,
   .tools,
   .credit {
     position: absolute;
   }
-  .brand,
   .north,
   .zoom {
     border-radius: 18px;
     box-shadow: var(--lift);
     background: white;
-  }
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    color: white;
-    background: var(--forest);
-    top: calc(var(--edge) + env(safe-area-inset-top));
-    left: calc(var(--edge) + env(safe-area-inset-left));
-    padding: 12px 20px 12px 15px;
-    font-weight: 800;
-    font-size: 22px;
-    letter-spacing: -0.055em;
-    pointer-events: none;
   }
   .styles {
     position: absolute;
@@ -162,16 +146,6 @@
       calc(var(--edge) + env(safe-area-inset-left));
   }
   @media (max-width: 520px) {
-    .brand {
-      font-size: 19px;
-      padding: 8px 15px 8px 11px;
-      gap: 7px;
-    }
-    .brand svg {
-      width: 30px;
-    }
-  }
-  @media (max-width: 520px) {
     .credit {
       font-size: 10px;
     }
@@ -183,10 +157,6 @@
     }
   }
   @media (max-width: 370px) {
-    .brand {
-      font-size: 16px;
-      padding: 8px;
-    }
     .styles svg {
       display: none;
     }
@@ -235,7 +205,7 @@
     border-radius: 50%;
     box-shadow: 0 0 0 12px #0072e530;
   }
-  :is([role="status"], [role="alert"]):not(:empty) {
+  > :is([role="status"], [role="alert"]):not(:empty) {
     position: absolute;
     bottom: calc(128px + env(safe-area-inset-bottom));
     left: var(--edge);
@@ -247,7 +217,7 @@
     font-weight: 600;
     box-shadow: var(--lift);
   }
-  [role="alert"]:not(:empty) {
+  > [role="alert"]:not(:empty) {
     @media (max-width: 720px) {
       top: calc(var(--edge) + env(safe-area-inset-top) + 122px);
     }
@@ -289,7 +259,7 @@
   }
   .line-trigger::before,
   .line-key::before,
-  .places strong::before {
+  .places > strong::before {
     content: "";
     display: inline-block;
     width: 24px;
@@ -299,7 +269,7 @@
     border-radius: 8px;
     vertical-align: middle;
   }
-  .places strong:not([hidden]) {
+  .places > strong:not([hidden]) {
     display: flex;
     align-items: center;
     min-height: 44px;
@@ -428,6 +398,38 @@
   height: 25px;
   box-shadow: 0 1px 4px #122a444d;
   cursor: pointer;
-  font: bold 12px Manrope, sans-serif;
+  font:
+    bold 12px Manrope,
+    sans-serif;
   color: white;
+}
+
+.mapping:not(.national) .map-tool svg {
+  display: none;
+}
+
+.mapping:has(.map-unavailable) {
+  .workspace-toolbar {
+    display: none;
+  }
+  > .map-unavailable[role="alert"]:not(:empty) {
+    position: static;
+    max-width: 360px;
+    padding: 24px;
+    margin: 12vh auto;
+    box-shadow: none;
+  }
+  .map-unavailable h1 {
+    font-size: 22px;
+  }
+  .map-unavailable button {
+    padding: 0 16px;
+    min-height: 44px;
+    cursor: pointer;
+    background: var(--forest);
+    border: 0;
+    border-radius: 18px;
+    color: white;
+    font: inherit;
+  }
 }

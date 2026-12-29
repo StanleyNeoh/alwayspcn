@@ -1,3 +1,4 @@
+import { rateTable, type Penalties } from "./penalties";
 import { legMessage } from "./unreachable";
 import { compactNetwork } from "./compact";
 import type { Graph, Mode } from "./graph";
@@ -8,6 +9,7 @@ type Point = [number, number];
 export interface Request {
   mode: Mode;
   weights?: Weights;
+  penalties?: Penalties;
   tolerance?: number;
   origin: Point;
   waypoints?: Point[];
@@ -108,9 +110,12 @@ export function alternatives(
     waypoints = [],
     destination,
     weights = {},
+    penalties,
     tolerance = 0,
   }: Request,
 ) {
+  if (penalties && (!graph.compact || Object.keys(weights).length))
+    throw Error("Road penalties require a compatible network.");
   const nodes = { ...graph.nodes };
   const edges = graph.edges
     .filter((e) => e.modes.includes(mode))
@@ -234,7 +239,13 @@ export function alternatives(
         ? Math.max(0, Math.min(1, -weights.dismount))
         : 0;
     const pushing = 1 + strength * (250 / 80 - 1);
-    const allRates = [...rates, ...rates.map((rate) => rate * pushing)];
+    const legacyRates = [...rates, ...rates.map((rate) => rate * pushing)];
+    const kinds = graph.compact!.pathTypes;
+    const allRates = penalties
+      ? rateTable(kinds, mode, penalties)
+      : kinds
+        ? kinds.flatMap(() => legacyRates)
+        : legacyRates;
     for (const { path, cost } of compact.candidates(allRates)) {
       if (cost > limit || routes.length === 3) break;
       consider(path, cost);

@@ -1,6 +1,6 @@
 import { coverage } from "./coverage";
-import { MAX_STOPS, pickTip, snapTip, stopName, coordinates, snappedStops } from "./stops";
-import { connectedVersion, singaporePlanner } from "./variant";
+import { MAX_STOPS, stopName, coordinates } from "./stops";
+import { connectedVersion } from "./variant";
 import { connectedExamples, trialTip, trialInfo } from "./connected";
 import type { Trip } from "./restore";
 import type { Saved } from "../saved";
@@ -23,7 +23,6 @@ export function planner(
   services: import("../shell").BrowserServices = {},
 ) {
   const connected = connectedVersion();
-  const singapore = singaporePlanner();
   content.classList.add("planner");
   content.innerHTML = `
     <h2>Plan route</h2>
@@ -43,7 +42,6 @@ export function planner(
     <div class="route-options edits">
       <button>Add waypoint</button>
       <button>Use map centre</button>
-      ${singapore ? "<button>Swap</button><button>Clear</button>" : ""}
     </div>
     <div class="preferences"></div>
     <label>Score tolerance
@@ -56,8 +54,7 @@ export function planner(
     <button class="calculate">Calculate route</button>
     <button hidden>Cancel calculation</button>
     <div aria-live="polite"></div>`;
-  const [example, add, center, swap, clear] =
-    content.querySelectorAll("button");
+  const [example, add, center] = content.querySelectorAll("button");
   const [calculate, cancel] =
     content.querySelectorAll<HTMLButtonElement>(":scope > button");
   const mode = content.querySelector("select")!;
@@ -155,7 +152,6 @@ export function planner(
     cancel.hidden = recovery.hidden;
     result.replaceChildren();
     add.disabled = !points[0] || points.length >= MAX_STOPS;
-    if (singapore) swap.disabled = !points[0] || !points.at(-1);
     saveRoute.disabled = !points[0] || !points.at(-1);
     calculate.disabled = !points[0] || !points.at(-1);
     map.draw(points);
@@ -173,7 +169,6 @@ export function planner(
   preferences(content.querySelector(".preferences")!, weights, reset);
   function routeWeights() {
     const current = { ...weights };
-    if (singapore && mode.value === "walking") delete current.dismount;
     return current;
   }
   const saveProfile = document.createElement("button");
@@ -191,78 +186,25 @@ export function planner(
     '[aria-label="Trial section"]',
   )!;
   const tip = content.querySelector<HTMLElement>(".trial-tip")!;
-  if (singapore) {
-    example.remove();
-    section.remove();
-    tip.textContent = snapTip;
-    const intro = content.querySelector("p")!;
-    intro.textContent = pickTip;
-    content.classList.add("singapore");
-    const actions = mode.parentElement!;
-    calculate.classList.add("primary");
-    actions.append(calculate);
-    const presets = content.querySelector(".preferences .route-options")!;
-    intro.after(
-      endpoints, actions, recovery, cancel, result, presets,
-      content.querySelector(".edits")!, tip,
-    );
-    if (saved) tip.after(saveRoute);
-    const advanced = document.createElement("details");
-    advanced.innerHTML = "<summary>Adjust route preferences</summary>";
-    advanced.append(
-      content.querySelector(".preferences")!,
-      tolerance.parentElement!,
-    );
-    const serverLabel = server.parentElement!;
-    serverLabel.className = "check";
-    serverLabel.before(advanced);
-    const riding = document.createElement("div");
-    riding.innerHTML = `
-      <label class="check"><input type="checkbox" aria-describedby="ride-tip"> Prefer riding</label>
-      <small id="ride-tip">Favour paths where you can ride over sections where you must walk your bike.</small>`;
-    presets.after(riding);
-    const prefer = riding.querySelector("input")!;
-    prefer.checked = weights.dismount < 0;
-    function syncRiding() {
-      riding.hidden = mode.value !== "cycling";
-      if (!riding.hidden) weights.dismount = prefer.checked ? -1 : 0;
-    }
-    syncRiding();
-    mode.onchange = prefer.onchange = () => {
-      syncRiding();
-      reset();
-    };
-    mode.removeAttribute("autofocus");
-    swap.onclick = () => {
-      points.reverse();
-      render(0);
-    };
-    clear.onclick = () => {
-      points.splice(0, points.length, undefined, undefined);
-      render(0, true);
-    };
-  } else {
-    const examples = connectedExamples(connected);
-    for (const item of examples) section.add(new Option(item.name));
-    if (connected)
-      content.querySelector("p")!.textContent = trialInfo(connected);
-    const selectExample = () => {
-      example.textContent = "Use " + section.value + " example";
-      tip.textContent = connected
-        ? trialTip
-        : section.value === "Serangoon fork"
-          ? "Set score tolerance to 50% to compare both paths with Neutral and Prefer PCN."
-          : "Choose a section or pick two points on one path.";
-    };
-    section.onchange = selectExample;
-    selectExample();
-    example.onclick = () => {
-      const sample = examples[section.selectedIndex].points;
-      points.splice(0, points.length, ...sample);
-      render(0);
-      map.fit(sample);
-    };
-  }
+  const examples = connectedExamples(connected);
+  for (const item of examples) section.add(new Option(item.name));
+  if (connected) content.querySelector("p")!.textContent = trialInfo(connected);
+  const selectExample = () => {
+    example.textContent = "Use " + section.value + " example";
+    tip.textContent = connected
+      ? trialTip
+      : section.value === "Serangoon fork"
+        ? "Set score tolerance to 50% to compare both paths with Neutral and Prefer PCN."
+        : "Choose a section or pick two points on one path.";
+  };
+  section.onchange = selectExample;
+  selectExample();
+  example.onclick = () => {
+    const sample = examples[section.selectedIndex].points;
+    points.splice(0, points.length, ...sample);
+    render(0);
+    map.fit(sample);
+  };
   map.select(pick);
   saveRoute.onclick = () =>
     saved.save("Route", "My route", {
@@ -277,7 +219,6 @@ export function planner(
     map.fit(initial.points);
   }
   render(0);
-  if (singapore) endpoints.querySelector("button")!.autofocus = true;
   calculate.onclick = async () => {
     const origin = points[0],
       destination = points.at(-1);
@@ -331,9 +272,7 @@ export function planner(
         source.accessed,
       );
       const planningOnly =
-        singapore ||
-        source.id === "singapore" ||
-        source.id === "northeast-shared";
+        source.id === "singapore" || source.id === "northeast-shared";
       if (planningOnly) {
         const download = document.createElement("a");
         download.href = "./api/graph?version=" + graph.version;
@@ -400,16 +339,6 @@ export function planner(
           : "Automatic rerouting sends your current location and remaining stops to the server while enabled.";
         selected.replaceChildren(
           ...(planningOnly ? [] : [start, privacy]),
-          ...(singapore
-            ? snappedStops(
-                [request.origin, ...waypoints, request.destination],
-                markers,
-              ).map((line) => {
-                const row = document.createElement("small");
-                row.textContent = line;
-                return row;
-              })
-            : []),
           explain(route, map, markers, request.mode === "cycling"),
         );
         map.draw(markers, route.geometry);
@@ -423,7 +352,7 @@ export function planner(
         );
       result.replaceChildren(comparison, selected, details, version);
       select(0);
-      result.scrollIntoView({ block: singapore ? "start" : "nearest" });
+      result.scrollIntoView({ block: "nearest" });
     } catch (error) {
       show(
         error instanceof Error

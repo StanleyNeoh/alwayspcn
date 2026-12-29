@@ -60,6 +60,7 @@ export async function locate() {
 
 export const services = {
   location: {
+    locate,
     watch,
     getForegroundPermissionsAsync: Location.getForegroundPermissionsAsync,
     getBackgroundPermissionsAsync: Location.getBackgroundPermissionsAsync,

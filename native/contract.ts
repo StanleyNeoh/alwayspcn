@@ -7,7 +7,7 @@ import type {
 } from "../web/mapping/contract";
 import type { JSX } from "react";
 export type Tool = Pick<MapTool, "placeAction" | "name"> & {
-  Panel: (props: { map: Sketch; at?: Point }) => JSX.Element;
+  Panel: (props: { map: Sketch; at?: Point; name?: string }) => JSX.Element;
 };
 export type Contribution = Tool | LinePlugin | PointLayer;
 export function placeActions(

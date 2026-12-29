@@ -1,3 +1,4 @@
+import { singapore } from "./config";
 import { useEffect, useMemo, useState, useRef } from "react";
 import {
   Alert,
@@ -15,7 +16,7 @@ import { defaults, type Choices } from "../web/workspace";
 import type { SavedItem } from "../web/saved";
 import { destinations, type Build } from "./platform";
 import { services, api, login, logout, restore, locate, site } from "./device";
-import { Action, Row, Sheet } from "./ui";
+import { Action, Row, Sheet, IconButton } from "./ui";
 
 export function Shell<T>({
   build: { workspace, plugins },
@@ -224,11 +225,28 @@ export function Shell<T>({
           open={open}
           locate={host.permissions.includes("location") ? locate : undefined}
         />
-        <View style={{ position: "absolute", right: 8, top: 8 }}>
-          <Action run={() => open("Account")}>
-            {account ? "Account" : "Sign in"}
-          </Action>
-        </View>
+        {singapore && !panel && (
+          <View
+            style={{ position: "absolute", left: 18, top: 18, elevation: 7 }}
+          >
+            <IconButton label="Menu" name="menu" run={() => open("Menu")} />
+          </View>
+        )}
+        {singapore && panel === "Menu" && (
+          <Sheet close={close}>
+            <Action run={() => open("Account")}>
+              {account ? "Account" : "Sign in"}
+            </Action>
+            <Action run={() => open("Plugins")}>Plugins</Action>
+          </Sheet>
+        )}
+        {!singapore && (
+          <View style={{ position: "absolute", right: 8, top: 8 }}>
+            <Action run={() => open("Account")}>
+              {account ? "Account" : "Sign in"}
+            </Action>
+          </View>
+        )}
         {panel === "Account" && (
           <Sheet close={close}>
             {account ? (
@@ -259,7 +277,7 @@ export function Shell<T>({
             <Text>Location is requested only when you tap Locate.</Text>
           </Sheet>
         )}
-        {panel === "Saved" && (
+        {!singapore && panel === "Saved" && (
           <Sheet close={close}>
             {!account ? (
               <Action run={() => open("Account")}>
@@ -296,9 +314,7 @@ export function Shell<T>({
               .filter((p) => plugins.some((item) => item.id === p.id))
               .map((p) => (
                 <View key={p.id}>
-                  <Text>
-                    {p.name} · {p.audience} · extends {p.extends.join(", ")}
-                  </Text>
+                  <Text>{p.name}</Text>
                   <Row>
                     {active.includes(p.id) && (
                       <Action run={() => open(p.id)}>Open {p.name}</Action>
@@ -343,7 +359,7 @@ export function Shell<T>({
                         {active.includes(p.id) ? "Disable" : "Enable"}
                       </Action>
                     )}
-                    {active.includes(p.id) && (
+                    {!singapore && active.includes(p.id) && (
                       <Action
                         run={() =>
                           void change({
@@ -368,24 +384,26 @@ export function Shell<T>({
         )}
       </View>
       {workspace.Footer && <workspace.Footer />}
-      <View
-        style={{
-          flexDirection: "row",
-          justifyContent: "space-around",
-          paddingVertical: 6,
-        }}
-      >
-        {[
-          "",
-          "Plugins",
-          "Saved",
-          ...destinations(width, selected, [...contributions.keys()]),
-        ].map((id) => (
-          <Action key={id} selected={panel === id} run={() => open(id)}>
-            {catalog.find((p) => p.id === id)?.name ?? (id || "Map")}
-          </Action>
-        ))}
-      </View>
+      {!singapore && (
+        <View
+          style={{
+            flexDirection: "row",
+            justifyContent: "space-around",
+            paddingVertical: 6,
+          }}
+        >
+          {[
+            "",
+            "Plugins",
+            "Saved",
+            ...destinations(width, selected, [...contributions.keys()]),
+          ].map((id) => (
+            <Action key={id} selected={panel === id} run={() => open(id)}>
+              {catalog.find((p) => p.id === id)?.name ?? (id || "Map")}
+            </Action>
+          ))}
+        </View>
+      )}
     </SafeAreaView>
   );
 }

@@ -82,13 +82,13 @@
   margin-right: 6px;
 }
 @media (min-width: 721px) {
-  .mapping .workspace-panel[open] {
+  .mapping:not(.national) .workspace-panel[open] {
     top: calc(var(--edge) + 120px + env(safe-area-inset-top));
     max-height: calc(100dvh - 200px);
   }
 }
 @media (max-width: 720px) {
-  .destinations {
+  .mapping:not(.national) .destinations {
     top: auto;
     bottom: 0;
     left: 0;
@@ -99,16 +99,17 @@
       flex: 1;
     }
   }
-  .mapping .credit {
+  .mapping:not(.national) .credit {
     bottom: 44px;
   }
-  .mapping:has(.destinations) :is(.workspace-panel[open], .tools) {
+  .mapping:not(.national):has(.destinations)
+    :is(.workspace-panel[open], .tools) {
     bottom: calc(
       max(56px + env(safe-area-inset-bottom), var(--credit-height, 0px) + 4px) +
         44px
     );
   }
-  .mapping:has(.destinations) .shortcuts {
+  .mapping:not(.national):has(.destinations) .shortcuts {
     bottom: calc(
       max(
           80px + env(safe-area-inset-bottom),
@@ -117,10 +118,11 @@
         44px
     );
   }
-  .mapping:has(.destinations) .map .maplibregl-ctrl-scale {
+  .mapping:not(.national):has(.destinations) .map .maplibregl-ctrl-scale {
     margin-bottom: calc(var(--credit-height, 0px) + 50px);
   }
-  .mapping:has(.destinations) .workspace-panel[data-size="expanded"] {
+  .mapping:not(.national):has(.destinations)
+    .workspace-panel[data-size="expanded"] {
     height: calc(100dvh - 140px - var(--credit-height, 0px));
   }
   .workspace-panel[data-size="collapsed"] .library {
