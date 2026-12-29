@@ -2,6 +2,8 @@
 
 29 December 2026 · Baseline `d15aaec` · [Original AlwaysPCN at b217b20](https://github.com/StanleyNeoh/alwayspcn/tree/b217b2001398106e8bfd7ea5f8b84e4ee5414726) · [PCN and Cycling Paths Singapore](https://pcncyclingsingapore.wordpress.com/)
 
+[Implementation and verification](upgrade-verification.md) covers the later interface revisions, road penalties and country-wide street check. The findings below describe the starting point.
+
 ## Recommendation
 
 Make the first visit useful for a cyclist or walker in Singapore. They should be able to see the network, locate a path, select two stops and decide whether a detour is worth taking. Keep the stronger access model, plugin boundaries and device-first privacy of AlwaysPCN2. Recover direct endpoint input, non-blocking computation and a readable legend from the original.
