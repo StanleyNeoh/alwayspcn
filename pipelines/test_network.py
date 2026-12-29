@@ -152,16 +152,14 @@ def test_independent_updates_do_not_mask_failure_or_renew_old_files(
         return dict(
             file=f"{key}-updated",
             checked=day,
-            **({"graph": {}} if key == "osm" else {}),
+            **({"graph": {}} if key == "routing" else {}),
         )
 
     monkeypatch.setattr(publish, "update", fake)
     first = publish.refresh(tmp_path)
     assert first["states"]["loop"] == "missing"
     assert not (tmp_path / "current.json").exists()
-    initial = {
-        k: dict(file=k, checked="2026-12-10") for k in [*sources.GOVERNMENT, "osm"]
-    }
+    initial = {k: dict(file=k, checked="2026-12-10") for k in sources.PUBLIC}
     publish.activate(tmp_path, initial)
     second = publish.refresh(tmp_path)
     assert second["errors"] == {"loop": "Invalid source"}
@@ -226,10 +224,19 @@ def test_distributed_snapshot_integrity_and_source_isolation(tmp_path):
     root = ROOT / "data/singapore"
     manifest = json.loads((root / "current.json").read_text())
     records = manifest["sources"]
-    assert set(records) == {*sources.GOVERNMENT, "osm"}
+    assert set(records) == set(sources.PUBLIC)
     assert publish.identity(records) == manifest["version"]
     for key, record in records.items():
         assert publish.valid(root, record)
+        if key == "routing":
+            assert record["file"] == record["graph"]["file"]
+            assert record["origin"] == sources.OSM["origin"]
+            assert record["sha256"] != records["osm"]["sha256"]
+            assert "places" not in record
+            continue
+        if key == "osm":
+            assert record["origin"] == sources.MAP_ORIGIN
+            assert "graph" not in record
         with closing(sqlite3.connect(":memory:")) as db:
             db.deserialize(gzip.decompress((root / record["file"]).read_bytes()))
             assert (
@@ -310,3 +317,66 @@ def test_incomplete_first_refresh_never_promotes(tmp_path, monkeypatch):
     assert "version" not in result and not (tmp_path / "current.json").exists()
     assert all(v == "missing" for v in result["states"].values())
     assert "signed" not in (tmp_path / "refresh-status.json").read_text()
+
+
+def test_country_overlay_clips_crossings_and_ignores_foreign_names(tmp_path):
+    path = tmp_path / "country.osm"
+    xml = """<osm version="0.6">
+    <node id="1" lon="103.6" lat="1.2"/><node id="2" lon="104.1" lat="1.2"/>
+    <node id="3" lon="104.1" lat="1.45"/><node id="4" lon="103.6" lat="1.45"/>
+    <node id="5" lon="103.8" lat="1.3"/><node id="6" lon="103.8" lat="1.47"/>
+    <node id="7" lon="103.85" lat="1.47"><tag k="name" v="Elsewhere"/>
+    <tag k="railway" v="station"/></node>
+    <way id="8"><nd ref="1"/><nd ref="2"/><nd ref="3"/><nd ref="4"/><nd ref="1"/></way>
+    <way id="9"><nd ref="5"/><nd ref="6"/><tag k="highway" v="primary"/></way>
+    <way id="10"><nd ref="6"/><nd ref="7"/><tag k="highway" v="primary"/>
+    <tag k="name" v="Foreign road"/></way>
+    <relation id="536780"><member type="way" ref="8" role="outer"/>
+    <tag k="ISO3166-1" v="SG"/></relation></osm>"""
+    path.write_text(xml)
+    places = {}
+    (line,) = streets.streets(path, set(), places)
+    assert line.geometry.bounds == (103.8, 1.3, 103.8, 1.45)
+    assert places == {}
+    path.write_text(xml.replace('ref="8"', 'ref="88"'))
+    with pytest.raises(ValueError, match="Incomplete"):
+        streets.singapore_boundary(path)
+    path.write_text(xml.replace('v="SG"', 'v="XX"'))
+    with pytest.raises(ValueError, match="Missing"):
+        streets.singapore_boundary(path)
+
+
+def test_two_osm_origins_have_separate_validation(monkeypatch):
+    def manifest(url, limit):
+        if url.endswith("CHECKSUM.txt"):
+            return b"a" * 32 + b"  Singapore.osm.pbf\n"
+        return b"b" * 32 + b"  singapore.osm.pbf\n"
+
+    monkeypatch.setattr(sources, "download", manifest)
+    assert sources.osm_checksum(sources.OSM["origin"]) == "a" * 32
+    assert sources.osm_checksum(sources.MAP_ORIGIN) == "b" * 32
+    monkeypatch.setattr(
+        sources, "download", lambda *args: b"c" * 32 + b"  unrelated.osm.pbf\n"
+    )
+    with pytest.raises(ValueError, match="manifest"):
+        sources.osm_checksum(sources.MAP_ORIGIN)
+    with pytest.raises(ValueError, match="transfer check"):
+        sources.osm_bytes(sources.MAP_ORIGIN, "b" * 32)
+
+
+def test_map_and_routing_refresh_independently(tmp_path, monkeypatch):
+    public = {key: {"file": key, "checked": "2026-12-01"} for key in sources.PUBLIC}
+    publish.activate(tmp_path, public)
+
+    def update(root, key, old, *args):
+        if key == "routing":
+            raise ValueError("Upstream unavailable")
+        return dict(old, file=key + "-new")
+
+    monkeypatch.setattr(publish, "update", update)
+    result = publish.refresh(tmp_path)
+    assert result["states"]["osm"] == "published"
+    assert result["states"]["routing"] == "retained"
+    current = json.loads((tmp_path / "current.json").read_bytes())["sources"]
+    assert current["routing"] == public["routing"]
+    assert current["osm"]["file"] == "osm-new"

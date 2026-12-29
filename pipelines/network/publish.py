@@ -6,7 +6,7 @@ import json
 import os
 import re
 from contextlib import contextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
@@ -49,9 +49,11 @@ def archive(root, raw, extension):
 
 
 def valid(root, record):
-    files = [record["file"]]
+    files = {record["file"]}
     if "graph" in record:
-        files.extend((record["graph"]["file"], record["places"]))
+        files.add(record["graph"]["file"])
+    if "places" in record:
+        files.add(record["places"])
     for name in files:
         if not re.fullmatch(r"[a-f0-9]{64}\.(sqlite|json)\.gz", name):
             return False
@@ -101,8 +103,84 @@ def check_counts(counts, old):
             raise ValueError("Coverage fell by over 20 percent, review required")
 
 
+def update_osm(root, key, old, today, force):
+    planning = key == "routing"
+    origin = sources.OSM["origin"] if planning else sources.MAP_ORIGIN
+    processor = "routing-bbbike-v1" if planning else "streets-fr-v1"
+    # Compare timestamps and counts only within a single provider's coverage.
+    if old.get("origin") != origin:
+        old = {}
+    transfer = sources.osm_checksum(origin)
+    same = not force and old.get("transfer") == transfer
+    if (
+        same
+        and old.get("processor") == processor
+        and old["expires"] > today
+        and valid(root, old)
+    ):
+        return dict(old, checked=today)
+    raw = None
+    if same:
+        cached = root / "raw" / (old["sha256"] + ".osm.pbf")
+        if cached.is_file():
+            candidate = cached.read_bytes()
+            if sources.digest(candidate) == old["sha256"]:
+                raw = candidate
+    if raw is None:
+        raw = sources.osm_bytes(origin, transfer)
+    sha = sources.digest(raw)
+    acquired = old["accessed"] if old.get("sha256") == sha else today
+    path = root / "raw" / (sha + ".osm.pbf")
+    write(path, raw)
+    stamp = streets.snapshot(path)
+    if stamp < old.get("modified", ""):
+        raise ValueError("OSM snapshot went backwards")
+    expires = (datetime.fromisoformat(stamp).date() + timedelta(days=30)).isoformat()
+    if expires <= today:
+        raise ValueError("OSM snapshot expired")
+    info = dict(
+        attribution="© OpenStreetMap contributors",
+        sourceUrl=sources.OSM["sourceUrl"],
+        licence=sources.OSM["licence"],
+        licenceUrl=sources.OSM["licenceUrl"],
+        origin=origin,
+        transfer=transfer,
+        modified=stamp,
+        warnDays=14,
+        expireDays=30,
+        expires=expires,
+        checked=today,
+        accessed=acquired,
+        processor=processor,
+        bytes=len(raw),
+        sha256=sha,
+    )
+    members = streets.connector_members(path)
+    if planning:
+        graph, metrics = streets.planning(path, stamp, acquired, sha, members)
+        name = archive(root, graph, "json")
+        counts = {k: metrics[k] for k in ("nodes", "links")}
+        check_counts(counts, old)
+        return dict(info, file=name, counts=counts, graph=dict(metrics, file=name))
+    places = {}
+    index, counts = layers.database(streets.streets(path, members, places))
+    check_counts(counts, old)
+    if sum(counts.values()) < 60000 or len(places) < 1000:
+        raise ValueError("Insufficient street coverage")
+    return dict(
+        info,
+        file=archive(root, index, "sqlite"),
+        counts=counts,
+        places=archive(
+            root, layers.json_text(sorted(places.values())).encode(), "json"
+        ),
+    )
+
+
 def update(root, key, old, client, today, guide=None, force=False):
-    processor = "portable-osm-v3" if key == "osm" else PROCESSOR
+    if key in ("osm", "routing"):
+        return update_osm(root, key, old, today, force)
+    processor = PROCESSOR
     reusable = old.get("processor") == processor and valid(root, old)
     acquired = today
     info = {}
@@ -157,59 +235,19 @@ def update(root, key, old, client, today, guide=None, force=False):
         )
         lines = layers.guide_lines(raw, minimum=300)
     else:
-        transfer = sources.osm_checksum()
-        if (
-            not force
-            and reusable
-            and old["transfer"] == transfer
-            and old["graph"]["expires"] > today
-        ):
-            return dict(old, checked=today)
-        cached = root / "raw" / (old.get("sha256", "") + ".osm.pbf")
-        raw = None
-        if not force and old.get("transfer") == transfer and cached.is_file():
-            candidate = cached.read_bytes()
-            if sources.digest(candidate) == old.get("sha256"):
-                raw = candidate
-        if raw is None:
-            raw = sources.osm_bytes(transfer)
+        raise ValueError("Unexpected source")
     sha = sources.digest(raw)
     if sha == old.get("sha256"):
         acquired = old["accessed"]
-    suffix = "osm.pbf" if key == "osm" else "kml" if key == "guide" else "geojson"
+    suffix = "kml" if key == "guide" else "geojson"
     path = root / "raw" / f"{sha}.{suffix}"
     write(path, raw)
-    if key == "osm":
-        stamp = streets.snapshot(path)
-        if stamp < old.get("modified", ""):
-            raise ValueError("OSM snapshot went backwards")
-        members = streets.connector_members(path)
-        places = {}
-        lines = streets.streets(path, members, places)
-        info = dict(
-            attribution="© OpenStreetMap contributors",
-            sourceUrl=sources.OSM["sourceUrl"],
-            licence=sources.OSM["licence"],
-            licenceUrl=sources.OSM["licenceUrl"],
-            warnDays=14,
-            expireDays=30,
-            modified=stamp,
-            transfer=transfer,
-        )
     index, counts = layers.database(lines)
     check_counts(counts, old)
     if key == "tracks" and counts.get("", 0) < 2000:
         raise ValueError("Missing connector tracks")
     if key == "guide" and counts.get("guide-cycle", 0) < 1200:
         raise ValueError("Insufficient guide cycling coverage")
-    if key == "osm":
-        if sum(counts.values()) < 60000 or len(places) < 1000:
-            raise ValueError("Insufficient street coverage")
-        graph, metrics = streets.planning(path, stamp, acquired, sha, members)
-        info["graph"] = dict(metrics, file=archive(root, graph, "json"))
-        info["places"] = archive(
-            root, layers.json_text(sorted(places.values())).encode(), "json"
-        )
     return dict(
         info,
         file=archive(root, index, "sqlite"),
@@ -236,14 +274,26 @@ def refresh(root, *, guide=None, force=False, remove_guide=False):
     report = {"run": now.isoformat(), "errors": {}, "states": {}}
     if remove_guide:
         records.pop("guide", None)
-    keys = [*sources.GOVERNMENT, "osm"] + (["guide"] if guide else [])
+    # Older releases stored a single map + routing record. Keep the validated
+    # graph live while the first country-wide map downloads independently.
+    old_osm = records.get("osm", {})
+    if "routing" not in records and old_osm.get("graph") and valid(root, old_osm):
+        graph = old_osm["graph"]
+        old_routing = {k: v for k, v in old_osm.items() if k != "places"}
+        records["routing"] = dict(
+            old_routing,
+            origin=sources.OSM["origin"],
+            processor="routing-bbbike-v1",
+            expires=graph["expires"],
+            file=graph["file"],
+            counts={k: graph[k] for k in ("nodes", "links")},
+        )
+    keys = list(sources.PUBLIC) + (["guide"] if guide else [])
     for key in keys:
         old = records.get(key, {})
         try:
             result = update(root, key, old, client, today, guide, force)
             state = "unchanged" if result["file"] == old.get("file") else "published"
-            if key == "osm" and result["graph"] != old.get("graph"):
-                state = "published"
             records[key] = result
             report["states"][key] = state
         except Exception as exc:
@@ -267,7 +317,7 @@ def refresh(root, *, guide=None, force=False, remove_guide=False):
                 "Guide expired. Provide a new export or use --remove-guide."
             )
     # A partial first run must never displace a working bundled release.
-    if prior or all(key in records for key in (*sources.GOVERNMENT, "osm")):
+    if prior or all(key in records for key in sources.PUBLIC):
         report["version"] = activate(root, records)
     write(root / "refresh-status.json", (layers.json_text(report) + "\n").encode())
     return report

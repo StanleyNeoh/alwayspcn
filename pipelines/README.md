@@ -1,4 +1,4 @@
-For the default Singapore map, use the [network refresh and operations guide](../docs/network-operations.md). It covers six public sources, an optional local guide, daily checks, independent source expiry and rollback.
+For the default Singapore map, use the [network refresh and operations guide](../docs/network-operations.md). It covers seven public inputs, an optional local guide, daily checks, independent source expiry and rollback.
 
 The following PostGIS and Airflow instructions reproduce earlier reviewed publications and trials. See [pinned Singapore planning](national.md) for the earlier OSM build.
 

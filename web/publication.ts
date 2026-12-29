@@ -9,6 +9,7 @@ export type Source = {
   modified?: string;
   licence: string;
   licenceUrl: string;
+  expires?: string;
   expireDays: number;
   warnDays: number;
   file: string;
@@ -53,6 +54,7 @@ export function freshness(source: Source, now = Date.now()) {
   const age = (now - start) / 86400000;
   if (
     !(age >= 0 && age < source.expireDays) ||
+    (source.expires && !(now < Date.parse(source.expires))) ||
     (source.graph && !(now < Date.parse(source.graph.expires)))
   )
     return "expired";
@@ -90,7 +92,7 @@ let retained:
 
 export function routingFile(root: string, version = "current") {
   const active = publication(root);
-  const source = active.sources.osm;
+  const source = active.sources.routing ?? active.sources.osm;
   if (!source?.graph || freshness(source) === "expired")
     throw Error("No eligible Singapore graph");
   if (version === "current" || version === source.graph.version)
@@ -105,7 +107,7 @@ export function routingFile(root: string, version = "current") {
     function remember(dir: string, file: string, expected?: string) {
       try {
         const release = manifest(file);
-        const osm = release.sources.osm;
+        const osm = release.sources.routing ?? release.sources.osm;
         if (
           (!expected || release.version === expected) &&
           osm?.graph &&

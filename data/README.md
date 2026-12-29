@@ -2,7 +2,7 @@
 
 [Release manifest](singapore/current.json) · [Refresh and reproduce](../docs/network-operations.md)
 
-The starter contains six separately attributed sources accessed on **29 December 2026**. Its graph expires at **00:00 UTC on 25 January 2027**. Each gzip filename is the SHA-256 digest of its compressed data. The manifest identifies each database and records its source dates, checksum, processing version, feature counts and licence.
+The starter contains five government datasets and two OpenStreetMap extracts accessed on **29 December 2026**. The street and place databases expire on **22 January 2027 UTC**. The routing graph expires on **25 January 2027 UTC**. Each gzip filename is the SHA-256 digest of its compressed data. The manifest identifies each database and records its source dates, checksum, processing version, feature counts and licence.
 
 ## Government layers
 
@@ -20,11 +20,11 @@ Each overlay is a separate compressed SQLite database with a viewport index. Exa
 
 ## OpenStreetMap
 
-Street data, places and routing © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The three derived databases are made available under the [Open Database Licence 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The [BBBike Singapore extract](https://download.bbbike.org/osm/bbbike/Singapore/) is dated 26 December 2026. These products use OSM data only.
+Street data, places and routing © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The three derived databases are made available under the [Open Database Licence 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The [OSM France country extract](https://download.openstreetmap.fr/extracts/asia/) used for streets and places is dated 23 December 2026. The [BBBike Singapore extract](https://download.bbbike.org/osm/bbbike/Singapore/) is dated 26 December 2026. These products use OSM data only.
 
-- `sources.osm.file` identifies the road and path SQLite database. It includes 124,564 road and street features, 4,594 cycleways and 1,899 connector ways.
-- `sources.osm.places` identifies the local JSON catalogue of 7,260 named locations and roads.
-- `sources.osm.graph.file` identifies the routing JSON envelope. It includes 601,612 vertices and 681,574 links with direction, mode, dismount, PCN evidence and path categories. The graph version hashes its uncompressed payload.
+- `sources.osm.file` identifies the road and path SQLite database. It includes 113,437 road and street features, 4,564 cycleways and 1,895 connector ways. Display and search use the country [boundary relation](https://www.openstreetmap.org/relation/536780).
+- `sources.osm.places` identifies the local JSON catalogue of 5,799 named locations and roads.
+- `sources.routing.graph.file` identifies the routing JSON envelope. It includes 601,612 vertices and 681,574 links with direction, mode, dismount, PCN evidence and path categories. The graph version hashes its uncompressed payload.
 
 All three files are available in this directory. For a running release the equivalent downloads are `./api/pcn?download=roads`, `./api/pcn?catalog=places` and `./api/graph?version=<graph digest>` relative to the app URL. The [extraction code](../pipelines/network/streets.py) and [routing builder](../pipelines/national.py) describe the transformations.
 

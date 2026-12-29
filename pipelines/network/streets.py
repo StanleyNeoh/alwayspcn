@@ -1,9 +1,10 @@
-"""OSM-only display, place search and routing products from the same extract."""
+"""Independent OSM-only display and routing products."""
 
 from datetime import UTC, datetime, timedelta
 from itertools import batched
 
 import osmium
+import shapely
 from shapely.geometry import LineString
 
 from .. import national
@@ -13,8 +14,6 @@ from .sources import digest
 MAJOR = {"motorway", "trunk", "primary", "secondary", "tertiary"}
 MAJOR |= {road + "_link" for road in MAJOR}
 LOCAL = {"residential", "unclassified", "living_street", "pedestrian"}
-# Preserve the earlier map's footprint for display without expanding routing.
-DISPLAY_BOUNDS = (103.59, 1.1304, 104.0842, 1.475)
 START = 2**34
 
 
@@ -48,13 +47,53 @@ def connector_members(path):
     return result
 
 
+def singapore_boundary(path):
+    """Read the country boundary from this display extract and reject partial rings."""
+    outer = set()
+    for relation in osmium.FileProcessor(str(path), osmium.osm.RELATION):
+        if relation.id == 536780 and relation.tags.get("ISO3166-1") == "SG":
+            if any(m.role == "inner" for m in relation.members):
+                raise ValueError("Review changed Singapore boundary holes")
+            outer = {
+                m.ref for m in relation.members if m.type == "w" and m.role == "outer"
+            }
+            break
+    if not outer:
+        raise ValueError("Missing Singapore boundary")
+    parts = []
+    ways = (
+        osmium.FileProcessor(str(path), osmium.osm.NODE | osmium.osm.WAY)
+        .with_locations()
+        .with_filter(osmium.filter.IdFilter(outer))
+    )
+    for way in ways:
+        if way.is_way():
+            parts.append(LineString([(node.lon, node.lat) for node in way.nodes]))
+    polygons, cuts, dangles, invalid = shapely.polygonize_full(parts)
+    if len(parts) != len(outer) or not all(
+        g.is_empty for g in (cuts, dangles, invalid)
+    ):
+        raise ValueError("Incomplete Singapore boundary")
+    shape = shapely.union_all(list(polygons.geoms))
+    if (
+        not shape.is_valid
+        or not 0.08 < shape.area < 0.19
+        or not shapely.contains_xy(shape, 103.85, 1.3)
+    ):
+        raise ValueError("Unexpected Singapore boundary")
+    shapely.prepare(shape)
+    return shape
+
+
 def streets(path, members, places):
     """Road and cycleway context. Include major roads even when riding is disallowed."""
-    w, s, e, n = DISPLAY_BOUNDS
+    boundary = singapore_boundary(path)
 
     def inside(lon, lat):
         return (
-            w < lon < e and s < lat < n and not (lat > 1.46 and 103.75 < lon < 103.78)
+            103.5 < lon < 104.15
+            and 1.1 < lat < 1.55
+            and shapely.contains_xy(boundary, lon, lat)
         )
 
     def remember(tags, kind, point):
@@ -135,9 +174,9 @@ def streets(path, members, places):
                 points[len(points) // 2],
             )
         line = LineString(points)
-        if line.length and all(
-            103.5 <= x <= 104.15 and 1.1 <= y <= 1.55 for x, y in points
-        ):
+        if not boundary.covers(line):
+            line = line.intersection(boundary)
+        if line.length and line.geom_type in ("LineString", "MultiLineString"):
             yield Line(
                 START + obj.id,
                 checked(line),

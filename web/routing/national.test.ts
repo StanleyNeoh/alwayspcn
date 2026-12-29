@@ -4,7 +4,8 @@ import { decodeGraph } from "./graph";
 const singapore = process.env.ALWAYSPCN_PUBLIC_AREA === "singapore";
 const current = process.env.ALWAYSPCN_PUBLIC_GRAPH === "current";
 const version = current
-  ? (await import("../publication")).publication().sources.osm.graph?.version
+  ? (await import("../publication")).publication().sources.routing.graph
+      ?.version
   : process.env.ALWAYSPCN_PUBLIC_GRAPH;
 test.skipIf(!singapore)(
   "national publication transfers compressed, revalidates the pinned version and offers the complete attributed download",

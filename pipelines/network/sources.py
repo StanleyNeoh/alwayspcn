@@ -52,6 +52,10 @@ GOVERNMENT = {
     ),
 }
 OSM = read("osm.json")
+# The BBBike city extract feeds the planner. OSM France also covers outlying
+# Singapore streets beyond the edges of that extract.
+MAP_ORIGIN = "https://download.openstreetmap.fr/extracts/asia/singapore.osm.pbf"
+PUBLIC = (*GOVERNMENT, "osm", "routing")
 GUIDE = "https://pcncyclingsingapore.wordpress.com/"
 MAX_FILE = 96 * 1024 * 1024
 
@@ -146,7 +150,13 @@ class Downloads:
         return data
 
 
-def osm_checksum():
+def osm_checksum(origin):
+    if origin == MAP_ORIGIN:
+        listing = download(origin + ".md5", 1024)
+        match = re.fullmatch(rb"([0-9a-f]{32}) +singapore\.osm\.pbf\s*", listing)
+        if not match:
+            raise ValueError("Unexpected OSM France transfer manifest")
+        return match[1].decode()
     listing = download(OSM["origin"].rsplit("/", 1)[0] + "/CHECKSUM.txt", 1024 * 1024)
     (checksum,) = re.findall(
         rb"^([0-9a-f]{32}) +Singapore\.osm\.pbf\r?$", listing, re.M
@@ -154,9 +164,9 @@ def osm_checksum():
     return checksum.decode()
 
 
-def osm_bytes(checksum):
-    data = download(OSM["origin"])
-    # BBBike publishes MD5 as a transfer check. Use SHA-256 for snapshot identity.
+def osm_bytes(origin, checksum):
+    data = download(origin)
+    # The extract providers publish MD5 as a transfer check. Use SHA-256 for snapshot identity.
     if md5(data, usedforsecurity=False).hexdigest() != checksum:
-        raise ValueError("BBBike transfer check failed")
+        raise ValueError("OSM transfer check failed")
     return data

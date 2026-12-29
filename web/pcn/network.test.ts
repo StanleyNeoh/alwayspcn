@@ -12,9 +12,9 @@ test("freshness uses successful checks and absolute graph expiry", () => {
   expect(freshness(sources.tracks, now)).toBe("fresh");
   expect(freshness(sources.tracks, now + 30 * day)).toBe("stale");
   expect(freshness(sources.tracks, now + 90 * day)).toBe("expired");
-  expect(freshness(sources.osm, Date.parse(sources.osm.graph!.expires))).toBe(
-    "expired",
-  );
+  expect(
+    freshness(sources.routing, Date.parse(sources.routing.graph!.expires)),
+  ).toBe("expired");
 });
 
 test("a portable viewport reports source credits and individual status without inferring permissions", async () => {
@@ -134,7 +134,7 @@ test("index lookup returns actual Singapore properties and independently downloa
       ),
     );
     expect(items.length).toBeGreaterThan(1000);
-    Date.now = () => Date.parse(release.sources.osm.graph!.expires);
+    Date.now = () => Date.parse(release.sources.osm.expires!);
     expect(osmFile(new URLSearchParams({ catalog: "places" })).status).toBe(
       503,
     );
@@ -161,8 +161,8 @@ test("an exact retained download survives refresh without allowing an old graph 
   const clock = Date.now;
   try {
     const release = publication(root);
-    Date.now = () => Date.parse(release.sources.osm.checked);
-    const previous = release.sources.osm.graph!;
+    Date.now = () => Date.parse(release.sources.routing.checked);
+    const previous = release.sources.routing.graph!;
     const graph = structuredClone(previous);
     const archive = resolve(path, "releases");
     mkdirSync(archive);
@@ -187,7 +187,8 @@ test("an exact retained download survives refresh without allowing an old graph 
     ).toISOString();
     release.version = "c".repeat(64);
 
-    release.sources.osm.graph = graph;
+    release.sources.routing.graph = graph;
+    release.sources.routing.expires = graph.expires;
     write("current.json", JSON.stringify(release));
     const prior = routingFile(path, previous.version);
     expect(prior.active).toBeFalse();

@@ -81,17 +81,41 @@
     "osm": {
       "accessed": "2026-12-29",
       "attribution": "\u00a9 OpenStreetMap contributors",
+      "bytes": 38445373,
+      "checked": "2026-12-29",
+      "counts": {
+        "osm-cycle": 4564,
+        "osm-pcn": 1895,
+        "roads": 41312,
+        "service": 33912,
+        "streets": 38213
+      },
+      "expireDays": 30,
+      "expires": "2027-01-22",
+      "file": "9863f64ce0f3f9d6147b2115abe956f7075334e8b1075a7e7c8070137c221525.sqlite.gz",
+      "licence": "ODbL 1.0",
+      "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+      "modified": "2026-12-23T00:34:30Z",
+      "origin": "https://download.openstreetmap.fr/extracts/asia/singapore.osm.pbf",
+      "places": "5c01bf862cab12f4f66991552b8736dbb85eba108acd48a708f5130d25047cff.json.gz",
+      "processor": "streets-fr-v1",
+      "sha256": "2632fdee42f483fc4dab92d4e3cf85e659bae572ce93595f255bc358db987971",
+      "sourceUrl": "https://www.openstreetmap.org/copyright",
+      "transfer": "cdf977be85c537c1a62aba7acfe22eaf",
+      "warnDays": 14
+    },
+    "routing": {
+      "accessed": "2026-12-29",
+      "attribution": "\u00a9 OpenStreetMap contributors",
       "bytes": 39322995,
       "checked": "2026-12-29",
       "counts": {
-        "osm-cycle": 4594,
-        "osm-pcn": 1899,
-        "roads": 43957,
-        "service": 37503,
-        "streets": 43104
+        "links": 681574,
+        "nodes": 601612
       },
       "expireDays": 30,
-      "file": "57b0acb617918beb2e944a1e766b5a8429f0e0ac4416395c5c005b101f764a9b.sqlite.gz",
+      "expires": "2027-01-25",
+      "file": "337c182f84ec8fb9d8f5c172268919a7ea3ea24701b4b4234cbc22c9a63b7215.json.gz",
       "graph": {
         "expires": "2027-01-25",
         "file": "337c182f84ec8fb9d8f5c172268919a7ea3ea24701b4b4234cbc22c9a63b7215.json.gz",
@@ -115,8 +139,8 @@
       "licence": "ODbL 1.0",
       "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
       "modified": "2026-12-26T00:00:00Z",
-      "places": "6d7fc4f996a53896e2debf1c532bb1e40682e9a5f985975a6e598f6066fe5db6.json.gz",
-      "processor": "portable-osm-v3",
+      "origin": "https://download.bbbike.org/osm/bbbike/Singapore/Singapore.osm.pbf",
+      "processor": "routing-bbbike-v1",
       "sha256": "4ee466c2581ff8fb9680593ac2353250ca2c53a45f3daad371699e79ec68fe69",
       "sourceUrl": "https://www.openstreetmap.org/copyright",
       "transfer": "006d51b4b4e05b455af2b633bdde590c",
@@ -142,5 +166,5 @@
       "warnDays": 30
     }
   },
-  "version": "15f92b15c49436dbaefa1a9923e2225b06d4a97ce8d4edebbd25057315b7c303"
+  "version": "2f98545dd6bee7cee1cd8d0704cfb40e4a2d63aa13b780e25c42f39c0b6574c4"
 }
