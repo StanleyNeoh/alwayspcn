@@ -82,14 +82,13 @@ export function network(
         ? {
             download: {
               label: "Download road data",
-              url: "./api/pcn?download=roads",
+              url: "/api/pcn?download=roads",
             },
           }
         : {}),
     }),
   );
   const active = sources.filter((s) => s.freshness !== "expired");
-  const first = active[0] ?? sources[0];
   const available = new Set(active.flatMap((s) => Object.keys(s.counts)));
   const groups = keys
     .filter((g) => available.has(g.id))
@@ -169,11 +168,6 @@ export function network(
     data: { type: "FeatureCollection", features },
     groups,
     sources,
-    source: first.attribution,
-    url: first.sourceUrl,
-    licence: first.licence,
-    licenceUrl: first.licenceUrl,
-    accessed: first.accessed,
     freshness: m.freshness,
     notice: notices.join(" "),
     reference,
@@ -229,4 +223,57 @@ export function describeNetwork(props: Record<string, string | null>) {
       evidence: reference,
     };
   }
+  if (props.source === "existing" || props.source === "planned")
+    return {
+      title: props.name || "Park connector",
+      detail:
+        (props.source === "existing" ? "Existing" : "Planned") +
+        " · " +
+        props.note +
+        " Access unverified. Checked " +
+        props.checked,
+      evidence: { label: "Project evidence", url: props.url || "" },
+    };
+  if (props.source === "CONFLICT")
+    return {
+      title: "Conflicting status",
+      detail:
+        "URA Master Plan 2025 · Both existing and planned for the same cycling line. Access unknown. Source IDs " +
+        (Array.isArray(props.sourceIds)
+          ? props.sourceIds.join(", ")
+          : props.sourceIds),
+    };
+  if (
+    key &&
+    ["PCN", "RIR", "RAIL CORRIDOR", "EXISTING", "PLANNED"].includes(key.id)
+  )
+    return {
+      title: key.label,
+      detail:
+        "URA Master Plan 2025 · " +
+        (key.id === "PLANNED"
+          ? "Planned alignment. Do not assume it is open."
+          : key.id === "EXISTING"
+            ? "Existing in the cycling plan. Current access unverified."
+            : "Indicative alignment. Opening status and access unknown."),
+    };
+  if (props.source === "loop")
+    return {
+      title: props.name || "Park Connector Loop",
+      detail:
+        "Indicative NParks loop" +
+        (props.pathType ? " · " + props.pathType : "") +
+        " · Walking unknown · Cycling unknown",
+    };
+  const permission = (flag: unknown) =>
+    flag === "Y" ? "allowed" : flag === "N" ? "prohibited" : "unknown";
+  return {
+    title: name || (kind === "park" ? "Park track" : "Unnamed connector"),
+    detail:
+      (props.pathType ? props.pathType + " · " : "") +
+      "NParks reports · Walking " +
+      permission(props.walking) +
+      " · Cycling " +
+      permission(props.cycling),
+  };
 }

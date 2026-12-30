@@ -15,7 +15,7 @@ export function onDevice(
   clearTimeout(release);
   const worker =
     idle ??
-    new Worker(new URL("./plan.worker.js", document.baseURI), {
+    new Worker(new URL("/plan.worker.js", document.baseURI), {
       type: "module",
     });
   idle = undefined;

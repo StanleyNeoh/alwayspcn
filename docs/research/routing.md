@@ -1,5 +1,7 @@
 # Routing and graph delivery, 16 December 2026
 
+> Historical study. Use the [project documentation](../README.md) for current features, setup and verification.
+
 **Prototype local Dijkstra with lazy source partitions and bounded linear costs.** A short route used 45% of the complete payload and 42% of peak resident memory. Longer searches needed more partitions. Keep the graph version pinned, defer downloads until the planner is requested and show size and progress before initialization. Provide settings first. A missing required partition must fail visibly. Never substitute a clipped route or implicitly send endpoints to a server.
 
 ## What ran

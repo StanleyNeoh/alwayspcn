@@ -1,4 +1,3 @@
-import { nationalMap } from "../public-map";
 import { Navigation2 } from "lucide";
 import { icon } from "../icons";
 import type { LocalSearch } from "./search";
@@ -41,7 +40,7 @@ export function mountTool(
     let line: Point[] = [];
     let previewing = false;
     function preview(active: boolean) {
-      if (!nationalMap() || previewing === active) return;
+      if (previewing === active) return;
       previewing = active;
       map
         .getContainer()
@@ -93,7 +92,7 @@ export function mountTool(
         source: id,
         filter: ["==", "highlight", false],
         paint: {
-          "line-color": nationalMap() ? "#5141d6" : "#005cc3",
+          "line-color": "#5141d6",
           "line-width": 6,
         },
         layout: { "line-join": "round" },
@@ -139,13 +138,7 @@ export function mountTool(
           if (phone && visibleHeight < 100) return;
           const padding = {
             top: phone
-              ? Math.max(
-                  0,
-                  Math.min(
-                    nationalMap() ? 52 : 150,
-                    Math.floor(visibleHeight) - 62,
-                  ),
-                )
+              ? Math.max(0, Math.min(52, Math.floor(visibleHeight) - 62))
               : 80,
             left: phone ? 40 : content.offsetWidth + 84,
             right: phone ? 60 : 108,
@@ -160,7 +153,7 @@ export function mountTool(
             if (!point) return [];
             const element = document.createElement("div");
             element.className = "sketch-point";
-            if (nationalMap() && (i === 0 || i === points.length - 1)) {
+            if (i === 0 || i === points.length - 1) {
               element.classList.add(i === 0 ? "origin" : "destination");
             } else element.textContent = String(i + 1);
             const marker = new Marker({ element }).setLngLat(point).addTo(map);

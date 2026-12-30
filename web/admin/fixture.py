@@ -5,8 +5,8 @@ from pathlib import Path
 
 import psycopg
 
-from pipelines.test_publication import feature, ingest, sample
 from pipelines.refresh import refresh
+from pipelines.test_publication import feature, ingest, sample
 
 if not os.environ["PGDATABASE"].startswith("apcn_test_"):
     raise RuntimeError("Use a disposable apcn_test_ database")
@@ -18,7 +18,7 @@ with psycopg.connect() as db:
         ingest(db, sample(feature(i)), privateConfig="must-not-appear")
         refresh(db)
         db.commit()
-    # Simulate incompatible legacy packages and incomplete retention.
+    # Simulate invalid packages and incomplete retention.
     for index, patch in enumerate(
         [
             '{"uses":["display"]}',

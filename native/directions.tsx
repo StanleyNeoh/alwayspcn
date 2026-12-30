@@ -1,4 +1,4 @@
-import { connected } from "./config";
+import { site } from "./device";
 import {
   defaultPenalties,
   limits,
@@ -221,11 +221,11 @@ export function Directions({
   const [active, choose] = useState(0);
   const [mode, travel] = useState<Mode>("cycling");
   const [settings, adjust] = useState(false);
-  const [weights, setWeights] = useState<Penalties>(defaultPenalties);
+  const [penalties, setPenalties] = useState<Penalties>(defaultPenalties);
   const edited = useRef(false);
   function updatePenalties(next: Penalties) {
     edited.current = true;
-    setWeights(next);
+    setPenalties(next);
     void Store.setItemAsync(penaltyKey, JSON.stringify(next)).catch(() => {});
   }
   const [server, remote] = useState<boolean>();
@@ -239,8 +239,8 @@ export function Directions({
   const controller = useRef<AbortController | undefined>(undefined);
   const points = useMemo(() => stops.map((s) => s?.point), [stops]);
   const request = useMemo(
-    () => directionsRequest(points, mode, weights),
-    [points, mode, weights],
+    () => directionsRequest(points, mode, penalties),
+    [points, mode, penalties],
   );
   const selected =
     request && result?.routes[index]?.stops.length === stops.length
@@ -262,7 +262,7 @@ export function Directions({
         if (!alive) return;
         if (stored && !edited.current)
           try {
-            setWeights(restorePenalties(JSON.parse(stored)));
+            setPenalties(restorePenalties(JSON.parse(stored)));
           } catch {}
         recover(!!pending);
         remote(value === "yes");
@@ -363,7 +363,6 @@ export function Directions({
     }
   }
   const source = result?.publication?.source;
-  const site = process.env.EXPO_PUBLIC_API_URL;
   return (
     <>
       <Row>
@@ -389,26 +388,16 @@ export function Directions({
             <Text style={styles.name}>Road penalties</Text>
             <Action run={() => updatePenalties(defaultPenalties)}>Reset</Action>
           </View>
-          {pathTypes
-            .filter(
-              (key) =>
-                connected === "current" ||
-                ["pcn", "road_local", "footpath"].includes(key),
-            )
-            .map((key) => (
-              <Penalty
-                key={key}
-                name={
-                  connected !== "current" && key === "road_local"
-                    ? "Other paths"
-                    : pathLabels[key]
-                }
-                value={weights[key]}
-                onChange={(value) =>
-                  updatePenalties({ ...weights, [key]: value })
-                }
-              />
-            ))}
+          {pathTypes.map((key) => (
+            <Penalty
+              key={key}
+              name={pathLabels[key]}
+              value={penalties[key]}
+              onChange={(value) =>
+                updatePenalties({ ...penalties, [key]: value })
+              }
+            />
+          ))}
           <View style={styles.scale}>
             <Text style={styles.name}>Calculate on server</Text>
             <Switch
@@ -577,8 +566,8 @@ export function Directions({
                 <Action
                   run={() =>
                     Linking.openURL(
-                      site.replace(/\/?$/, "/") +
-                        "api/graph?version=" +
+                      site +
+                        "/api/graph?version=" +
                         encodeURIComponent(selected.version),
                     )
                   }

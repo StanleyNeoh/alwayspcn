@@ -36,12 +36,28 @@ export function publication(root = directory()): Manifest {
   return manifest(root + "/current.json");
 }
 
+const publicInputs = [
+  "tracks",
+  "loop",
+  "connectors",
+  "cycling",
+  "lta",
+  "osm",
+  "routing",
+];
+
 function manifest(path: string): Manifest {
   const data: Manifest = JSON.parse(readFileSync(path, "utf8"));
   if (
     data.schema !== "singapore.v1" ||
     !/^[a-f0-9]{64}$/.test(data.version) ||
-    !data.sources
+    !data.sources ||
+    !publicInputs.every((name) => data.sources[name]?.file) ||
+    !data.sources.osm.places ||
+    data.sources.osm.graph !== undefined ||
+    data.sources.routing.places !== undefined ||
+    data.sources.routing.graph?.file !== data.sources.routing.file ||
+    !/^[a-f0-9]{64}$/.test(data.sources.routing.graph.version)
   )
     throw Error("Invalid network manifest");
   return data;
@@ -90,12 +106,12 @@ let retained:
     }
   | undefined;
 
-export function routingFile(root: string, version = "current") {
+export function routingFile(root: string, version?: string) {
   const active = publication(root);
-  const source = active.sources.routing ?? active.sources.osm;
+  const source = active.sources.routing;
   if (!source?.graph || freshness(source) === "expired")
     throw Error("No eligible Singapore graph");
-  if (version === "current" || version === source.graph.version)
+  if (version === undefined || version === source.graph.version)
     return {
       ...artifact(root, source.graph.file),
       version: source.graph.version,
@@ -107,13 +123,13 @@ export function routingFile(root: string, version = "current") {
     function remember(dir: string, file: string, expected?: string) {
       try {
         const release = manifest(file);
-        const osm = release.sources.routing ?? release.sources.osm;
+        const routing = release.sources.routing;
         if (
           (!expected || release.version === expected) &&
-          osm?.graph &&
-          freshness(osm) !== "expired"
+          routing?.graph &&
+          freshness(routing) !== "expired"
         )
-          sources.set(osm.graph.version, { root: dir, source: osm });
+          sources.set(routing.graph.version, { root: dir, source: routing });
       } catch {
         // A missing or broken archive must not disable another download.
       }

@@ -72,7 +72,23 @@ def identity(records):
     return sources.digest(layers.json_text(data).encode())
 
 
+def validate_sources(records):
+    """A release always separates map and place data from the routing graph."""
+    route = records.get("routing", {})
+    streets = records.get("osm", {})
+    if (
+        not all(records.get(key, {}).get("file") for key in sources.PUBLIC)
+        or not streets.get("places")
+        or "graph" in streets
+        or "places" in route
+        or route.get("graph", {}).get("file") != route.get("file")
+        or not re.fullmatch(r"[a-f0-9]{64}", route.get("graph", {}).get("version", ""))
+    ):
+        raise ValueError("Invalid Singapore source records")
+
+
 def activate(root, records):
+    validate_sources(records)
     version = identity(records)
     manifest = dict(schema=SCHEMA, version=version, sources=records)
     data = (json.dumps(manifest, sort_keys=True, indent=2) + "\n").encode()
@@ -88,8 +104,10 @@ def rollback(root, version):
         raise ValueError("Expected release digest")
     manifest = json.loads((root / "releases" / f"{version}.json").read_bytes())
     records = manifest["sources"]
+    validate_sources(records)
     if (
         manifest["schema"] != SCHEMA
+        or manifest["version"] != version
         or identity(records) != version
         or not all(valid(root, r) for r in records.values())
     ):
@@ -106,7 +124,7 @@ def check_counts(counts, old):
 def update_osm(root, key, old, today, force):
     planning = key == "routing"
     origin = sources.OSM["origin"] if planning else sources.MAP_ORIGIN
-    processor = "routing-bbbike-v1" if planning else "streets-fr-v1"
+    processor = "routing-bbbike-v2" if planning else "streets-fr-v1"
     # Compare timestamps and counts only within a single provider's coverage.
     if old.get("origin") != origin:
         old = {}
@@ -268,26 +286,14 @@ def refresh(root, *, guide=None, force=False, remove_guide=False):
     ):
         raise ValueError("Invalid active network manifest")
     records = prior["sources"] if prior else {}
+    if prior:
+        validate_sources(records)
     now = datetime.now(UTC)
     today = now.date().isoformat()
     client = sources.Downloads()
     report = {"run": now.isoformat(), "errors": {}, "states": {}}
     if remove_guide:
         records.pop("guide", None)
-    # Older releases stored a single map + routing record. Keep the validated
-    # graph live while the first country-wide map downloads independently.
-    old_osm = records.get("osm", {})
-    if "routing" not in records and old_osm.get("graph") and valid(root, old_osm):
-        graph = old_osm["graph"]
-        old_routing = {k: v for k, v in old_osm.items() if k != "places"}
-        records["routing"] = dict(
-            old_routing,
-            origin=sources.OSM["origin"],
-            processor="routing-bbbike-v1",
-            expires=graph["expires"],
-            file=graph["file"],
-            counts={k: graph[k] for k in ("nodes", "links")},
-        )
     keys = list(sources.PUBLIC) + (["guide"] if guide else [])
     for key in keys:
         old = records.get(key, {})
@@ -317,7 +323,7 @@ def refresh(root, *, guide=None, force=False, remove_guide=False):
                 "Guide expired. Provide a new export or use --remove-guide."
             )
     # A partial first run must never displace a working bundled release.
-    if prior or all(key in records for key in sources.PUBLIC):
+    if all(key in records for key in sources.PUBLIC):
         report["version"] = activate(root, records)
     write(root / "refresh-status.json", (layers.json_text(report) + "\n").encode())
     return report

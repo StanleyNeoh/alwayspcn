@@ -1,6 +1,8 @@
 # Sengkang junction · 16 December 2026
 
-Private offline review of [components 1 and 3](components.md). Routing data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) · [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The [12 December extract](../../pipelines/osm.json) supplies all geometry and tags below.
+> Historical study. Use the [project documentation](../README.md) for current features, setup and verification.
+
+Private offline review of [components 1 and 3](components.md). Routing data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) · [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The [12 December extract](fixtures/osm.json) supplies all geometry and tags below.
 
 ## Follow Punggol Park Connector south
 
@@ -13,7 +15,7 @@ Both asphalt cycleways start at the same [untagged node](https://www.openstreetm
 
 The only other incident way, [952178524](https://www.openstreetmap.org/way/952178524), ends there. It records cycleway construction in Sengkang Riverside Park, a pipe works closure from 16 May 2025, a check on 31 May 2026 and an opening date of 31 August 2026. The construction tag remains. The date alone cannot confirm reopening or establish where fencing ends.
 
-The [ingest](../../pipelines/osm.py) blocks every node touched by highway=construction, even at its endpoint. This removes both segments above. In memory, dropping just that single construction incidence while still excluding the branch restores 23.348 m and merges exactly ranks 1 and 3 plus the junction. The result has 2,307 nodes, 2,328 undirected segments and 52,218.500 m of network. All previous segments survive.
+The [ingest](osm.py) blocks every node touched by highway=construction, even at its endpoint. This removes both segments above. In memory, dropping just that single construction incidence while still excluding the branch restores 23.348 m and merges exactly ranks 1 and 3 plus the junction. The result has 2,307 nodes, 2,328 undirected segments and 52,218.500 m of network. All previous segments survive.
 
 **Baseline decision.** Keep the split on extract evidence alone. Check the works boundary at the fork and verify that both approaches connect past the barrier for walking and riding in both directions without a dismount or diversion. Keep the works branch closed pending separate confirmation. No general construction exception or proximity join follows from this case.
 
@@ -35,18 +37,6 @@ The [independent replay](riverbank.txt) verifies 52.219 km of shared paths, incl
 
 About 122.63 m of the example fall within 5 m of 16 NParks connector records marked ALLOW_CYCLING=N, falling to 46.46 m at 2 m and 27.13 m at 1 m. The nearby records cluster between roughly 2.6 and 3.0 km into the route from the west. Inspect stairs, boardwalks, bridge approaches and the cycle track fragments 4331 and 4332, as well as the works junction separately. These measurements use the [whole-segment method](connected.md#cycling-access-review--16-december-2026). They cannot assign restrictions to adjacent paths or establish safe passage.
 
-### Rebuild
+## Current status
 
-Use the pinned PBF, the [reviewed input files](../../pipelines/README.md) and a read-only PCN_DATABASE_URL. Run from the repository root. Leave earlier graphs in the same directory for versioned downloads.
-
-```sh
-export APCN_GRAPH_DIRECTORY="$PWD/.temp/connected"
-ALWAYSPCN_PUBLIC_GRAPH="$(uv run pipelines/osm.py "$OSM_FILE" "$APCN_GRAPH_DIRECTORY" --riverbank)" || exit 1
-export ALWAYSPCN_PUBLIC_GRAPH
-uv run docs/research/connected.py "$APCN_GRAPH_DIRECTORY/$ALWAYSPCN_PUBLIC_GRAPH.json" "$TRACKS_FILE" "$URA_CONNECTORS_FILE" "$URA_CYCLING_FILE"
-cd web
-bun test routing/connected.test.ts
-PORT=3002 bun run dev
-```
-
-Omit `--riverbank` and restart with the original digest to restore the earlier trial. The native planner uses the same examples with EXPO_PUBLIC_GRAPH set to the corresponding digest at build time.
+The [riverbank correction](fixtures/riverbank.json) is retained as evidence of this experiment. The [Singapore graph](../../pipelines/national.md) applies no such exception.

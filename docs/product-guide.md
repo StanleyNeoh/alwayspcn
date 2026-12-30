@@ -45,9 +45,11 @@ Use **Layers** or the key at the bottom of the map. Green marks park connectors 
 
 Some layers show future projects, conflicting records and community reports. The optional **Community** layer needs a [local guide import](network-operations.md#community-map). Closures and diversions are dated reports. The routing graph uses separate OpenStreetMap access and connectivity information. It cannot check live closures. Follow current signs and check conditions before travelling.
 
-## Save and share
+## Share a location
 
-The Singapore planner has no Saved panel. Use the link on a selected segment to share its map view and the segment in that release. A link can stop identifying the same line after the release changes. The menu contains **Plugins** and map appearance controls.
+Select a line and choose **Segment link** to share the map view and the segment in that release. After the release changes the view can still open, but the segment may need to be selected again. **Search places → More search options → Map link** shares the current view. Select a local result for its **Place link**. These links do not include a planned trip.
+
+Use **Menu** for map style, account and plugin settings. Signed-in users can sync workspace preferences. Trip inputs stay in the open planner and road penalties stay on the device.
 
 ## Privacy and connectivity
 

@@ -1,14 +1,29 @@
-For the default Singapore map, use the [network refresh and operations guide](../docs/network-operations.md). It covers seven public inputs, an optional local guide, daily checks, independent source expiry and rollback.
+# Data pipelines
 
-The following PostGIS and Airflow instructions reproduce earlier reviewed publications and trials. See [pinned Singapore planning](national.md) for the earlier OSM build.
+## Singapore release
 
-# Publish NParks Tracks
+From the repository root with uv installed, run `uv run --python 3.12 pipelines/sync.py`. This refreshes the seven public inputs under `.temp/network/`. The server can use the [public starter](../data/README.md) until the first successful refresh. See [network operations](../docs/network-operations.md) for scheduling, local guide import, validity and rollback, and [graph construction](national.md) for the routing rules.
 
-Use the [reviewed sample](../docs/research/catalogue.md) from [NParks Tracks](https://data.gov.sg/datasets/d_306cc1018cb733346681883ee6d73054/view), accessed 16 December 2026 under the [Singapore Open Data Licence 1.0](https://data.gov.sg/open-data-licence). Keep the original GeoJSON bytes. A new download can differ. Review rights, schema and coverage before changing the hash and access date in [the operational definition](tracks.json). This manual local trial accepts only the reviewed file. No provider polling or automated rights verification.
+Run the network and graph tests without a database or live provider access.
+
+```sh
+uv run --python 3.12 --with pytest --with 'psycopg[binary]' \
+  --with osmium==4.4.0 --with scipy==1.16.3 --with shapely==2.2.0 \
+  --with requests==2.34.2 --with defusedxml==0.7.1 \
+  python -m pytest -q pipelines/test_network.py pipelines/test_national.py
+```
+
+## Optional PostGIS and Airflow lab
+
+This independent publisher exercises reviewed snapshots, permissions, lineage and recovery. It has its own SQL reader and [admin console](../web/admin/README.md). It does not serve the Singapore map or build routing graphs. For container setup see the [Compose guide](../ops/test/README.md).
+
+If the reviewed files are unavailable, you can still [run the tests](#prepare-the-test-environment) and [exercise Airflow with synthetic data](#check-airflow-without-reviewed-downloads).
+
+Use the [reviewed sample](../docs/research/catalogue.md) from [NParks Tracks](https://data.gov.sg/datasets/d_306cc1018cb733346681883ee6d73054/view), accessed 16 December 2026 under the [Singapore Open Data Licence 1.0](https://data.gov.sg/open-data-licence). Keep the original GeoJSON bytes. A new download can differ. Review rights, schema and coverage before changing the hash and access date in [the operational definition](tracks.json). The manual publisher checks the file digest before import. It does not poll providers or verify rights.
 
 ### Retrieve the reviewed input
 
-From the repository root, run these commands with curl and jq. The temporary download URL is short-lived. The public endpoint can rate-limit requests. On 16 December 2026, an anonymous download returned 25,252,264 bytes matching the reviewed hash. A mismatch means the source has changed. Review a replacement separately before publishing it.
+Use a retained copy of each reviewed file where available. These commands use curl and jq to check what the provider offers today. Stop on any checksum mismatch. The [December audit](../docs/upgrade-audit.md) found changes in three of the four downloads. The temporary download URL is short-lived. The public endpoint can rate-limit requests. On 16 December 2026, an anonymous download returned 25,252,264 bytes matching the reviewed hash. A mismatch means the source has changed. Review a replacement separately before publishing it.
 
 ```sh
 export TRACKS_FILE="$(mktemp -d)/tracks.geojson"
@@ -17,7 +32,7 @@ curl -fsSL "$url" -o "$TRACKS_FILE"
 printf '%s  %s\n' "$(jq -r .sha256 pipelines/tracks.json)" "$TRACKS_FILE" | sha256sum -c -
 ```
 
-For the current map, also download the reviewed [NParks Park Connector Loop](https://data.gov.sg/datasets/d_a69ef89737379f231d2ae93fd1c5707f/view) from the same access date under the same licence. Omitting this file publishes the original Tracks-only view. Use both inputs to reproduce Punggol.
+For the Loop supplement, check the reviewed [NParks Park Connector Loop](https://data.gov.sg/datasets/d_a69ef89737379f231d2ae93fd1c5707f/view) from the same access date under the same licence. The Loop supplement is optional for the CLI. The Compose replay uses all four files.
 
 ```sh
 export LOOP_FILE="$(dirname "$TRACKS_FILE")/loop.geojson"
@@ -40,34 +55,67 @@ for key in connectors cycling; do
 done
 ```
 
-### Run the publisher
+### Prepare the test environment
 
-From the repository root, set libpq environment variables for a local PostgreSQL database with PostGIS enabled in public. Set TRACKS_FILE to the absolute GeoJSON path. Tests use isolated schemas and need schema creation privileges.
+Set libpq environment variables (`PGHOST`, `PGPORT`, `PGUSER` and `PGDATABASE`) for a fresh test database with PostGIS enabled in `public`. Tests create isolated schemas. The role needs permission to create schemas and install the publication tables. Run from the root. The tests use synthetic inputs and can run before you have any reviewed files.
 
 ```sh
-uv venv --python 3.12 /tmp/pcn-publication
-source /tmp/pcn-publication/bin/activate
-uv pip install 'psycopg[binary]==3.3.10' pytest
-psql -v ON_ERROR_STOP=1 -f pipelines/publication.sql
+uv venv --python 3.12 .temp/publication
+source .temp/publication/bin/activate
+uv pip install 'psycopg[binary]==3.3.10' pytest osmium==4.4.0 scipy==1.16.3 \
+  shapely==2.2.0 requests==2.34.2 defusedxml==0.7.1
 python -m pytest -q pipelines
-python -m pipelines.publication "$TRACKS_FILE" "${LOOP_FILE:-}" "${URA_CONNECTORS_FILE:-}" "${URA_CYCLING_FILE:-}"
 ```
 
-Airflow needs the same database environment and source path on the task worker. The following runs the manual DAG locally with isolated orchestration metadata.
+### Set up the manual DAG
+
+With the virtual environment active, configure isolated Airflow metadata. The task worker uses the same libpq variables as the publisher. This DAG has no automatic schedule.
 
 ```sh
 uv pip install apache-airflow==3.1.8
 export PYTHONPATH="$PWD" AIRFLOW_HOME="$(mktemp -d)"
 export AIRFLOW__CORE__LOAD_EXAMPLES=False AIRFLOW__CORE__DAGS_FOLDER="$PWD/pipelines/dags"
 airflow db migrate
+airflow tasks list pcn_paths
+```
+
+### Check Airflow without reviewed downloads
+
+With the above environment, run a backfill against a new disposable database. This check needs permission to create the database and enable PostGIS. The [admin fixture](../web/admin/fixture.py) creates synthetic versions. The first task recomputes the reports for the selected version. The other three tasks skip processing during a backfill. The active publication stays unchanged.
+
+```sh
+(
+  set -eu
+  export PGDATABASE=apcn_test_dag
+  createdb "$PGDATABASE"
+  python -m web.admin.fixture
+  version=$(psql -XAt -v ON_ERROR_STOP=1 -c 'select version from pcn_active join recoverable_paths using(version)')
+  test -n "$version"
+  airflow dags test pcn_paths -c "{\"backfill\":\"$version\"}"
+  test "$version" = "$(psql -XAt -v ON_ERROR_STOP=1 -c 'select version from pcn_active')"
+)
+```
+
+The subshell keeps your original database settings. The disposable database remains available for inspection. Use a new `apcn_test_` name on the next run.
+
+### Publish reviewed files
+
+For the full import, install the schema once in a fresh database and set `TRACKS_FILE` to the absolute reviewed path. The CLI runs independently of Airflow.
+
+```sh
+psql -v ON_ERROR_STOP=1 -f pipelines/publication.sql
+python -m pipelines.publication "$TRACKS_FILE" "${LOOP_FILE:-}" "${URA_CONNECTORS_FILE:-}" "${URA_CYCLING_FILE:-}"
+```
+
+To run the same publication through Airflow, export the reviewed paths in the worker environment and use the [manual DAG setup](#set-up-the-manual-dag).
+
+```sh
 airflow dags test pcn_paths
 ```
 
 After the command exits, query PostgreSQL directly. No Airflow process or Python runtime is required for reads.
 
 ```sh
-printf '{' > "$AIRFLOW_HOME/broken.geojson"
-python -m pipelines.publication "$AIRFLOW_HOME/broken.geojson"  # expect checksum rejection
 psql -c "select p->'metadata', jsonb_array_length(p->'features') from pcn_paths(103,1,105,2) p"
 ```
 
@@ -77,22 +125,21 @@ Use `pcn_paths(west,south,east,north[,tolerance])` with validated WGS84 viewport
 
 Tracks keep their source OBJECTID. Loop records have `properties.source = "loop"`, the loop name in pathType and null permissions. Their API ID is 2³¹ + OBJECTID. PostGIS stores them under negative keys so they draw first. Both definitions determine the version. The Loop bytes are retained in pcn_loop_sources. Display both attribution links with the shared date and licence. [Coverage and limitations](../docs/research/gate.md#punggol-coverage-review).
 
-Reapply publication.sql on existing installations to widen segment IDs. URA connector and cycling IDs add 2³² and 2³³ respectively to OBJECTID. The publisher retains raw files in pcn_plan_sources and leaves permissions null. Reapply the SQL before publishing with exact_plan_v1. Identical whole geometries within a URA class share the lowest display ID and list original OBJECTIDs in sourceIds. Source and pathType reflect CLASSIFCTN or PRP_STATUS, except that identical cycling lines with both statuses become CONFLICT. See the [overlap replay](../docs/research/pcn-status-sources.md#overlap-experiment-and-display-decision). The [Master Plan comparison](../docs/research/gate.md#master-plan-comparison) documents interpretation. Display every source link.
+URA connector and cycling IDs add 2³² and 2³³ respectively to OBJECTID. The publisher retains raw files in pcn_plan_sources and leaves permissions null. Identical whole geometries within a URA class share the lowest display ID and list original OBJECTIDs in sourceIds. Source and pathType reflect CLASSIFCTN or PRP_STATUS, except that identical cycling lines with both statuses become CONFLICT. See the [overlap replay](../docs/research/pcn-status-sources.md#overlap-experiment-and-display-decision). The [Master Plan comparison](../docs/research/gate.md#master-plan-comparison) documents interpretation. Display every source link.
 
-For this demo, warn at 30 days from source access and withhold features at 90 days. These are local policy choices. Replaying the same file does not renew it. Version identity hashes the sorted definition including the reviewed source digest. Advance the processor identifier and supported version check when changing transformation or validation semantics. The original bytes, metadata and spatial rows are committed with the active pointer. Historical snapshots are retained locally.
+For the SQL reader, warn at 30 days from source access and withhold features at 90 days. These are local policy choices. Replaying the same file does not renew it. Version identity hashes the sorted definition including the reviewed source digest. Advance the processor identifier and supported version check when changing transformation or validation semantics. The original bytes, metadata and spatial rows are committed with the active pointer. Historical snapshots are retained locally.
 
-## Verification on 16 December 2026
+### Historical reference from 16 December 2026
 
 Local execution and Airflow 3.1.8 DAG test run `manual__2026-12-16T05:02:46.303953+00:00` returned version `1c672d4c1fa0432c4d9b70c88fffc7687796bd38ec5eb182a6640a3065fb3778`. Of 15,425 source features, 2,765 were connectors, 357 prohibited cycling and 19 had unknown cycling status. After a checksum rejection with Airflow stopped, both full and simplified reads still returned 2,765 connectors. The synthetic replay test also supplies matching fixture hashes to exercise parser rejection and transaction rollback on malformed geometry.
 
 ## Reviewed sections
 
-Reapply publication.sql before publishing to add the nullable review column. The CLI and Airflow read [sections.json](sections.json) for each supplied Loop or Master Plan snapshot. This separate file pins original dataset hashes and OBJECTIDs. Its applicable entries participate in the publication hash. A mismatch, missing representative ID, duplicate assignment or invalid status rejects the transaction. Reassess entries against new source versions and check for newer announcements before changing the digest. See the [review record](../docs/research/pcn-status-sources.md#section-review). The original files, classifications, geometry and permissions are unchanged.
+The CLI and Airflow read [sections.json](sections.json) for each supplied Loop or Master Plan snapshot. This separate file pins original dataset hashes and OBJECTIDs. Its applicable entries participate in the publication hash. A mismatch, missing representative ID, duplicate assignment or invalid status rejects the transaction. Reassess entries against new source versions and check for newer announcements before changing the digest. See the [review record](../docs/research/pcn-status-sources.md#section-review). The original files, classifications, geometry and permissions are unchanged.
 
 ## Incremental PCN assessments
 
-Reapply `publication.sql` to add the assessment tables. The publisher command above
-also refreshes three internal reports. Existing PCN snapshots can seed the reports
+The publisher command above refreshes three internal reports. Existing PCN snapshots can seed the reports
 without another download or any change to map versions. With the same database
 environment, run this from the repository root.
 
@@ -143,85 +190,3 @@ calculations in the publishing transaction before it returns. A failed urgent
 calculation rolls back that source change too. The manual Airflow DAG runs
 one task per definition and the CLI drains changes immediately after source
 commit. Neither polls for new versions in the background.
-
-## Local Lornie routing trial
-
-Follow the [limited decision](../docs/research/gate.md#revised-decision-for-14--16-december-2026).
-Apply publication.sql and publish the reviewed Tracks input as above. This manual
-step reads only the retained Tracks bytes of the active publication. Loop and URA
-are never graph inputs, even when present in the parent snapshot.
-
-```sh
-python -m pipelines.graph
-TRACKS_FILE="$TRACKS_FILE" python -m pytest -q pipelines/test_graph.py
-# Configure PCN_DATABASE_URL for the web server as in web/pcn/README.md.
-cd web
-bun install --frozen-lockfile
-TEST_ROUTING_GRAPH=yes bun test routing/graph.test.ts
-```
-
-[Review and corrections](lornie.json) pin the digest, original zero-based inclusive
-vertex range and bidirectional use. Record verified closures as lower vertex
-indices in closed, blocking each adjacent pair both ways. Update evidence with
-each correction. Rebuild to activate a change or replay an earlier eligible
-review. Source geometry remains in pcn_versions. No inference at coincident
-points. Synthetic junctions require an explicit shared name, grade and identical
-coordinates. Unknown and denied permissions never grant access.
-
-The routing.v1 package contains required WGS84 nodes (longitude first), directed
-edges with permitted modes and EPSG:3414 lengths in metres, and a graph-wide
-optional PCN attribute from Tracks PARK_TYPE when compatible. All share one
-SHA-256 over UTF-8 payload text. Versioning includes the review, processor and
-parent publication. The transaction replaces a single pointer after validation.
-An invalid replacement leaves the last eligible package available. For this
-trial the graph expires at the Tracks warning threshold (30 days after access).
-A failed build cannot communicate an urgent closure. Suspend the trial if
-access is disputed.
-
-GET api/graph and serverGraph() both read routing_graph() independently of
-Airflow. Pass the original response text to decodeGraph on download and reuse.
-The checksum detects corruption. It does not authenticate the publisher.
-Keep this local. Always show the linked [NParks Tracks](https://data.gov.sg/datasets/d_306cc1018cb733346681883ee6d73054/view)
-credit, access date (16 December 2026), [Singapore Open Data Licence 1.0](https://data.gov.sg/open-data-licence)
-and warning, including for cached data. No endorsement or public release.
-
-Tracks-only replay on 16 December 2026 produced
-`020c0ced6d62669569a6a6026e0e5bd3ef0b78aa2566be0fd9ea4adbd99d6faa`.
-Bun decoded the same 4,118-byte uncompressed handler response as the server
-reader. Both modes cover only OBJECTID 15200 vertices 9–18, 656.10 m over
-nine pairs and 18 directed edges. No approaches, field checks or live closures.
-
-## Northeast routing trial
-
-Use an isolated PostGIS database with the reviewed four-source publication above. Check PGDATABASE before running the publisher. The default graph command still builds Lornie alone. This opt-in variant includes seven more [reviewed records](northeast.json) from the same pinned Tracks snapshot. The [gate](../docs/research/gate.md#northeast-trial--16-december-2026) lists exclusions. Each parts array specifies a complete traversal in source orientation. Part boundaries must match exactly. Closures use segment indices in that assembled order. Only named junctions with matching grade and coordinates join records. Graph defaults mark Tracks connectors. Park edges override pcn to false. Unknown attribute schemas drop both defaults and overrides.
-
-```sh
-python -m pipelines.graph --northeast
-TRACKS_FILE="$TRACKS_FILE" python -m pytest -q pipelines/test_graph.py
-```
-
-Use a separate PCN_DATABASE_URL for the read-only trial role. In addition to the [display grants](../web/pcn/README.md#local-database-access), grant SELECT on routing_active and routing_versions and execute access to routing_graph(). Keep that URL in the process environment when starting the server and running the checks.
-
-```sh
-cd web
-bun install --frozen-lockfile
-TEST_ROUTING_GRAPH=1 TEST_NORTHEAST=1 bun test routing/graph.test.ts
-TEST_NORTHEAST=1 uv run mapping/trial.py
-PORT=3001 bun run dev
-```
-
-The 16 December 2026 trial produced graph c336dce8db37ff9345a1735a2ed3eebcf7ebc5ae1b98ad7395903f9441b5bcbf from display version 4390dd8c93faae95906a882f1029559961e2b4d995c9045b1d065d540e121dd6. It has 582 nodes, 1,152 directed edges and seven components, with about 4,445 m counted once per bidirectional segment including Lornie. The graph endpoint returned 165,584 bytes. Use [the examples](../docs/prototype/README.md#northeast-review--ticket-32) to check both profiles. Closing the trial process leaves the original service unchanged.
-
-## Connected northeast research build
-
-Separate opt-in publication for [ticket 33](../docs/research/connected.md). Obtain the reviewed [BBBike extract](osm.json) as OSM_FILE. The upstream filename changes contents over time. A new digest or expired review requires a fresh assessment. Run from the repository root within the review window.
-
-```sh
-export APCN_GRAPH_DIRECTORY="$PWD/.temp/connected"
-ALWAYSPCN_PUBLIC_GRAPH="$(uv run pipelines/osm.py "$OSM_FILE" "$APCN_GRAPH_DIRECTORY")" || exit 1
-export ALWAYSPCN_PUBLIC_GRAPH
-```
-
-The command verifies the PBF, then atomically writes a versioned file in a dedicated directory. Run the reader as the same user. Keep previous versions while results remain valid. This independent experiment leaves Airflow and PostGIS publications untouched. See [distribution checks](../docs/research/osm-trial-rights.md).
-
-The optional [riverbank experiment](../docs/research/sengkang.md#rebuild) adds `--riverbank` to the command above. The [reviewed correction](riverbank.json) is scoped to the pinned extract and expires independently. The original build and national component audit retain the junction block.

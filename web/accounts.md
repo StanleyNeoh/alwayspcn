@@ -1,63 +1,37 @@
-# Web accounts
+# Accounts and plugins
 
-The default server runs guest-only, without an identity database or Google credentials. The account menu explains when sign-in is unavailable. Never use production data in this prototype.
+The [web server](../README.md#run-locally) starts in guest mode with the map, layers and directions available. Sign-in adds workspace sync and access to eligible plugins. **Menu → Account** reports when sign-in is unavailable.
 
-For Google sign-in, set these variables in the server environment or the ignored `web/.env.local` before starting `bun server.ts`.
+## Optional Google sign-in
 
-- `APCN_URL` is the public application root, including any proxy prefix and trailing slash. Use HTTPS except for loopback development. For example, for `https://example.org/proxy/3000/`, register `https://example.org/proxy/3000/api/auth/callback/google` as the Google web client's authorized redirect URI. Preserve Origin, Cookie and Set-Cookie at the proxy.
-- Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` for that client.
-- Use a persistent random `BETTER_AUTH_SECRET` of at least 32 bytes. Keep it and the Google secret server-side.
-- Set `APCN_AUTH_DATABASE_URL` to a dedicated PostgreSQL database. Better Auth runs schema migrations on configured startup. Start a single instance during migration.
-- Optionally set `APCN_ADMIN_IDS` to comma-separated internal IDs from the signed-in Account menu. Verify the account owner before granting privileges and restart after changes.
+Set these values in the server environment or an ignored `web/.env.local` file. Keep credentials out of the repository and client builds.
 
-Better Auth maps Google identities to internal user IDs. Sessions expire after a day. Use `sessions.protect(request, "admin", render)` or `"account"` for protected pages and APIs. Send same-origin mutation requests. Browser consumers use `showAccount(reason)` and `onAccountChange(listener)` from `account.ts`. The listener immediately receives the current identity (null while checking), then receives changes. Its return value is an unsubscribe function.
+| Server variable | Value |
+| --- | --- |
+| `APCN_URL` | The public origin, such as `https://map.example.org`. Only loopback development may use HTTP. Omit paths, credentials, queries and fragments. |
+| `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` | Credentials of the Google web client. |
+| `BETTER_AUTH_SECRET` | Stable random secret. Generate at least 32 random bytes. |
+| `APCN_AUTH_DATABASE_URL` | PostgreSQL connection URI for a dedicated account database. The app creates its tables at startup. Better Auth manages its own schema. |
+| `APCN_ADMIN_IDS` | Optional comma-separated internal user IDs. Verify the account owner before granting access. Restart after changes. |
 
-The app opens the stock workspace for everyone. Signing in keeps the active map in memory and never writes guest choices to an existing account. Saving customizations belongs to ticket 21. Logout clears the page, notifies other tabs and opens a fresh guest map. Session checks run on focus, page restoration and every 30 seconds while signed in.
+Register `https://map.example.org/api/auth/callback/google` as the Google redirect URI for that example origin. For a local test at `http://localhost:3000`, use `http://localhost:3000/api/auth/callback/google` and open the same origin in the browser. The popup returns to `/auth-return`. Preserve Origin, Cookie and Set-Cookie headers and WebSocket upgrades at the HTTPS endpoint.
 
-Run `bun test auth.test.ts` for isolated sessions and Google redirect and denial checks. The test database and password fixture exist only in tests. Run `uv run mapping/browser.py` for browser workflows using local responses. A live Google consent round trip requires a configured test client.
+The server verifies sessions on protected requests. A browser uses a session cookie. An [installed client](../native/README.md#optional-google-sign-in) exchanges its identity token at `/api/auth/installed` and stores its own signed session. Sessions last a day. Mutations require a matching Origin. Logout clears the current browser view, notifies other tabs and returns to a guest map.
 
-## Plugin library
+## Workspace sync
 
-Open Plugins or follow `./#plugins` from Administration. The workspace provider stays mounted. Admins can suspend a contribution globally and independently choose whether guests receive it. Mandatory guest plugins retain their membership during suspension. Each accepted change appends a row to `plugin_audit` in the account database with the actor, timestamp, plugin ID and changed fields. Run one application server. It restores the flags in sequence on startup, pushes changes over a same-origin WebSocket and offers GET fallback at `./api/plugins`. Forward WebSocket upgrades at the proxy for immediate updates. POST requires an admin session and matching Origin.
+`GET /api/workspace` initializes the account from guest defaults on first access. `PUT /api/workspace` replaces the enabled plugin IDs, ordered pins and plugin preferences for the signed-in user. Both methods require `X-Account` with the current user ID from `GET /api/session`. A missing or mismatched ID returns 403. The app stores one row per account in `account_workspaces`. Start with a fresh development database. Previous workspace and saved-item documents are not imported. The web toolbar shows up to two pinned shortcuts. Additional tools are available through **Menu → Plugins**. The mobile client exposes tools through its own controls.
 
-Register metadata and resource audiences in `catalog.ts`, implementations in `guest.ts` and server resources in `handlers.ts`. Handlers name their owning plugin and the dataset they serve, including tiles. The server checks the owner, transitive requirements and resource audience on every request. Declare required plugin versions exactly. Optional dependencies never cause activation. Use `library.enable` and `library.disable` to present the complete approval plan. Use `library.active` to filter saved choices without deleting them. A workspace subscribes to contributions and returns a disposer per mount. Release listeners, temporary UI and data on disposal. The launcher calls `update` to change only affected mounts.
+Map style, layer visibility, opacity, order and selected groups are account preferences. Stops, route results, road penalties and server calculation consent are outside the workspace document. Road penalties and consent are device settings and can therefore persist on a shared device after logout.
 
-## Workspace choices
+Reload or sign in again to pick up changes from another device. Clients have no offline write queue. Concurrent writes from two devices can overwrite each other.
 
-The authenticated application endpoint `./api/workspace` reads (GET) and replaces
-(PUT) the current user's enabled IDs, ordered pins and plugin preferences. The
-server initializes each account once from guest defaults. Clients keep absent,
-suspended and unsupported entries in the document and apply the current
-catalogue before mounting contributions. On small screens one account pin is
-visible, with the remaining shortcuts inside Plugins. Desktop shows two.
-Map style, visibility, opacity, supported layer order and source choices follow
-the account. Routing execution stays on the device.
+## Plugin availability
 
-A client reads on sign-in or page load and serializes edits. Reopen the workspace
-to retrieve edits made elsewhere. Concurrent edits to the same document can
-overwrite one another. There is no offline queue. Logout discards client state.
-The shell supplies scoped preferences and shortcut buttons to workspace providers.
-The server's `accountDocuments(authPool)` stores JSON by authenticated account ID
-and document key. Other account features should use separate keys and their own
-authorization and validation.
+Register a plugin and its audience in [catalog.ts](catalog.ts), its web and native contributions in [guest.ts](guest.ts) and [App.tsx](../native/App.tsx), and server resources in [handlers.ts](handlers.ts). The shell checks declarations, including versions, required dependencies, dataset access and device permissions. Each contribution releases its UI and listeners when unmounted.
 
-Run `bun test workspace.test.ts` for session isolation. Set
-`APCN_TEST_DATABASE` to an isolated PostgreSQL database name and configure
-libpq connection variables including `PGUSER` to also exercise database writes
-inside a temporary schema and rolled-back transaction.
+Admins can change availability and guest defaults under [Plugins](http://127.0.0.1:3000/#plugins). The workspace stays mounted. Mandatory guest plugins keep their membership when suspended. `POST /api/plugins` requires an administrator and matching origin. Each change is recorded in `plugin_audit`. Run one server process. It restores flags on startup and publishes changes over WebSocket at `/api/plugins`. A GET also returns current flags. The separate [admin console](admin/README.md) reads the optional data lab.
 
-## Saved
+## Checks
 
-Mapping and Routing declare the `saved` permission. The shell supplies a
-plugin-scoped Saved interface. Register each kind with a handler that validates
-and reopens its payload. Call `save(kind, suggestedName, value)` on explicit user
-action. Guests see the account prompt before any write. Routing stores weights
-for a profile. A route also includes mode, ordered points and score tolerance.
-Reopening restores planning inputs. Calculation is explicit, using the current
-graph and the device's execution setting.
-
-The client reloads Saved when opened or eligibility changes. Authenticated
-`./api/saved` GET and PUT requests include the expected account ID. Each object
-uses a separate `saved:<plugin>:<uuid>` document. Renaming keeps the ID and
-duplicating creates a new one. The server checks current workspace choices and
-plugin availability on reads and writes. Disabling a plugin retains its items.
+From `web/` run `bun test auth.test.ts workspace.test.ts` and `uv run mapping/browser.py` after [installing Chromium](../README.md#development). The session tests use in-memory credentials and verify the Google callback and denial flow. Configure `APCN_TEST_DATABASE` as a disposable PostgreSQL database name along with `PGHOST`, `PGPORT` and `PGUSER` for the concurrency test. A real Google sign-in needs configured clients.

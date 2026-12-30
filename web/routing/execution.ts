@@ -1,8 +1,7 @@
 import { routeRejection } from "./unreachable";
-import { connectedVersion, singaporePlanner } from "./variant";
 import { onDevice } from "./device";
-import { load, type Read } from "./load";
-import { alternatives, type Request } from "./solve";
+import type { Read } from "./load";
+import type { alternatives, Request } from "./solve";
 import type { Graph } from "./graph";
 
 const key = "alwayspcn.routing.server";
@@ -38,7 +37,6 @@ export function dismiss() {
 export type Calculation = {
   routes: ReturnType<typeof alternatives>;
   cached: boolean;
-  pinned?: Graph;
   graph: Pick<Graph, "version" | "source" | "warning">;
 };
 export async function execute(
@@ -55,20 +53,7 @@ export async function execute(
       localStorage.setItem(marker, token);
     } catch {}
     try {
-      if (
-        singaporePlanner() &&
-        typeof Worker !== "undefined" &&
-        typeof document !== "undefined"
-      )
-        return await onDevice(read, input, signal, progress);
-      const { graph, cached } = await load(read, signal, progress);
-      signal.throwIfAborted();
-      return {
-        graph,
-        pinned: graph,
-        cached,
-        routes: alternatives(graph, input),
-      };
+      return await onDevice(read, input, signal, progress);
     } finally {
       try {
         if (localStorage.getItem(marker) === token) dismiss();
@@ -92,12 +77,7 @@ export async function execute(
     throw Error(
       "Server unavailable. Reconnect and retry or turn off server calculation.",
     );
-  const expected = connectedVersion();
-  if (
-    expected === "current"
-      ? result.graph.source.id !== "singapore"
-      : expected && result.graph.version !== expected
-  )
-    throw Error("Trial graph changed. Reload and try again.");
+  if (result.graph?.source?.id !== "singapore")
+    throw Error("Invalid server graph.");
   return { graph: result.graph, cached: result.cached, routes: result.routes };
 }

@@ -3,6 +3,8 @@
 Triage: ready-for-agent
 Status: open
 
+> Original product proposal. For implemented features, current setup and retired interfaces, see the [project documentation](../../docs/README.md). The stories include proposed capabilities outside the present planner.
+
 ## Problem Statement
 
 People walking or cycling in Singapore want to choose a journey based on the paths they prefer, see what a detour buys them and know where the data is incomplete. Everyday needs vary from finding a park connector to finding food or checking the weather. A fixed interface makes those choices harder. Developers need to add those capabilities without changing the application shell. Operators need to explain the evidence behind a feature and keep the map usable when a feed or scheduler fails.

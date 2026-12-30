@@ -42,7 +42,7 @@ def test_mode_specific_return_paths_and_lineage(tmp_path):
         ],
         relations='<relation id="1"><member type="way" ref="9" role="from"/><tag k="type" v="restriction"/></relation>',
     )
-    assert [link[3:] for link in batched(graph["links"], 5)] == [
+    assert [(link[3] & 63, link[4]) for link in batched(graph["links"], 5)] == [
         (7, 1),
         (11, 2),
         (31, 3),
@@ -75,7 +75,7 @@ def test_restrictions_and_grade_separation(tmp_path):
         {9: {"barrier": "gate"}, 10: {"bicycle": "no"}},
         '<relation id="1"><member type="way" ref="9" role="from"/><tag k="type" v="restriction"/></relation>',
     )
-    assert [link[3:] for link in batched(graph["links"], 5)] == [
+    assert [(link[3] & 63, link[4]) for link in batched(graph["links"], 5)] == [
         (15, 1),
         (15, 1),
         (15, 2),
@@ -84,16 +84,6 @@ def test_restrictions_and_grade_separation(tmp_path):
         (3, 9),
     ]
     assert len(graph["xy"]) == 14
-
-
-def test_unknown_source_fails_before_publish(tmp_path):
-    from pipelines.national import publish
-
-    source = tmp_path / "input.pbf"
-    source.write_bytes(b"unreviewed")
-    with pytest.raises(ValueError, match="digest"):
-        publish(source, tmp_path / "graphs")
-    assert not (tmp_path / "graphs").exists()
 
 
 def test_turn_exceptions_and_no_riding_bridges(tmp_path):
@@ -111,7 +101,7 @@ def test_turn_exceptions_and_no_riding_bridges(tmp_path):
     <relation id="1"><member type="way" ref="1" role="from"/><tag k="type" v="restriction"/><tag k="except" v="bicycle"/></relation>
     <relation id="2"><member type="way" ref="2" role="from"/><tag k="type" v="restriction"/><tag k="restriction:foot" v="no_right_turn"/></relation>""",
     )
-    assert [link[3:] for link in batched(graph["links"], 5)] == [
+    assert [(link[3] & 63, link[4]) for link in batched(graph["links"], 5)] == [
         (15, 1),
         (12, 2),
         (3, 3),
@@ -134,7 +124,7 @@ def test_vehicle_and_walking_restrictions(tmp_path):
         ],
         {3: {"foot": "no"}},
     )
-    assert [link[3:] for link in batched(graph["links"], 5)] == [
+    assert [(link[3] & 63, link[4]) for link in batched(graph["links"], 5)] == [
         (15, 1),
         (12, 1),
         (3, 2),

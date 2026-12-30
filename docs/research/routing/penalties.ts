@@ -1,6 +1,5 @@
 // From the repository root, run bun docs/research/routing/penalties.ts.
 // Use in-process handlers with public landmarks. No trips go over the network.
-import "../../../web/defaults";
 import { strict as assert } from "node:assert";
 import { placeSearch } from "../../../web/mapping/search";
 import { coverage } from "../../../web/routing/coverage";

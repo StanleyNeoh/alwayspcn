@@ -1,5 +1,7 @@
 # Which park connectors exist or are planned?
 
+> Historical study. Use the [project documentation](../README.md) for current features, setup and verification.
+
 Reviewed 16 December 2026. **Use NParks Tracks for mapped PCN paths. Show URA alignments without a match as unverified.** Reserve a planned filter for sections supported by explicit, dated project evidence. A gap between two maps can also reflect differences in coverage, alignment or publication dates.
 
 ## What the islandwide sources support

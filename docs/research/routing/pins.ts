@@ -1,9 +1,10 @@
 import { UnreachablePin } from "../../../web/routing/unreachable";
 import { decodeGraph } from "../../../web/routing/graph";
+import { defaultPenalties } from "../../../web/routing/penalties";
 import { solve, type Request } from "../../../web/routing/solve";
 
 const g = await decodeGraph(await Bun.file(Bun.argv[2]).text());
-if (!g.compact) throw Error("Expected a compact graph");
+
 const places: Record<string, Request["origin"]> = {
   jurong: [103.7422, 1.333],
   bay: [103.8545, 1.2834],
@@ -33,7 +34,9 @@ for (let mask of [3, 12, 16]) {
     }
   console.log(mask, (m / 1000).toFixed(3), n);
 }
-console.log("from to mode shortest_m pushed_m riding_m pushed_m prefer_pcn_m");
+console.log(
+  "from to mode default_m dismount_m footpath_5x_m dismount_m pcn_1x_m",
+);
 for (const mode of ["walking", "cycling"] as const) {
   for (const [a, b] of [
     ["jurong", "bay"],
@@ -45,7 +48,12 @@ for (const mode of ["walking", "cycling"] as const) {
     ["bukit", "bugis"],
     ["kallang", "bay"],
   ]) {
-    const req = { origin: places[a], destination: places[b], mode };
+    const req = {
+      origin: places[a],
+      destination: places[b],
+      mode,
+      penalties: defaultPenalties,
+    };
     try {
       const r = solve(g, req);
       const push = (route: typeof r) =>
@@ -57,9 +65,15 @@ for (const mode of ["walking", "cycling"] as const) {
         );
       const preferred =
         mode === "cycling"
-          ? solve(g, { ...req, weights: { dismount: -1 } })
+          ? solve(g, {
+              ...req,
+              penalties: { ...defaultPenalties, footpath: 5 },
+            })
           : r;
-      const pcn = solve(g, { ...req, weights: { pcn: 1 } });
+      const pcn = solve(g, {
+        ...req,
+        penalties: { ...defaultPenalties, pcn: 1 },
+      });
       console.log(
         a,
         b,

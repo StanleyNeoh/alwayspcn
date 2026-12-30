@@ -1,6 +1,5 @@
 import { Menu, Puzzle } from "lucide";
 import { icon } from "./icons";
-import { nationalMap } from "./public-map";
 import { accountTrigger, onAccountChange, showAccount } from "./account";
 import type { Account } from "./auth";
 import type { openWorkspace } from "./shell";
@@ -12,43 +11,30 @@ import "./launcher.css";
 export function launch(workspace: ReturnType<typeof openWorkspace>) {
   const trigger = document.createElement("button");
   trigger.className = "plugin-launch";
-  trigger.textContent = "Plugins";
   const content = document.createElement("section");
   content.className = "library";
   content.ariaLabel = "Plugins";
   const nav = document.createElement("nav");
   nav.className = "destinations";
   nav.ariaLabel = "Workspace";
-  const home = document.createElement("button");
-  home.textContent = workspace.destination ?? "Workspace";
-  home.onclick = () => workspace.panel.close("replace");
-  const saved = document.createElement("button");
-  saved.textContent = "Saved";
-  saved.onclick = () => workspace.saved.open(saved);
-  const compact = nationalMap();
-  let panel = content;
-  if (compact) {
-    trigger.title = trigger.ariaLabel = "Menu";
-    trigger.replaceChildren(icon(Menu, 22));
-    const plugins = document.createElement("details");
-    const label = document.createElement("summary");
-    label.append(icon(Puzzle), "Plugins");
-    plugins.append(label, content);
-    plugins.open = location.hash === "#plugins";
-    panel = document.createElement("section");
-    panel.className = "settings-menu";
-    panel.ariaLabel = "Menu";
-    panel.innerHTML = "<h2>Settings</h2>";
-    accountTrigger.append("Account");
-    panel.append(workspace.menu, accountTrigger, plugins);
-    nav.append(trigger);
-  } else nav.append(home, trigger, saved);
+  trigger.title = trigger.ariaLabel = "Menu";
+  trigger.replaceChildren(icon(Menu, 22));
+  const plugins = document.createElement("details");
+  const label = document.createElement("summary");
+  label.append(icon(Puzzle), "Plugins");
+  plugins.append(label, content);
+  plugins.open = location.hash === "#plugins";
+  const panel = document.createElement("section");
+  panel.className = "settings-menu";
+  panel.ariaLabel = "Menu";
+  panel.innerHTML = "<h2>Settings</h2>";
+  accountTrigger.append("Account");
+  panel.append(workspace.menu, accountTrigger, plugins);
+  nav.append(trigger);
   workspace.toolbar.prepend(nav);
   let flags: Flags | undefined;
   let choices: Choices | undefined;
   let failed = false;
-  const phone = matchMedia("(max-width:720px)");
-  phone.onchange = render;
   const status = document.createElement("p");
   status.ariaLive = "polite";
   let pending = Promise.resolve();
@@ -59,7 +45,7 @@ export function launch(workspace: ReturnType<typeof openWorkspace>) {
     pending = pending
       .then(async () => {
         if (user !== account) return;
-        const response = await fetch("./api/workspace", {
+        const response = await fetch("/api/workspace", {
           method: "PUT",
           headers: {
             "Content-Type": "application/json",
@@ -78,7 +64,7 @@ export function launch(workspace: ReturnType<typeof openWorkspace>) {
   let user: Account | null = null;
   const name = (id: string) => catalog.find((p) => p.id === id)?.name ?? id;
   function render() {
-    content.innerHTML = compact ? "" : "<h2>Plugins</h2>";
+    content.replaceChildren();
     if (!flags) {
       content.append("Connecting to the plugin library…");
       return;
@@ -98,15 +84,12 @@ export function launch(workspace: ReturnType<typeof openWorkspace>) {
     const required = catalog.filter((p) => p.workspace).map((p) => p.id);
     const active = access.active([...new Set([...required, ...state.enabled])]);
     workspace.update(active);
-    workspace.saved.configure(user?.id, () => {
-      void showAccount("Sign in to save and reopen items across devices.");
-    });
     const overflow = document.createElement("div");
     overflow.className = "overflow";
     content.append(status, overflow);
     const order = workspace.arrange(
       user ? state.pins : state.pins.toReversed(),
-      user && phone.matches && !compact ? 1 : 2,
+      2,
       overflow,
     );
     if (user) {
@@ -171,7 +154,7 @@ export function launch(workspace: ReturnType<typeof openWorkspace>) {
         details.append(line);
       }
       article.append(heading);
-      if (!compact || user?.admin) article.append(summary, details);
+      if (user?.admin) article.append(summary, details);
       const enabled = active.includes(p.id);
       const button = document.createElement("button");
       try {
@@ -218,7 +201,7 @@ export function launch(workspace: ReturnType<typeof openWorkspace>) {
           input.onchange = async () => {
             input.disabled = true;
             try {
-              const response = await fetch("./api/plugins", {
+              const response = await fetch("/api/plugins", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ id: p.id, [key]: input.checked }),
@@ -249,7 +232,7 @@ export function launch(workspace: ReturnType<typeof openWorkspace>) {
     if (account) {
       render();
       try {
-        const response = await fetch("./api/workspace", {
+        const response = await fetch("/api/workspace", {
           headers: { "X-Account": account.id },
           cache: "no-store",
         });
@@ -272,13 +255,13 @@ export function launch(workspace: ReturnType<typeof openWorkspace>) {
     render();
   }
   function watch() {
-    const socket = new WebSocket(new URL("./api/plugins", location.href));
+    const socket = new WebSocket(new URL("/api/plugins", location.href));
     socket.onmessage = (event) => {
       refresh(JSON.parse(event.data));
     };
     socket.onclose = async () => {
       try {
-        const response = await fetch("./api/plugins", {
+        const response = await fetch("/api/plugins", {
           cache: "no-store",
           signal: AbortSignal.timeout(4000),
         });

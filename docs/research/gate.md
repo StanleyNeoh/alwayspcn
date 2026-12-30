@@ -1,5 +1,7 @@
 # Research decision · 16 December 2026
 
+> Historical study. Use the [project documentation](../README.md) for current features, setup and verification.
+
 **GO for the local web foundation. Start [06 · guest map](../../.scratch/alwayspcn/issues/06-prototype-the-guest-map-as-a-plugin.md) and pause for owner review before any further implementation.** The map can run independently of Routing, and a separately attributed PCN Layer can demonstrate the pipeline without asserting traversability. A working reference engine exists for experiments. **NO-GO for graph publication, public routing or sustained provider traffic.** None is needed to test the guest map.
 
 These are reversible trials under the [handoff gates](../initial-plan/singapore-map-handoff.md#13-delivery-roadmap-and-gates) and [existing ADRs](../adr/). Keep Mapping replaceable, preserve upstream versions, serve publications independently of Airflow and keep server routing opt-in. No new architecture commitment.
@@ -41,7 +43,7 @@ The original API returned all 2,765 Tracks connector IDs. That check missed the 
 
 These approximate lengths count overlaps. The distance threshold is diagnostic only. Proximity cannot establish a match, access, grade or continuity. Neither source guarantees present-day completeness. Preserve both geometries without snapping, filling gaps or promoting ordinary park paths.
 
-Airflow 3.1.8 manual run `manual__2026-12-16T10:16:12.949104+00:00` published version `c041a0d83b7c77699d804b6be40c90aae19c6fa59b3e7528d8575f7bc24ccac3`. With Airflow stopped, the full Singapore API viewport returned exactly the expected ID set including 878 Loop lines, five labelled Punggol Park Connector. All Loop permissions were null. Chromium through code-server selected Loop 77979 near 1.384694, 103.878417 and preserved the Kallang Tracks inspection on desktop and mobile.
+Airflow 3.1.8 manual run `manual__2026-12-16T10:16:12.949104+00:00` published version `c041a0d83b7c77699d804b6be40c90aae19c6fa59b3e7528d8575f7bc24ccac3`. With Airflow stopped, the full Singapore API viewport returned exactly the expected ID set including 878 Loop lines, five labelled Punggol Park Connector. All Loop permissions were null. Chromium selected Loop 77979 near 1.384694, 103.878417 and preserved the Kallang Tracks inspection on desktop and mobile.
 
 ## Master Plan comparison
 
@@ -49,7 +51,7 @@ On 16 December 2026, reviewed the URA Master Plan 2025 [Park Connector Line](htt
 
 Park Connector Line classifies 1,289 PCN, 264 RIR and 36 Rail Corridor records with no opening status. Cycling Network reports 739 EXISTING and 3,828 PLANNED lines. Using the Punggol midpoint method above, 276.1 of 444.4 sampled PCN km were farther than 10 m from both NParks inputs. About 418.7 km were farther than 10 m from either cycling category. These are indicative lengths with overlaps and possible duplicates. Never transfer cycling status to a nearby connector. The plan cannot verify current access or completeness.
 
-[Reproduction](../../pipelines/README.md) with Airflow 3.1.8 run `manual__2026-12-16T10:44:27.170091+00:00` published version `6731923154e2aeaf9f7e0869a4e1b8509bc56dc426a9473cecc0c1c8a9e244aa`. The full Singapore API returned 9,799 records and matched every URA ID and category. The full viewport response was 2,659,385 bytes before compression. Hidden categories still cost bandwidth. The code-server proxy opened a previously uncovered [northwest example](../../web/pcn/README.md) with Airflow stopped.
+[Reproduction](../../pipelines/README.md) with Airflow 3.1.8 run `manual__2026-12-16T10:44:27.170091+00:00` published version `6731923154e2aeaf9f7e0869a4e1b8509bc56dc426a9473cecc0c1c8a9e244aa`. The full Singapore API returned 9,799 records and matched every URA ID and category. The full viewport response was 2,659,385 bytes before compression. Hidden categories still cost bandwidth. The browser opened a previously uncovered [northwest example](../../web/pcn/README.md) with Airflow stopped.
 
 ## Revised decision for 14 · 16 December 2026
 

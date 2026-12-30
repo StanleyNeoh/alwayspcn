@@ -13,11 +13,6 @@ with versions as (
  select dataset,version,c.version is not null,published_at,publication,
  octet_length((publication->'data')::text),'no expiry policy'
  from pcn_assessments left join pcn_current_assessment c using(dataset,version)
- union all
- select 'routing_graph',version,a.singleton is true,published_at,
- payload::jsonb || jsonb_build_object('inputs',jsonb_build_object('pcn_paths',parent)),
- octet_length(payload),case when current_date >= expires then 'expired' else 'fresh' end
- from routing_versions left join routing_active a using(version)
 )
 select v.*,checked,case when dataset='pcn_paths' and freshness <> 'expired'
  and doc->'uses' ? 'display' then
@@ -80,7 +75,6 @@ export async function registry(pool: Pool) {
                 }),
               )
           : [];
-      const graph = dataset === "routing_graph";
       const assessment = doc.assessment;
       return {
         dataset,
@@ -94,15 +88,11 @@ export async function registry(pool: Pool) {
         schema: definition.schema,
         processor: definition.processor,
         validation: definition.validation,
-        accessed: doc.accessed ?? doc.source?.accessed,
-        policy: graph
-          ? "Expires " + doc.expires
-          : doc.warnDays
-            ? `Warn after ${doc.warnDays} days, expire after ${doc.expireDays} days`
-            : "Internal counts only",
-        dependencies: graph
-          ? { pcn_paths: doc.source.schema }
-          : definition.dependencies,
+        accessed: doc.accessed,
+        policy: doc.warnDays
+          ? `Warn after ${doc.warnDays} days, expire after ${doc.expireDays} days`
+          : "Internal counts only",
+        dependencies: definition.dependencies,
         inputs: doc.inputs ?? {},
         evidence: assessment
           ? {
@@ -115,18 +105,11 @@ export async function registry(pool: Pool) {
               indicativeLoopFeatures: assessment.indicativeLoopFeatures,
               masterPlanFeatures: assessment.masterPlanFeatures,
             }
-          : graph
-            ? {
-                warning: doc.warning,
-                track: doc.review.track,
-                vertices: doc.review.vertices,
-                group: "Topology and eligibility in one package",
-              }
-            : {
-                method: "Nonnegative counts",
-                limitations:
-                  "Review and Tracks counts describe different populations. Connectivity is unverified.",
-              },
+          : {
+              method: "Nonnegative counts",
+              limitations:
+                "Review and Tracks counts describe different populations. Connectivity is unverified.",
+            },
         preview: sample ?? (doc.data ? [doc.data] : []),
       };
     },

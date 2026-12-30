@@ -1,20 +1,14 @@
+import { classifiedNetwork } from "./penalties";
+
 export type Mode = "walking" | "cycling";
 export interface Graph {
   version: string;
   schema: "routing.v1";
   // Longitude/latitude pairs and [from, to, metres, access flags, OSM way ID].
   // Bits 0–5 retain access, PCN and dismount. Bits 6+ index pathTypes.
-  compact?: { xy: number[]; links: number[]; pathTypes?: string[] };
-  nodes: Record<string, [number, number]>;
-  edges: {
-    from: string;
-    to: string;
-    metres: number;
-    modes: Mode[];
-    attributes?: Record<string, boolean | null>;
-  }[];
+  compact: { xy: number[]; links: number[]; pathTypes: string[] };
   source: {
-    id?: string;
+    id: "singapore";
     attribution: string;
     sourceUrl: string;
     licence: string;
@@ -24,11 +18,6 @@ export interface Graph {
   };
   warning: string;
   expires: string;
-  attributes?: {
-    schema: "pcn.v1";
-    pcn: boolean | null;
-    shelter?: boolean | null;
-  };
 }
 
 async function sha256(payload: string) {
@@ -43,14 +32,21 @@ async function sha256(payload: string) {
 
 export async function decodeGraph(raw: string, hash = sha256): Promise<Graph> {
   const { version, payload } = JSON.parse(raw);
-  if ((await hash(payload)) !== version)
+  if (typeof payload !== "string" || (await hash(payload)) !== version)
     throw new Error("Graph integrity check failed");
   const graph = JSON.parse(payload);
   if (
-    graph.schema !== "routing.v1" ||
+    graph?.schema !== "routing.v1" ||
+    !classifiedNetwork(graph) ||
+    graph.source.licence !== "ODbL 1.0" ||
+    !Array.isArray(graph.compact.xy) ||
+    !graph.compact.xy.length ||
+    graph.compact.xy.length % 2 !== 0 ||
+    !Array.isArray(graph.compact.links) ||
+    !graph.compact.links.length ||
+    graph.compact.links.length % 5 !== 0 ||
     !(Date.parse(graph.expires) > Date.now())
   )
-    throw new Error("Graph incompatible or expired");
-  if (graph.attributes?.schema !== "pcn.v1") delete graph.attributes;
+    throw new Error("Invalid or expired Singapore graph");
   return { ...graph, version };
 }

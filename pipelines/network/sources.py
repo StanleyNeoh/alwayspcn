@@ -51,7 +51,14 @@ GOVERNMENT = {
         6800,
     ),
 }
-OSM = read("osm.json")
+OSM = {
+    "origin": "https://download.bbbike.org/osm/bbbike/Singapore/Singapore.osm.pbf",
+    "attribution": "Routing data © OpenStreetMap contributors",
+    "sourceUrl": "https://www.openstreetmap.org/copyright",
+    "licence": "ODbL 1.0",
+    "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+    "expireDays": 30,
+}
 # The BBBike city extract feeds the planner. OSM France also covers outlying
 # Singapore streets beyond the edges of that extract.
 MAP_ORIGIN = "https://download.openstreetmap.fr/extracts/asia/singapore.osm.pbf"

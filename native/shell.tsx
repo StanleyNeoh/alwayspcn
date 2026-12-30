@@ -1,20 +1,10 @@
-import { singapore } from "./config";
 import { useEffect, useMemo, useState, useRef } from "react";
-import {
-  Alert,
-  BackHandler,
-  Platform,
-  Text,
-  View,
-  useWindowDimensions,
-} from "react-native";
+import { Alert, BackHandler, Platform, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { randomUUID } from "expo-crypto";
 import { catalog, resources } from "../web/catalog";
 import { authorizedServices, library, type Flags } from "../web/plugins";
 import { defaults, type Choices } from "../web/workspace";
-import type { SavedItem } from "../web/saved";
-import { destinations, type Build } from "./platform";
+import type { Build } from "./platform";
 import { services, api, login, logout, restore, locate, site } from "./device";
 import { Action, Row, Sheet, IconButton } from "./ui";
 
@@ -27,8 +17,6 @@ export function Shell<T>({
   const [account, setAccount] = useState("");
   const [choices, setChoices] = useState<Choices>();
   const [panel, open] = useState("");
-  const [items, list] = useState<SavedItem[]>([]);
-  const { width } = useWindowDimensions();
   const access = useMemo(
     () => library(catalog, resources, flags, !!account, Platform.OS),
     [flags, account],
@@ -47,7 +35,6 @@ export function Shell<T>({
     revision.current++;
     setAccount("");
     setChoices(undefined);
-    list([]);
     open("");
   }
   async function refresh() {
@@ -73,7 +60,7 @@ export function Shell<T>({
       retry: ReturnType<typeof setTimeout>;
     function connect() {
       const socket = new WebSocket(
-        site!.replace(/^https:/, "wss:").replace(/\/?$/, "/") + "api/plugins",
+        site!.replace(/^https:/, "wss:") + "/api/plugins",
       );
       socket.onmessage = (e) => {
         if (!done) apply(JSON.parse(e.data));
@@ -122,37 +109,8 @@ export function Shell<T>({
       Alert.alert("Could not update plugins");
     }
   }
-  const { contributions, handlers, saved } = useMemo(() => {
-    const contributions = new Map<string, T>(),
-      handlers = new Map<string, (value: object) => void>();
-    function scope(id: string): import("../web/saved").Saved {
-      const allowed = catalog
-        .find((p) => p.id === id)
-        ?.permissions.includes("saved");
-      return {
-        register(kind, handler) {
-          if (allowed) handlers.set(id + "/" + kind, handler);
-        },
-        save(kind, name, value) {
-          if (!allowed) return;
-          if (!account) return open("Account");
-          void api
-            ?.request("saved", {
-              method: "PUT",
-              headers,
-              body: JSON.stringify({
-                plugin: id,
-                id: randomUUID(),
-                kind,
-                name,
-                value,
-              }),
-            })
-            .then((r) => Alert.alert(r.ok ? "Saved" : "Could not save"))
-            .catch(() => Alert.alert("Could not save"));
-        },
-      };
-    }
+  const contributions = useMemo(() => {
+    const contributions = new Map<string, T>();
     for (const p of plugins) {
       const manifest = catalog.find((m) => m.id === p.id);
       if (
@@ -173,28 +131,12 @@ export function Shell<T>({
               ...(body ? { method: "POST", body: JSON.stringify(body) } : {}),
             });
           },
-          scope(p.id),
-          () => open(p.id),
           authorizedServices(manifest, services),
         ),
       );
     }
-    return { contributions, handlers, saved: scope(workspace.id) };
-  }, [active, account, plugins, workspace]);
-  useEffect(() => {
-    if (panel !== "Saved" || !account) return;
-    let current = true;
-    list([]);
-    void api
-      ?.json("saved", { headers })
-      .then((rows) => {
-        if (current) list(rows);
-      })
-      .catch(() => Alert.alert("Saved items unavailable"));
-    return () => {
-      current = false;
-    };
-  }, [panel, account, active]);
+    return contributions;
+  }, [active, plugins, workspace]);
   const close = () => open("");
   const Workspace = workspace.View;
   const host = catalog.find(
@@ -208,7 +150,6 @@ export function Shell<T>({
       <View style={{ flex: 1 }}>
         <Workspace
           key={account}
-          saved={saved}
           preference={(id) => selected.preferences[id] ?? {}}
           update={(id, settings) => {
             if (!active.includes(id)) return;
@@ -225,27 +166,20 @@ export function Shell<T>({
           open={open}
           locate={host.permissions.includes("location") ? locate : undefined}
         />
-        {singapore && !panel && (
+        {!panel && (
           <View
             style={{ position: "absolute", left: 18, top: 18, elevation: 7 }}
           >
             <IconButton label="Menu" name="menu" run={() => open("Menu")} />
           </View>
         )}
-        {singapore && panel === "Menu" && (
+        {panel === "Menu" && (
           <Sheet close={close}>
             <Action run={() => open("Account")}>
               {account ? "Account" : "Sign in"}
             </Action>
             <Action run={() => open("Plugins")}>Plugins</Action>
           </Sheet>
-        )}
-        {!singapore && (
-          <View style={{ position: "absolute", right: 8, top: 8 }}>
-            <Action run={() => open("Account")}>
-              {account ? "Account" : "Sign in"}
-            </Action>
-          </View>
         )}
         {panel === "Account" && (
           <Sheet close={close}>
@@ -274,38 +208,7 @@ export function Shell<T>({
                 Continue with Google
               </Action>
             )}
-            <Text>Location is requested only when you tap Locate.</Text>
-          </Sheet>
-        )}
-        {!singapore && panel === "Saved" && (
-          <Sheet close={close}>
-            {!account ? (
-              <Action run={() => open("Account")}>
-                Sign in to open saved items
-              </Action>
-            ) : items.length === 0 ? (
-              <Text>No saved items</Text>
-            ) : (
-              items.map((item) => (
-                <Action
-                  key={item.id}
-                  run={() => {
-                    const restore = handlers.get(item.plugin + "/" + item.kind);
-                    if (!restore)
-                      return Alert.alert(
-                        "This item is unavailable on this build",
-                      );
-                    try {
-                      restore(item.value);
-                    } catch {
-                      Alert.alert("Invalid saved item");
-                    }
-                  }}
-                >
-                  {item.name} · {item.kind}
-                </Action>
-              ))
-            )}
+            <Text>Location is requested only when you choose to use it.</Text>
           </Sheet>
         )}
         {panel === "Plugins" && (
@@ -359,21 +262,6 @@ export function Shell<T>({
                         {active.includes(p.id) ? "Disable" : "Enable"}
                       </Action>
                     )}
-                    {!singapore && active.includes(p.id) && (
-                      <Action
-                        run={() =>
-                          void change({
-                            ...selected,
-                            pins: [
-                              p.id,
-                              ...selected.pins.filter((id) => id !== p.id),
-                            ],
-                          })
-                        }
-                      >
-                        Pin first
-                      </Action>
-                    )}
                     {!account && !access.guest(p) && (
                       <Action run={() => open("Account")}>Sign in</Action>
                     )}
@@ -384,26 +272,6 @@ export function Shell<T>({
         )}
       </View>
       {workspace.Footer && <workspace.Footer />}
-      {!singapore && (
-        <View
-          style={{
-            flexDirection: "row",
-            justifyContent: "space-around",
-            paddingVertical: 6,
-          }}
-        >
-          {[
-            "",
-            "Plugins",
-            "Saved",
-            ...destinations(width, selected, [...contributions.keys()]),
-          ].map((id) => (
-            <Action key={id} selected={panel === id} run={() => open(id)}>
-              {catalog.find((p) => p.id === id)?.name ?? (id || "Map")}
-            </Action>
-          ))}
-        </View>
-      )}
     </SafeAreaView>
   );
 }

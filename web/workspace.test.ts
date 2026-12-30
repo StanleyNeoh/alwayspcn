@@ -1,5 +1,7 @@
-import { savedAPI } from "./saved-api";
 import { test, expect } from "bun:test";
+import { Pool } from "pg";
+import { workspaceStore } from "./workspace-store";
+import type { Choices } from "./workspace";
 import { workspaceAPI } from "./workspace-api";
 import { createSessions } from "./auth";
 import { Database } from "bun:sqlite";
@@ -28,50 +30,43 @@ test("two sessions share a workspace, isolated from other accounts and logged-ou
   const a = await login("one@example.org"),
     b = await login("one@example.org", false),
     stranger = await login("two@example.org");
-  const documents = new Map<string, object>();
+  const workspaces = new Map<string, Choices>();
   const flags: import("./plugins").Flags = {};
   const store = {
-    async listSaved(account: string) {
-      return [...documents]
-        .filter(([key]) => key.startsWith(account + "saved:"))
-        .map(([, value]) => value as import("./saved").SavedItem);
+    async read(account: string) {
+      return workspaces.get(account);
     },
-    async read(account: string, key: string) {
-      return documents.get(account + key);
-    },
-    async write(account: string, key: string, value: object) {
-      documents.set(account + key, value);
+    async write(account: string, choices: Choices) {
+      workspaces.set(account, choices);
     },
   };
   const api = workspaceAPI(sessions, store, flags);
+  const accounts = new Map<string, string>();
+  for (const cookie of [a, b, stranger]) {
+    const user = await sessions.account(
+      new Request(origin, { headers: { cookie } }),
+    );
+    accounts.set(cookie, user!.id);
+  }
   const request = (cookie: string, value?: object) =>
     new Request(origin + "/api/workspace", {
-      headers: { cookie, origin, "content-type": "application/json" },
+      headers: {
+        cookie,
+        origin,
+        "content-type": "application/json",
+        "X-Account": accounts.get(cookie) ?? "",
+      },
       method: value ? "PUT" : "GET",
       body: JSON.stringify(value),
     });
+  const missing = request(a);
+  missing.headers.delete("X-Account");
+  expect((await api(missing)).status).toBe(403);
+  const switched = request(a, {});
+  switched.headers.set("X-Account", accounts.get(stranger)!);
+  expect((await api(switched)).status).toBe(403);
   const initial = await (await api(request(a))).json();
   expect(initial.enabled).toContain("pcn-overlay");
-  const saved = savedAPI(sessions, store, flags);
-  const item = {
-    plugin: "routing",
-    id: crypto.randomUUID(),
-    name: "Park ride",
-    kind: "Profile",
-    value: { weights: { pcn: 1 } },
-  };
-  const call = async (cookie: string, value?: object) => {
-    const req = request(cookie, value);
-    return saved(new Request(origin + "/api/saved", req));
-  };
-  expect((await call(a, item)).ok).toBeTrue();
-  expect(await (await call(b)).json()).toEqual([item]);
-  expect(await (await call(stranger)).json()).toEqual([]);
-  flags.routing = { available: false };
-  expect(await (await call(a)).json()).toEqual([]);
-  expect((await call(b, item)).status).toBe(403);
-  flags.routing = { available: true };
-  expect(await (await call(a)).json()).toEqual([item]);
   const choices = {
     enabled: ["mapping", "pcn-overlay"],
     pins: ["pcn-overlay"],
@@ -80,8 +75,8 @@ test("two sessions share a workspace, isolated from other accounts and logged-ou
       mapping: { style: "dark" },
     },
   };
+  expect((await api(request(a, { ...choices, saved: [] }))).status).toBe(400);
   expect((await api(request(a, choices))).ok).toBeTrue();
-  expect(await (await call(a)).json()).toEqual([]);
   flags["pcn-overlay"] = { guest: false };
   expect(await (await api(request(b))).json()).toEqual(choices);
   expect((await (await api(request(stranger))).json()).enabled).not.toContain(
@@ -94,13 +89,9 @@ test("two sessions share a workspace, isolated from other accounts and logged-ou
       body: "{}",
     }),
   );
-  expect((await call(b)).status).toBe(401);
   expect((await api(request(b))).status).toBe(401);
   expect((await api(request("", choices))).status).toBe(401);
 });
-
-import { Pool } from "pg";
-import { accountDocuments } from "./documents";
 
 test.skipIf(!process.env.APCN_TEST_DATABASE)(
   "concurrent first loads cannot replace a saved workspace",
@@ -111,12 +102,16 @@ test.skipIf(!process.env.APCN_TEST_DATABASE)(
       const schema = "workspace_" + crypto.randomUUID().replaceAll("-", "");
       await pool.query("CREATE SCHEMA " + schema);
       await pool.query("SET LOCAL search_path TO " + schema);
-      const docs = await accountDocuments(pool);
-      await docs.write("a", "workspace", { pins: ["routing"] });
-      await docs.write("a", "saved", { items: [] });
-      await docs.write("a", "workspace", { pins: [] }, true);
-      expect(await docs.read("a", "workspace")).toEqual({ pins: ["routing"] });
-      expect(await docs.read("b", "workspace")).toBeUndefined();
+      const store = await workspaceStore(pool);
+      const first = {
+        enabled: ["mapping", "routing"],
+        pins: ["routing"],
+        preferences: {},
+      };
+      await store.write("a", first);
+      await store.write("a", { ...first, pins: [] }, true);
+      expect(await store.read("a")).toEqual(first);
+      expect(await store.read("b")).toBeUndefined();
     } finally {
       await pool.query("ROLLBACK");
       await pool.end();

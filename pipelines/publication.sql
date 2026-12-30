@@ -22,6 +22,8 @@ create table if not exists pcn_active (version text references pcn_versions, sin
 create table if not exists pcn_segments (
   version text references pcn_versions,
   id bigint,
+  source_ids bigint[],
+  review jsonb,
   name text,
   path_type text,
   walking text check (walking in ('Y','N')),
@@ -31,18 +33,6 @@ create table if not exists pcn_segments (
          and not ST_IsEmpty(geom) and ST_CoveredBy(geom, ST_MakeEnvelope(103,1,105,2,4326))),
   primary key (version,id)
 );
-
--- Upgrade existing Tracks-only and Loop installations once.
-do $$ begin
-  if exists (select from pg_attribute where attrelid='pcn_segments'::regclass
-             and attname='id' and atttypid='integer'::regtype) then
-    alter table pcn_segments alter column id type bigint;
-  end if;
-end $$;
-
-alter table pcn_segments add column if not exists source_ids bigint[];
-
-alter table pcn_segments add column if not exists review jsonb;
 
 create index if not exists pcn_spatial on pcn_segments using gist (geom);
 
@@ -82,6 +72,7 @@ create table if not exists pcn_assessments (
   dataset text,
   version text,
   publication jsonb not null,
+  published_at timestamptz not null default now(),
   primary key (dataset, version)
 );
 
@@ -91,24 +82,6 @@ create table if not exists pcn_current_assessment (
   foreign key (dataset,version) references pcn_assessments
 );
 
--- Required topology and eligibility and any compatible attributes travel together.
-create table if not exists routing_versions (
-  version text primary key,
-  parent text not null references pcn_versions,
-  expires date not null,
-  payload text not null,
-  check (version = encode(sha256(convert_to(payload,'UTF8')), 'hex'))
-);
-create table if not exists routing_active (
-  singleton boolean primary key default true check(singleton),
-  version text not null references routing_versions
-);
-create or replace function routing_graph() returns jsonb language sql stable as $$
-  select jsonb_build_object('version',version,'payload',payload)
-  from routing_versions join routing_active using(version)
-  where current_date < expires
-$$;
-
 -- Successful local validations do not advance upstream access or publication dates.
 create table if not exists dataset_checks (
   dataset text,
@@ -116,10 +89,6 @@ create table if not exists dataset_checks (
   checked timestamptz not null default clock_timestamp(),
   primary key(dataset, version)
 );
-alter table pcn_assessments add column if not exists published_at timestamptz;
-alter table pcn_assessments alter column published_at set default now();
-alter table routing_versions add column if not exists published_at timestamptz;
-alter table routing_versions alter column published_at set default now();
 
 create table if not exists recovery_audit (
   id uuid primary key, requested timestamptz not null default clock_timestamp(),

@@ -5,7 +5,7 @@ export async function readSession(): Promise<{
   account: Account | null;
   google: boolean;
 }> {
-  const response = await fetch("./api/session", { cache: "no-store" });
+  const response = await fetch("/api/session", { cache: "no-store" });
   if (!response.ok) throw new Error("Session unavailable");
   return response.json();
 }
@@ -13,7 +13,7 @@ export async function readSession(): Promise<{
 const dialog = document.createElement("dialog");
 dialog.className = "account-menu";
 dialog.ariaLabel = "Account";
-dialog.innerHTML = `<h2></h2><p></p><a href="./admin" hidden>Administration</a><button class="action"></button><button>Cancel</button>`;
+dialog.innerHTML = `<h2></h2><p></p><a href="/admin" hidden>Administration</a><button class="action"></button><button>Cancel</button>`;
 const [action, cancel] = dialog.querySelectorAll("button");
 const message = dialog.querySelector("p")!;
 const trigger = document.createElement("button");
@@ -21,7 +21,7 @@ trigger.className = "account-trigger";
 trigger.ariaLabel = "Account";
 trigger.title = "Account";
 trigger.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/></svg>`;
-document.body.append(trigger, dialog);
+document.body.append(dialog);
 export { trigger as accountTrigger };
 let user: Account | null = null;
 let configured = false;
@@ -38,7 +38,7 @@ function reset() {
   dialog.close();
   document.body.replaceChildren();
   listeners.forEach((listener) => listener(null));
-  location.replace(new URL("./", location.href));
+  location.replace("/");
 }
 async function refresh() {
   const session = await readSession();
@@ -48,7 +48,7 @@ async function refresh() {
   user = session.account;
   if (changed) listeners.forEach((listener) => listener(user));
   configured = session.google;
-  trigger.classList.toggle("signed-in", !!user);
+  trigger.title = user ? "Your account" : "Account";
   if (user && dialog.open && !dialog.dataset.signedIn) dialog.close();
 }
 
@@ -97,14 +97,14 @@ action.onclick = async () => {
   action.disabled = true;
   try {
     const loggingOut = !!user;
-    const callbackURL = new URL("./auth-return", location.href).href;
+    const callbackURL = location.origin + "/auth-return";
     if (!loggingOut) {
       popup = window.open("", "_blank", "popup,width=480,height=650");
       if (!popup) throw new Error();
       popup.opener = null;
     }
     const response = await fetch(
-      "./api/auth/" + (loggingOut ? "sign-out" : "sign-in/social"),
+      "/api/auth/" + (loggingOut ? "sign-out" : "sign-in/social"),
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },

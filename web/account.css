@@ -1,4 +1,3 @@
-.account-trigger,
 .account-menu {
   color: #123c33;
   background: white;
@@ -10,20 +9,6 @@
   box-shadow:
     0 2px 5px #123c3326,
     0 6px 18px #123c3329;
-}
-.account-trigger {
-  position: absolute;
-  top: calc(clamp(14px, 2vw, 26px) + 64px + env(safe-area-inset-top));
-  right: calc(clamp(14px, 2vw, 26px) + env(safe-area-inset-right));
-  width: 46px;
-  height: 46px;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-}
-.account-trigger.signed-in {
-  color: white;
-  background: #004e40;
 }
 .account-menu {
   padding: 22px;
@@ -49,9 +34,4 @@
 .account-menu .action {
   color: white;
   background: #004e40;
-}
-@media (max-width: 390px) {
-  .mapping .find-place {
-    max-width: calc(100vw - 88px);
-  }
 }

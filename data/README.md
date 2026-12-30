@@ -26,7 +26,7 @@ Street data, places and routing © [OpenStreetMap contributors](https://www.open
 - `sources.osm.places` identifies the local JSON catalogue of 5,799 named locations and roads.
 - `sources.routing.graph.file` identifies the routing JSON envelope. It includes 601,612 vertices and 681,574 links with direction, mode, dismount, PCN evidence and path categories. The graph version hashes its uncompressed payload.
 
-All three files are available in this directory. For a running release the equivalent downloads are `./api/pcn?download=roads`, `./api/pcn?catalog=places` and `./api/graph?version=<graph digest>` relative to the app URL. The [extraction code](../pipelines/network/streets.py) and [routing builder](../pipelines/national.py) describe the transformations.
+All three files are available in this directory. For a running release the equivalent downloads are `/api/pcn?download=roads`, `/api/pcn?catalog=places` and `/api/graph?version=<graph digest>` on the application origin. The [extraction code](../pipelines/network/streets.py) and [routing builder](../pipelines/national.py) describe the transformations.
 
 ## Other material
 

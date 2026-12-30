@@ -1,6 +1,16 @@
 import { test, expect, setSystemTime } from "bun:test";
-import { library } from "../web/plugins";
 import { catalog, resources } from "../web/catalog";
+import type { Point } from "../web/mapping/contract";
+import { authorizedServices, library } from "../web/plugins";
+import { coverage } from "../web/routing/coverage";
+import { sampleGraph, envelope, neutral } from "../web/routing/fixture";
+import { defaultPenalties, pathTypes } from "../web/routing/penalties";
+import { alternatives, type Request } from "../web/routing/solve";
+import { directionsRequest } from "../web/routing/stops";
+import { client } from "./api";
+import { mapLink, placeActions } from "./contract";
+import { routing } from "./routing";
+
 for (const platform of ["web", "ios", "android"]) {
   test(
     platform +
@@ -26,42 +36,30 @@ for (const platform of ["web", "ios", "android"]) {
   );
 }
 
-import { destinations } from "./platform";
-test("one wide shortcut, all workflows retained in launcher", () => {
-  const choices = { enabled: ["a", "b"], pins: ["b", "a"], preferences: {} };
-  expect(destinations(400, choices, ["a", "b"])).toEqual(["b"]);
-  expect(destinations(320, choices, ["a", "b"])).toEqual([]);
-  expect(destinations(400, choices, ["a"])).toEqual(["a"]);
-});
-
-import { routing } from "./routing";
+const input: Request = {
+  origin: [103, 1],
+  destination: [103.001, 1],
+  mode: "walking",
+  penalties: neutral,
+};
 test("native guest route uses only a graph download, with integrity verification", async () => {
-  const payload = JSON.stringify({
-    schema: "routing.v1",
-    expires: "2099-01-01",
-    nodes: { a: [103, 1], b: [103.001, 1] },
-    edges: [{ from: "a", to: "b", metres: 111, modes: ["walking"] }],
-  });
+  const { payload } = envelope();
   const version = new Bun.CryptoHasher("sha256").update(payload).digest("hex");
   const planner = routing(
-    async (params, signal, body) => {
-      expect(params.toString()).toBe("");
+    async (params, _signal, body) => {
+      expect(params.toString()).toBe("compress=gzip");
       expect(body).toBeUndefined();
       return Response.json({ version, payload });
     },
     async (input) => new Bun.CryptoHasher("sha256").update(input).digest("hex"),
   );
-  const routes = await planner(
-    { origin: [103, 1], destination: [103.001, 1], mode: "walking" },
-    new AbortController().signal,
-  );
+  const routes = await planner(input, new AbortController().signal);
   expect(routes[0].metres).toBe(111);
 });
 
-import { client } from "./api";
-test("client keeps proxy prefix, sends signed token to same site, then clears on failed logout", async () => {
+test("client sends signed token to same site, then clears on failed logout", async () => {
   const seen: string[] = [];
-  const api = client("https://example.org/proxy/3000/", async (url, init) => {
+  const api = client("https://example.org/", async (url, init) => {
     seen.push(url + " " + new Headers(init.headers).get("authorization"));
     return new Response(null, { status: url.endsWith("sign-out") ? 503 : 200 });
   });
@@ -70,24 +68,27 @@ test("client keeps proxy prefix, sends signed token to same site, then clears on
   await expect(api.logout()).rejects.toThrow();
   await api.request("session");
   expect(seen).toEqual([
-    "https://example.org/proxy/3000/api/workspace Bearer signed",
-    "https://example.org/proxy/3000/api/auth/sign-out Bearer signed",
-    "https://example.org/proxy/3000/api/session null",
+    "https://example.org/api/workspace Bearer signed",
+    "https://example.org/api/auth/sign-out Bearer signed",
+    "https://example.org/api/session null",
   ]);
-  expect(() => client("http://example.org/")).toThrow();
+  for (const site of [
+    "http://example.org/",
+    "http://localhost:3000",
+    "https://example.org/app/",
+    "https://user:password@example.org/",
+    "https://example.org?auth",
+  ])
+    expect(() => client(site)).toThrow();
 });
 
 test("server calculation requires consent on each request and never retries locally", async () => {
-  const input = {
-    origin: [103, 1],
-    destination: [103.001, 1],
-    mode: "walking",
-  };
   let calls = 0,
     allowed = false;
   const calculate = routing(
-    async (params, signal, body) => {
+    async (params, _signal, body) => {
       calls++;
+      expect(params.toString()).toBe("");
       expect(body).toEqual({ ...input, serverConsent: true });
       return new Response(null, { status: 503 });
     },
@@ -102,10 +103,12 @@ test("server calculation requires consent on each request and never retries loca
   expect(calls).toBe(1);
 });
 
-import { placeActions } from "./contract";
 test("only active tools can offer actions at a destination", () => {
   const providers = new Map([
-    ["spare", { placeAction: ([x]) => (x === 103 ? "Inspect" : undefined) }],
+    [
+      "spare",
+      { placeAction: ([x]: Point) => (x === 103 ? "Inspect" : undefined) },
+    ],
   ]);
   expect(placeActions(providers, [103, 1])).toEqual([
     { id: "spare", label: "Inspect" },
@@ -126,38 +129,29 @@ test("offline planning rechecks the cache and clears it on rejection or tamperin
       raw = undefined;
     },
   };
-  const payload = JSON.stringify({
-    schema: "routing.v1",
-    expires: "2099-01-01",
-    nodes: { a: [103, 1], b: [103.001, 1] },
-    edges: [{ from: "a", to: "b", metres: 111, modes: ["walking"] }],
-  });
+  const { payload } = envelope();
   const digest = async (data: string) =>
     new Bun.CryptoHasher("sha256").update(data).digest("hex");
   const version = await digest(payload);
-  const input = {
-    origin: [103, 1],
-    destination: [103.001, 1],
-    mode: "walking",
-  };
   const signal = new AbortController().signal;
-  const offline = routing(
-    async () => {
-      throw TypeError("offline");
-    },
-    digest,
-    undefined,
-    cache,
-  );
+  const offline = () =>
+    routing(
+      async () => {
+        throw TypeError("offline");
+      },
+      digest,
+      undefined,
+      cache,
+    );
   await routing(
     async () => Response.json({ payload, version }),
     digest,
     undefined,
     cache,
   )(input, signal);
-  expect((await offline(input, signal))[0].metres).toBe(111);
+  expect((await offline()(input, signal))[0].metres).toBe(111);
   raw = JSON.stringify({ payload, version: "fake" });
-  await expect(offline(input, signal)).rejects.toThrow("integrity");
+  await expect(offline()(input, signal)).rejects.toThrow("integrity");
   expect(raw).toBeUndefined();
   raw = JSON.stringify({ payload, version });
   await expect(
@@ -171,7 +165,6 @@ test("offline planning rechecks the cache and clears it on rejection or tamperin
   expect(raw).toBeUndefined();
 });
 
-import { coverage } from "../web/routing/coverage";
 test("breakdown only highlights known PCN, using full distance", () => {
   const result = coverage({
     metres: 100,
@@ -197,50 +190,20 @@ test("breakdown only highlights known PCN, using full distance", () => {
   });
 });
 
-import { mapLink } from "./contract";
 test("share uses the configured web map fragment with only the chosen view", () => {
-  expect(
-    mapLink("https://example.test/proxy/3000", [103.822176, 1.340493], 15),
-  ).toBe("https://example.test/proxy/3000/#map=1.340493,103.822176,15.00");
+  expect(mapLink("https://example.test", [103.822176, 1.340493], 15)).toBe(
+    "https://example.test/#map=1.340493,103.822176,15.00",
+  );
 });
 
-import { authorizedServices } from "../web/plugins";
-test("a replacement layer gets no location or speech service", () => {
-  const services = { location: { watch() {} }, speech: { speak() {} } };
+test("a replacement layer gets no location service", () => {
+  const services = { location: { locate() {} } };
   const layer = catalog.find((p) => p.id === "pcn-overlay")!;
   const replacement = { ...layer, id: "replacement" };
   expect(authorizedServices(replacement, services)).toEqual({});
   expect(
     authorizedServices(catalog.find((p) => p.id === "routing")!, services),
   ).toEqual(services);
-});
-
-test("a connected planning build refuses a different cached graph", async () => {
-  const payload = JSON.stringify({
-    schema: "routing.v1",
-    expires: "2099-01-01",
-    nodes: { a: [103, 1], b: [103.001, 1] },
-    edges: [{ from: "a", to: "b", metres: 111, modes: ["walking"] }],
-  });
-  const plan = routing(
-    async () => {
-      throw TypeError("offline");
-    },
-    async () => "old",
-    async () => false,
-    {
-      get: () => JSON.stringify({ payload, version: "old" }),
-      clear() {},
-      put() {},
-    },
-    "requested",
-  );
-  await expect(
-    plan(
-      { origin: [103, 1], destination: [103.001, 1], mode: "walking" },
-      new AbortController().signal,
-    ),
-  ).rejects.toThrow("version");
 });
 
 test("only cycling highlights sections where riders must walk bikes", () => {
@@ -265,13 +228,8 @@ test("only cycling highlights sections where riders must walk bikes", () => {
   expect(coverage(route, false).instruction).toBeUndefined();
 });
 
-test("a pinned graph revalidates without re-downloading or sending the trip", async () => {
-  const payload = JSON.stringify({
-    schema: "routing.v1",
-    expires: "2099-01-01",
-    nodes: { a: [103, 1], b: [103.001, 1] },
-    edges: [{ from: "a", to: "b", metres: 111, modes: ["walking"] }],
-  });
+test("a cached graph revalidates without re-downloading or sending the trip", async () => {
+  const { payload } = envelope();
   const calls: string[] = [];
   const plan = routing(
     async (query) => {
@@ -281,27 +239,15 @@ test("a pinned graph revalidates without re-downloading or sending the trip", as
         : new Response(null, { status: 204 });
     },
     async () => "pinned",
-    undefined,
-    undefined,
-    "pinned",
   );
-  const run = () =>
-    plan(
-      { origin: [103, 1], destination: [103.001, 1], mode: "walking" },
-      new AbortController().signal,
-    );
+  const run = () => plan(input, new AbortController().signal);
   await run();
   expect((await run())[0].metres).toBe(111);
   expect(calls).toEqual(["compress=gzip", "compress=gzip&known=pinned"]);
 });
 
 test("a graph expiring during revalidation cannot be reused", async () => {
-  const payload = JSON.stringify({
-    schema: "routing.v1",
-    expires: "2099-01-01",
-    nodes: { a: [103, 1], b: [103.001, 1] },
-    edges: [{ from: "a", to: "b", metres: 111, modes: ["walking"] }],
-  });
+  const { payload } = envelope();
   const plan = routing(
     async (query) => {
       if (!query.has("known"))
@@ -310,15 +256,8 @@ test("a graph expiring during revalidation cannot be reused", async () => {
       return new Response(null, { status: 204 });
     },
     async () => "pinned",
-    undefined,
-    undefined,
-    "pinned",
   );
-  const run = () =>
-    plan(
-      { origin: [103, 1], destination: [103.001, 1], mode: "walking" },
-      new AbortController().signal,
-    );
+  const run = () => plan(input, new AbortController().signal);
   try {
     await run();
     await expect(run()).rejects.toThrow();
@@ -326,10 +265,6 @@ test("a graph expiring during revalidation cannot be reused", async () => {
     setSystemTime();
   }
 });
-
-import { defaultPenalties, pathTypes } from "../web/routing/penalties";
-import { directionsRequest } from "../web/routing/stops";
-import { alternatives } from "../web/routing/solve";
 
 test("native Singapore planning handles every road rate locally and rejects unclassified releases", async () => {
   const compact = {
@@ -347,10 +282,7 @@ test("native Singapore planning handles every road rate locally and rejects uncl
     const payload = JSON.stringify({
       schema: "routing.v1",
       expires: "2099-01-01",
-      source: { id },
-      nodes: {},
-      edges: [],
-      attributes: { schema: "pcn.v1", pcn: null },
+      source: { ...sampleGraph().source, id },
       compact: classified ? compact : { ...compact, pathTypes: undefined },
     });
     return {
@@ -360,7 +292,7 @@ test("native Singapore planning handles every road rate locally and rejects uncl
   }
   let active = release("singapore");
   const plan = routing(
-    async (query, signal, body) => {
+    async (query, _signal, body) => {
       expect(body).toBeUndefined();
       expect(
         [...query.keys()].every((k) => k === "known" || k === "compress"),
@@ -370,9 +302,6 @@ test("native Singapore planning handles every road rate locally and rejects uncl
         : Response.json(active);
     },
     async (s) => new Bun.CryptoHasher("sha256").update(s).digest("hex"),
-    undefined,
-    undefined,
-    "current",
   );
   const signal = new AbortController().signal;
   const graph = { ...JSON.parse(active.payload), version: active.version };
@@ -392,7 +321,7 @@ test("native Singapore planning handles every road rate locally and rejects uncl
     expect(result[0].metres).toBe(key === "pcn" ? 1100 : 1280);
   }
   active = release("singapore", false);
-  await expect(plan(trip, signal)).rejects.toThrow("version");
+  await expect(plan(trip, signal)).rejects.toThrow("Singapore graph");
   active = release("northeast-shared");
-  await expect(plan(trip, signal)).rejects.toThrow("version");
+  await expect(plan(trip, signal)).rejects.toThrow("Singapore graph");
 });

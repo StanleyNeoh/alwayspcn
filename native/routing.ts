@@ -1,4 +1,3 @@
-import { classifiedNetwork } from "../web/routing/penalties";
 import { revalidate } from "../web/routing/revalidate";
 import { routeRejection } from "../web/routing/unreachable";
 import { decodeGraph, type Graph } from "../web/routing/graph";
@@ -20,7 +19,6 @@ export function routing(
   hash: (input: string) => Promise<string>,
   consent = async () => false,
   cache?: Cache,
-  expectedVersion?: string,
 ) {
   let saved: Graph | undefined;
   return async (
@@ -42,22 +40,13 @@ export function routing(
         );
       if (!response.ok) throw Error("Server rejected route or unavailable");
       const { routes, graph } = await response.json();
-      if (
-        expectedVersion === "current"
-          ? graph.source.id !== "singapore"
-          : expectedVersion && graph.version !== expectedVersion
-      )
-        throw Error("Different graph version");
+      if (graph?.source?.id !== "singapore")
+        throw Error("Invalid server graph");
       if (!routes?.length) throw Error("Server returned no routes");
       describe?.({ cached: false, source: graph.source });
       return routes as ReturnType<typeof alternatives>;
     }
-    const { response: data, reuse } = await revalidate(
-      read,
-      signal,
-      !!expectedVersion,
-      saved,
-    );
+    const { response: data, reuse } = await revalidate(read, signal, saved);
     if (reuse) {
       describe?.({ cached: !data, source: reuse.source, graph: reuse });
       return alternatives(reuse, input);
@@ -69,12 +58,6 @@ export function routing(
       raw = data ? await data.text() : cache?.get();
       if (!raw) throw Error("No saved graph. Reconnect and try again.");
       graph = await decodeGraph(raw, hash);
-      if (
-        expectedVersion === "current"
-          ? !classifiedNetwork(graph)
-          : expectedVersion && graph.version !== expectedVersion
-      )
-        throw Error("Different graph version");
     } catch (error) {
       if (!signal.aborted) {
         saved = undefined;
@@ -84,7 +67,7 @@ export function routing(
     }
     if (signal.aborted) throw Error("Cancelled");
     if (data) cache?.put(raw);
-    if (expectedVersion) saved = graph;
+    saved = graph;
     describe?.({ cached: !data, source: graph.source, graph });
     return alternatives(graph, input);
   };

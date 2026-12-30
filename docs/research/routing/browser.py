@@ -10,7 +10,9 @@ from urllib.parse import parse_qs, urlsplit
 from playwright.sync_api import expect, sync_playwright
 
 base = sys.argv[1].rstrip("/") + "/"
-assert urlsplit(base).hostname in {"127.0.0.1", "localhost"}
+site = urlsplit(base)
+assert site.hostname in {"127.0.0.1", "localhost"} and site.path == "/"
+assert not (site.username or site.password or site.query or site.fragment)
 with sync_playwright() as p:
     browser = p.chromium.launch(args=["--enable-unsafe-swiftshader"])
     page = browser.new_page(viewport={"width": 1280, "height": 850})
@@ -62,6 +64,6 @@ with sync_playwright() as p:
     click("Calculate on server")
     assert results() == reference
     assert [(m, s) for m, s, q in network] == [("GET", 200), ("POST", 200)]
-    assert network[0][2] == dict(compress=["gzip"])
+    assert network[0][2] == {"compress": ["gzip"]}
     print("Device, cached and opt-in server results agree.", reference, network)
     browser.close()

@@ -9,7 +9,7 @@ from shapely.geometry import LineString
 
 from .. import national
 from .layers import Line, checked, json_text, text
-from .sources import digest
+from .sources import OSM, digest
 
 MAJOR = {"motorway", "trunk", "primary", "secondary", "tertiary"}
 MAJOR |= {road + "_link" for road in MAJOR}
@@ -185,7 +185,7 @@ def streets(path, members, places):
 
 
 def planning(path, stamp, accessed, checksum, members):
-    graph = national.extract(path, connector_ways=members, classify=True)
+    graph = national.extract(path, connector_ways=members)
     compact = graph["compact"]
     nodes, links = len(compact["xy"]) // 2, len(compact["links"]) // 5
     if not 450_000 <= nodes <= 1_500_000 or not 500_000 <= links <= 2_000_000:
@@ -209,8 +209,10 @@ def planning(path, stamp, accessed, checksum, members):
     ):
         raise ValueError("Insufficient Singapore routing coverage")
     source = dict(
-        national.SOURCE,
-        processor="national-path-types-v2",
+        OSM,
+        id="singapore",
+        bounds=national.BOUNDS,
+        processor="national-path-types-v3",
         snapshot=stamp,
         accessed=accessed,
         version=checksum,

@@ -18,6 +18,6 @@ The source inspection and independent calculation support a private test while t
 
 ## Answer
 
-The [trial](../../../docs/prototype/README.md) uses a [versioned correction](../../../pipelines/riverbank.json) and expires on 31 December 2026 UTC. Both modes give 5,141.447 m through the junction. The [replay](../../../docs/research/riverbank.txt) records nearby cycling flags. Navigation stays disabled.
+The [trial](../../../docs/prototype/README.md) uses a [versioned correction](../../../docs/research/fixtures/riverbank.json) and expires on 31 December 2026 UTC. Both modes give 5,141.447 m through the junction. The [replay](../../../docs/research/riverbank.txt) records nearby cycling flags. Navigation stays disabled.
 
 32 pipeline tests, 45 web tests, 17 native tests and the connected browser test passed. The three publication tests passed against both digests. Both TypeScript checks passed. Authenticated proxy checks at 1280, 390 and 320 px verified six local calculations without route POSTs. A separate server check matched the same distances and scores for all four mode and preference pairs. No physical device or field verification.

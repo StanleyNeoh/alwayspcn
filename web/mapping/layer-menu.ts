@@ -4,7 +4,7 @@ import type { Key, Publication } from "./contract";
 
 export function link(label: string, url: string) {
   const a = document.createElement("a");
-  if (url.startsWith("https://") || url.startsWith("./api/")) a.href = url;
+  if (url.startsWith("https://") || url.startsWith("/api/")) a.href = url;
   a.textContent = label;
   a.target = "_blank";
   a.rel = "noopener noreferrer";
@@ -13,81 +13,59 @@ export function link(label: string, url: string) {
 
 export function sources(
   pub: Publication,
-  state: string,
   credit: HTMLElement,
   evidence: HTMLElement,
   open: () => void,
 ) {
   credit.replaceChildren();
   evidence.replaceChildren();
-  if (pub.sources) {
-    const button = document.createElement("button");
-    button.textContent = "Data sources";
-    const list = document.createElement("details");
-    list.className = "source-list";
-    const title = document.createElement("summary");
-    title.textContent = "Data sources & licences";
-    list.append(title);
-    for (const item of pub.sources) {
-      const source = document.createElement("div");
-      const date = document.createElement("small");
-      date.textContent =
-        item.freshness +
-        " · Accessed " +
-        item.accessed +
-        (item.modified ? " · Source dated " + item.modified.slice(0, 10) : "") +
-        (item.checked !== item.accessed ? " · Checked " + item.checked : "");
-      source.append(
-        link(item.attribution, item.sourceUrl),
-        date,
-        link(item.licence, item.licenceUrl),
-      );
-      if (item.download && item.freshness !== "expired")
-        source.append(" · ", link(item.download.label, item.download.url));
-      list.append(source);
-    }
-    if (
-      pub.reference &&
-      !pub.sources.some((s) => s.sourceUrl === pub.reference?.url)
-    ) {
-      const entry = link(pub.reference.label, pub.reference.url);
-      entry.append(icon(ExternalLink, 14));
-      list.append(entry);
-    }
-    list.append("Release " + pub.version.slice(0, 10));
-    button.onclick = () => {
-      open();
-      list.open = true;
-      title.focus();
-      title.scrollIntoView({ block: "nearest" });
-    };
-    const gov = pub.sources.find((s) =>
-      s.sourceUrl.startsWith("https://data.gov.sg/"),
+  const button = document.createElement("button");
+  button.textContent = "Data sources";
+  const list = document.createElement("details");
+  list.className = "source-list";
+  const title = document.createElement("summary");
+  title.textContent = "Data sources & licences";
+  list.append(title);
+  for (const item of pub.sources) {
+    const source = document.createElement("div");
+    const date = document.createElement("small");
+    date.textContent =
+      item.freshness +
+      " · Accessed " +
+      item.accessed +
+      (item.modified ? " · Source dated " + item.modified.slice(0, 10) : "") +
+      (item.checked !== item.accessed ? " · Checked " + item.checked : "");
+    source.append(
+      link(item.attribution, item.sourceUrl),
+      date,
+      link(item.licence, item.licenceUrl),
     );
-    if (gov) credit.append(link("data.gov.sg", gov.licenceUrl), " · ");
-    credit.append(button);
-    if (pub.notice) evidence.append(pub.notice);
-    evidence.append(list);
-    return;
+    if (item.download && item.freshness !== "expired")
+      source.append(" · ", link(item.download.label, item.download.url));
+    list.append(source);
   }
-  const links = document.createDocumentFragment();
-  links.append(link(pub.source, pub.url));
-  for (const item of pub.credits ?? [])
-    links.append(" · ", link(item.source, item.url));
-  const licence = link("Licence", pub.licenceUrl);
-  licence.title = pub.licence;
-  credit.append(
-    links.cloneNode(true),
-    " · Accessed " + pub.accessed + " · ",
-    licence,
+  if (
+    pub.reference &&
+    !pub.sources.some((s) => s.sourceUrl === pub.reference?.url)
+  ) {
+    const entry = link(pub.reference.label, pub.reference.url);
+    entry.append(icon(ExternalLink, 14));
+    list.append(entry);
+  }
+  list.append("Release " + pub.version.slice(0, 10));
+  button.onclick = () => {
+    open();
+    list.open = true;
+    title.focus();
+    title.scrollIntoView({ block: "nearest" });
+  };
+  const gov = pub.sources.find((s) =>
+    s.sourceUrl.startsWith("https://data.gov.sg/"),
   );
-  evidence.append(
-    state + " · Accessed " + pub.accessed + " · ",
-    links,
-    " · ",
-    link(pub.licence, pub.licenceUrl),
-    " · Version " + pub.version.slice(0, 10),
-  );
+  if (gov) credit.append(link("data.gov.sg", gov.licenceUrl), " · ");
+  credit.append(button);
+  if (pub.notice) evidence.append(pub.notice);
+  evidence.append(list);
 }
 
 export function layerMenu(

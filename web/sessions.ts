@@ -1,3 +1,4 @@
+import { applicationOrigin } from "./origin";
 import { Pool } from "pg";
 import { createSessions } from "./auth";
 
@@ -15,13 +16,7 @@ if (google && (!APCN_AUTH_DATABASE_URL || !APCN_URL || !BETTER_AUTH_SECRET))
     "Set APCN_AUTH_DATABASE_URL, APCN_URL and BETTER_AUTH_SECRET before enabling Google sign-in",
   );
 
-const site = new URL(APCN_URL ?? "http://localhost:3000/");
-if (!site.pathname.endsWith("/")) site.pathname += "/";
-if (
-  site.protocol !== "https:" &&
-  !["localhost", "127.0.0.1"].includes(site.hostname)
-)
-  throw new Error("Use HTTPS for remote sign-in");
+const origin = APCN_URL && applicationOrigin(APCN_URL, true);
 
 export const authPool = google
   ? new Pool({ connectionString: APCN_AUTH_DATABASE_URL })
@@ -29,13 +24,10 @@ export const authPool = google
 export const sessions = await createSessions(
   google
     ? {
-        baseURL: new URL("api/auth", site).href,
+        baseURL: origin + "/api/auth",
         database: authPool!,
         secret: BETTER_AUTH_SECRET,
-        advanced: {
-          cookiePrefix: "alwayspcn",
-          defaultCookieAttributes: { path: site.pathname },
-        },
+        advanced: { cookiePrefix: "alwayspcn" },
         account: {
           accountLinking: { enabled: false },
           encryptOAuthTokens: true,

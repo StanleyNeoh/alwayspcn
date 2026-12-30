@@ -1,5 +1,7 @@
 # Singapore Geospatial Platform — UI and Navigation Specification
 
+> Initial proposal. Use the [project documentation](../README.md) for current features, setup and verification.
+
 Companion to `singapore-map-handoff.md`. This specification supersedes earlier landing-page and navigation concepts where they conflict. Mockups are visual references, not authoritative feature lists. All sample map geometries, metrics and ratings are illustrative.
 
 ## 1. Design principles

@@ -48,14 +48,8 @@ function normalize(text: string) {
 }
 
 /** Build once per catalogue change. Only the short ranked results reach the UI. */
-export function placeSearch(
-  additional: Place[] = [],
-  includeTrial = false,
-): LocalSearch {
-  const featured = includeTrial
-    ? landmarks
-    : landmarks.filter((place) => place.name !== "Lornie trial endpoint");
-  const index = [...featured, ...additional].map((place) => {
+export function placeSearch(additional: Place[] = []): LocalSearch {
+  const index = [...landmarks, ...additional].map((place) => {
     const name = normalize(place.name);
     const full = name + (place.detail ? " " + normalize(place.detail) : "");
     return { place, name, full };
@@ -64,7 +58,7 @@ export function placeSearch(
     const at = coordinatesPlace(text);
     if (at) return [at];
     const query = normalize(text);
-    if (!query) return featured;
+    if (!query) return landmarks;
     const keywords = query.split(" ");
     const results: { place: Place; rank: number }[] = [];
     const seen = new Set<string>();

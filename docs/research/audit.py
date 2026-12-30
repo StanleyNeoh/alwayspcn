@@ -11,7 +11,7 @@ def ranked(graphs):
 
 
 def audit(path):
-    from pipelines.osm import components, read_inputs, verify_digest
+    from docs.research.osm import components, read_inputs, verify_digest
 
     verify_digest(path)
     import sys

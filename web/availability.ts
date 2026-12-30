@@ -1,14 +1,9 @@
-import { Pool } from "pg";
-import { sessions } from "./sessions";
+import { authPool as db, sessions } from "./sessions";
 import { catalog, resources } from "./catalog";
 import { registry, type Change } from "./registry";
 import type { Flags } from "./plugins";
 
 const flags: Flags = {};
-const db =
-  process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
-    ? new Pool({ connectionString: process.env.APCN_AUTH_DATABASE_URL, max: 1 })
-    : undefined;
 if (db) {
   await db.query(
     "CREATE TABLE IF NOT EXISTS plugin_audit (seq BIGSERIAL PRIMARY KEY, at TIMESTAMPTZ DEFAULT now(), actor TEXT NOT NULL, plugin TEXT NOT NULL, changes JSONB NOT NULL)",

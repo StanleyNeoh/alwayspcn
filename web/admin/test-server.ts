@@ -9,7 +9,7 @@ const { PGHOST, PGDATABASE, PGPORT, PGUSER } = process.env;
 const db = new URL("postgres://localhost/" + PGDATABASE);
 db.username = PGUSER ?? "";
 db.port = PGPORT ?? "5432";
-if (PGHOST?.startsWith("/")) db.searchParams.set("path", PGHOST);
+if (PGHOST?.startsWith("/")) db.searchParams.set("host", PGHOST);
 else db.hostname = PGHOST ?? "localhost";
 process.env.APCN_REGISTRY_DATABASE_URL = db.href;
 process.env.APCN_RECOVERY_DATABASE_URL = db.href;

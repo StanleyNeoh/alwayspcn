@@ -1,5 +1,5 @@
 import type { createSessions } from "./auth";
-import type { accountDocuments } from "./documents";
+import type { workspaceStore } from "./workspace-store";
 import { library, type Flags } from "./plugins";
 import { catalog, resources } from "./catalog";
 import { defaults } from "./workspace";
@@ -16,24 +16,23 @@ function record(value: unknown) {
 }
 export function workspaceAPI(
   sessions: Awaited<ReturnType<typeof createSessions>>,
-  documents: Awaited<ReturnType<typeof accountDocuments>> | undefined,
+  store: Awaited<ReturnType<typeof workspaceStore>> | undefined,
   flags: Flags,
 ) {
   return (request: Request) =>
     sessions.protect(request, "account", async (user) => {
-      if (!documents) return new Response(null, { status: 503 });
+      if (!store) return new Response(null, { status: 503 });
       const expected = request.headers.get("X-Account");
-      if (expected !== null && expected !== user.id)
-        return new Response(null, { status: 403 });
+      if (expected !== user.id) return new Response(null, { status: 403 });
       if (request.method === "GET") {
-        let choices = await documents.read(user.id, "workspace");
+        let choices = await store.read(user.id);
         if (!choices) {
           const initial = defaults(
             catalog,
             library(catalog, resources, flags, false).guest,
           );
-          await documents.write(user.id, "workspace", initial, true);
-          choices = await documents.read(user.id, "workspace");
+          await store.write(user.id, initial, true);
+          choices = await store.read(user.id);
         }
         return Response.json(choices);
       }
@@ -48,13 +47,14 @@ export function workspaceAPI(
       }
       const { enabled, pins, preferences } = input ?? {};
       if (
+        Object.keys(input ?? {}).length !== 3 ||
         !ids(enabled) ||
         !ids(pins) ||
         !record(preferences) ||
         !Object.values(preferences).every(record)
       )
         return new Response(null, { status: 400 });
-      await documents.write(user.id, "workspace", {
+      await store.write(user.id, {
         enabled,
         pins,
         preferences,

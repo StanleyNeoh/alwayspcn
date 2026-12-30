@@ -150,9 +150,9 @@
     }
   </style>
   <header>
-    <b>AlwaysPCN / Admin</b><a href="./admin">Datasets</a
-    ><a href="?view=Sources">Sources</a><a href="./#plugins">Plugins</a
-    ><span id="airflow">Airflow unavailable</span><a href="./">Map</a>
+    <b>AlwaysPCN / Admin</b><a href="/admin">Datasets</a
+    ><a href="?view=Sources">Sources</a><a href="/#plugins">Plugins</a
+    ><span id="airflow">Airflow unavailable</span><a href="/">Map</a>
   </header>
   <main>Loading publications…</main>
   <template id="gap">
@@ -243,7 +243,7 @@
       const panel = node("div", "Checking Airflow…");
       article.append(panel);
       try {
-        const response = await fetch("./api/admin/airflow");
+        const response = await fetch("/api/admin/airflow");
         if (!response.ok) throw Error();
         const { paused, run, state } = await response.json();
         panel.replaceChildren(node("p", "Last DAG run · " + (state || "none")));
@@ -283,7 +283,7 @@
           return;
         button.disabled = true;
         try {
-          const response = await fetch("./api/admin/recovery", {
+          const response = await fetch("/api/admin/recovery", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ action, version, expectedRun }),
@@ -376,9 +376,7 @@
             "p",
             row.dataset === "pcn_paths"
               ? "Roll back the complete display publication or backfill historical assessments without changing live reports. Both require a permitted, compatible package."
-              : row.dataset === "routing_graph"
-                ? "Topology and eligibility require a complete reviewed graph. Republish through the graph pipeline."
-                : "Rebuild assessments from Tracks. Independent rollback is disabled.",
+              : "Rebuild assessments from Tracks. Independent rollback is disabled.",
           ),
         );
         for (const v of versions.filter((v) => v.dataset === row.dataset)) {
@@ -468,7 +466,7 @@
     }
     async function load() {
       try {
-        const response = await fetch("./api/admin/datasets");
+        const response = await fetch("/api/admin/datasets");
         if (!response.ok) throw Error();
         render(await response.json());
       } catch {

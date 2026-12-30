@@ -17,5 +17,5 @@ SET ROLE publisher;
 \ir ../../pipelines/publication.sql
 GRANT SELECT (version, metadata, published_at) ON pcn_versions TO viewer;
 GRANT SELECT ON pcn_segments, pcn_active, pcn_assessments, pcn_current_assessment,
-  routing_versions, routing_active, dataset_checks TO viewer;
+  dataset_checks TO viewer;
 RESET ROLE;

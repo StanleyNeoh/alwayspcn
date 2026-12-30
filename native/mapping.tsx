@@ -18,7 +18,7 @@ import {
   CircleLayer,
 } from "@maplibre/maplibre-react-native";
 import { streets } from "../web/mapping/styles";
-import { singapore as compact } from "./config";
+import { site } from "./device";
 import { Lines, LayerOptions } from "./layers";
 import { placeSearch } from "../web/mapping/search";
 import { type Place } from "../web/mapping/landmarks";
@@ -106,22 +106,20 @@ export const mapping: Workspace<Contribution> = {
           >
             © OpenMapTiles
           </Text>
-          {compact && (
-            <Text
-              accessibilityRole="link"
-              onPress={() =>
-                Linking.openURL("https://data.gov.sg/open-data-licence")
-              }
-            >
-              {" "}
-              · data.gov.sg
-            </Text>
-          )}
+          <Text
+            accessibilityRole="link"
+            onPress={() =>
+              Linking.openURL("https://data.gov.sg/open-data-licence")
+            }
+          >
+            {" "}
+            · data.gov.sg
+          </Text>
         </Text>
       </View>
     );
   },
-  View({ contributions, panel, open, locate, saved, preference, update }) {
+  View({ contributions, panel, open, locate, preference, update }) {
     const camera = useRef<CameraRef>(null);
     const center = useRef(singapore);
     const select = useRef<(p: Point) => void>(() => {});
@@ -151,7 +149,7 @@ export const mapping: Workspace<Contribution> = {
         .catch(() => {});
       return () => c.abort();
     }, [catalog?.version]);
-    const searchIndex = useMemo(() => placeSearch(places, !compact), [places]);
+    const searchIndex = useMemo(() => placeSearch(places), [places]);
     const searchRef = useRef(searchIndex);
     searchRef.current = searchIndex;
     const mapHeight = useRef(620);
@@ -159,7 +157,6 @@ export const mapping: Workspace<Contribution> = {
     const [destination, prefill] = useState<Place>();
 
     const zoom = useRef(initial.zoomLevel);
-    const site = process.env.EXPO_PUBLIC_API_URL;
     function share(point: Point) {
       if (!site) return;
       void Share.share({ message: mapLink(site, point, zoom.current) }).catch(
@@ -210,22 +207,6 @@ export const mapping: Workspace<Contribution> = {
       if (panel !== "Search") choose(undefined);
       if (!current || !("Panel" in current)) prefill(undefined);
     }, [panel, current]);
-    useEffect(() => {
-      saved.register("Place", (value) => {
-        const p = value as Place;
-        if (
-          typeof p.name !== "string" ||
-          typeof p.source !== "string" ||
-          !Array.isArray(p.center) ||
-          p.center.length !== 2 ||
-          !p.center.every(Number.isFinite)
-        )
-          throw Error();
-        choose(p);
-        move(p.center);
-        open("Search");
-      });
-    }, [saved, open]);
     const close = () => open("");
     function move(point: Point) {
       camera.current?.setCamera({
@@ -265,8 +246,7 @@ export const mapping: Workspace<Contribution> = {
             <Camera ref={camera} defaultSettings={initial} />
             {layers.map(
               ([id, c]) =>
-                (visible(id, c) ||
-                  (compact && "load" in c && !!c.initialGroups)) &&
+                (visible(id, c) || ("load" in c && !!c.initialGroups)) &&
                 ("load" in c ? (
                   <Lines
                     key={id}
@@ -346,9 +326,7 @@ export const mapping: Workspace<Contribution> = {
         </View>
         {!panel && (
           <>
-            <View
-              style={[styles.bar, !compact && { right: 94, paddingLeft: 6 }]}
-            >
+            <View style={styles.bar}>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Search places"
@@ -415,11 +393,6 @@ export const mapping: Workspace<Contribution> = {
                   {site && (
                     <Action run={() => share(place.center)}>
                       Share place link
-                    </Action>
-                  )}
-                  {!compact && (
-                    <Action run={() => saved.save("Place", place.name, place)}>
-                      Save place
                     </Action>
                   )}
                   <Action run={() => choose(undefined)}>Back to results</Action>

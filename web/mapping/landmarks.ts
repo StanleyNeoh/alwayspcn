@@ -5,7 +5,6 @@ export type Place = {
   source: string;
 };
 const points: [string, number, number][] = [
-  ["Lornie trial endpoint", 103.827931, 1.341192],
   ["East Coast Park", 103.9126, 1.3008],
   ["Gardens by the Bay", 103.8636, 1.2816],
   ["Singapore Botanic Gardens", 103.8159, 1.3138],

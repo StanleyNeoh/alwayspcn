@@ -1,19 +1,15 @@
-# /// script
-# requires-python = ">=3.12"
-# dependencies = ["osmium==4.4.0"]
-# ///
-"""Build the operator-only northeast ODbL graph from one reviewed PBF."""
+"""Offline shared-path component audit for the archived northeast study."""
 
 import hashlib
 import json
 from collections import defaultdict
-from datetime import date, timedelta
 from itertools import pairwise
 from math import cos, hypot, radians
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 
-SOURCE = json.loads(Path(__file__).with_name("osm.json").read_text())
+from pipelines.national import grade
+
+SOURCE = json.loads((Path(__file__).parent / "fixtures/osm.json").read_text())
 YES = {"designated", "yes"}
 PATHS = {"cycleway", "footway", "pedestrian", "path"}
 MARKED = {"traffic_signals", "pedestrian_signals", "marked", "zebra"}
@@ -36,24 +32,6 @@ def allowed(tags):
         }.intersection(tags)
         and not any("conditional" in key or key.startswith("oneway:") for key in tags)
     )
-
-
-def grade(tags):
-    if (
-        tags.get("bridge") == "yes"
-        and "tunnel" not in tags
-        and tags.get("layer") in ("1", "2")
-    ):
-        return tags["layer"]
-    if (
-        tags.get("tunnel") == "yes"
-        and "bridge" not in tags
-        and tags.get("layer") == "-1"
-    ):
-        return "-1"
-    if "bridge" not in tags and "tunnel" not in tags and tags.get("layer", "0") == "0":
-        return "0"
-    return None
 
 
 def components(nodes, tags, ways, restricted, roads, *, quarantine=None):
@@ -149,7 +127,7 @@ def build(nodes, tags, ways, restricted, roads):
     return largest
 
 
-def read_inputs(path, bounds, *, correction=None):
+def read_inputs(path, bounds):
     import osmium
 
     west, south, east, north = bounds
@@ -172,15 +150,6 @@ def read_inputs(path, bounds, *, correction=None):
                 if h in ("proposed", "steps", "corridor", "platform"):
                     return
                 for j, n in enumerate(w.nodes):
-                    # Only the two bank paths share this endpoint in the pinned
-                    # extract. The construction way itself remains excluded.
-                    if (
-                        correction
-                        and h == "construction"
-                        and w.id == correction["way"]
-                        and n.ref == correction["node"]
-                    ):
-                        continue
                     if h in ("service", "track") and j in (0, len(w.nodes) - 1):
                         continue
                     if (
@@ -214,56 +183,9 @@ def read_inputs(path, bounds, *, correction=None):
     }
 
 
-def extract(path, *, correction=None):
-    return build(**read_inputs(path, SOURCE["bounds"], correction=correction))
-
-
 def verify_digest(path):
     with path.open("rb") as f:
         digest = hashlib.file_digest(f, "sha256").hexdigest()
         if digest != SOURCE["version"]:
             raise ValueError("Unreviewed OSM digest")
         return digest
-
-
-def publish(path, directory, *, riverbank=False):
-    digest = verify_digest(path)
-    correction = None
-    accessed = date.fromisoformat(SOURCE["accessed"])
-    expires = accessed + timedelta(days=SOURCE["expireDays"])
-    if riverbank:
-        correction = json.loads(Path(__file__).with_name("riverbank.json").read_text())
-        if digest != correction["pbfSha256"]:
-            raise ValueError("Riverbank review digest mismatch")
-        expires = min(expires, date.fromisoformat(correction["expires"]))
-    if not accessed <= date.today() < expires:
-        raise ValueError("Review expired")
-    graph = extract(path, correction=correction)
-    graph.update(
-        schema="routing.v1",
-        source={**SOURCE, "processor": correction["processor"]}
-        if correction
-        else SOURCE,
-        expires=expires.isoformat(),
-        warning="Shared paths only. PCN is based on OSM tags. Desktop study without live closure or field checks.",
-    )
-    payload = json.dumps(graph, sort_keys=True, separators=(",", ":"), allow_nan=False)
-    version = hashlib.sha256(payload.encode()).hexdigest()
-    directory.mkdir(parents=True, exist_ok=True)
-    with NamedTemporaryFile(mode="w", dir=directory, delete=False) as output:
-        json.dump(
-            {"version": version, "payload": payload}, output, separators=(",", ":")
-        )
-    Path(output.name).replace(directory / (version + ".json"))
-    return version
-
-
-if __name__ == "__main__":
-    import argparse
-
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("input", type=Path)
-    parser.add_argument("output", type=Path)
-    parser.add_argument("--riverbank", action="store_true")
-    args = parser.parse_args()
-    print(publish(args.input, args.output, riverbank=args.riverbank))

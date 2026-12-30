@@ -13,21 +13,13 @@ import {
 function read(): Penalties {
   try {
     const raw = localStorage.getItem(penaltyKey);
-    return restorePenalties(
-      raw
-        ? JSON.parse(raw)
-        : JSON.parse(localStorage.getItem("alwayspcn_adv") ?? "{}")?.weights,
-    );
+    return restorePenalties(raw && JSON.parse(raw));
   } catch {
     return { ...defaultPenalties };
   }
 }
 
-export function penaltyEditor(
-  root: HTMLElement,
-  classified: boolean,
-  changed: () => void,
-) {
+export function penaltyEditor(root: HTMLElement, changed: () => void) {
   const values = read();
   root.innerHTML =
     '<div class="penalty-title"><strong>Road penalties</strong><button>Reset</button></div>';
@@ -46,17 +38,9 @@ export function penaltyEditor(
     save();
   };
   for (const key of pathTypes) {
-    if (
-      !classified &&
-      key !== "pcn" &&
-      key !== "road_local" &&
-      key !== "footpath"
-    )
-      continue;
     const label = document.createElement("label");
     label.className = "penalty";
-    const name =
-      !classified && key === "road_local" ? "Other paths" : pathLabels[key];
+    const name = pathLabels[key];
     const slider = document.createElement("input");
     slider.type = "range";
     slider.ariaLabel = name;

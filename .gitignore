@@ -1,7 +1,6 @@
 .apikeys
 .temp
 node_modules/
-web/.env.local
-web/.accounts.sqlite*
+web/.env*
 
 __pycache__/

@@ -25,19 +25,34 @@ test("refuses invalid or unbounded requests", () =>
     ])
       expect((await fetch(base + "api/pcn" + query)).status).toBe(400);
   }));
-test.skipIf(!process.env.PCN_DATABASE_URL)(
-  "published viewport includes the Kallang connector",
-  () =>
-    withServer(async (base) => {
-      const response = await fetch(
-        base + "api/pcn?bbox=103.867,1.321,103.868,1.322",
-      );
-      expect(response.status).toBe(200);
-      expect(await response.json()).toMatchObject({
-        metadata: { schema: "pcn.v1" },
-        features: expect.arrayContaining([
-          expect.objectContaining({ id: 15043 }),
-        ]),
-      });
-    }),
-);
+test("serve the app, assets and API only at the origin root", () =>
+  withServer(async (base) => {
+    const html = await (await fetch(base)).text();
+    for (const file of ["guest.css", "guest.js"]) {
+      expect(html).toContain('"/' + file + "?v=");
+      expect((await fetch(base + file)).status).toBe(200);
+    }
+    for (const path of ["tiles.worker.js", "plan.worker.js", "api/session"]) {
+      expect((await fetch(base + path)).status).toBe(200);
+    }
+    for (const path of [
+      "app/",
+      "app/api/session",
+      "api/saved",
+      "account",
+      "api/account",
+    ]) {
+      expect((await fetch(base + path)).status).toBe(404);
+    }
+    for (const query of [
+      "groups=invalid",
+      "groups={}",
+      "groups=[1]",
+      "bbox=103.8,1.3,103.9,1.4",
+    ]) {
+      expect(
+        (await fetch(base + "api/pcn?bbox=103.8,1.3,103.9,1.4&" + query))
+          .status,
+      ).toBe(400);
+    }
+  }));

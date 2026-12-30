@@ -1,9 +1,7 @@
-import { savedObjects, type Saved } from "./saved";
 import { createPanel, type Panel } from "./panel";
 import { authorizedServices, type Manifest } from "./plugins";
 export type BrowserServices = {
   location?: Geolocation;
-  speech?: SpeechSynthesis;
 };
 export interface DatasetPlugin<T, Services = BrowserServices> {
   id: string;
@@ -15,22 +13,15 @@ export interface DatasetPlugin<T, Services = BrowserServices> {
       signal: AbortSignal,
       body?: unknown,
     ) => Promise<Response>,
-    saved: Saved,
-    launch: () => void,
     services: Services,
   ): T;
 }
 
-function activate<T>(
-  plugin: DatasetPlugin<T>,
-  saved: Saved,
-  launch: () => void,
-  manifest: Manifest,
-) {
+function activate<T>(plugin: DatasetPlugin<T>, manifest: Manifest) {
   return plugin.contribute(
     (params, signal, body) =>
       fetch(
-        "./api/" +
+        "/api/" +
           encodeURIComponent(plugin.dataset) +
           (body === undefined ? "?" + params : ""),
         {
@@ -45,14 +36,9 @@ function activate<T>(
           signal,
         },
       ),
-    saved,
-    launch,
     authorizedServices(manifest, {
       get location() {
         return navigator.geolocation;
-      },
-      get speech() {
-        return window.speechSynthesis;
       },
     }),
   );
@@ -72,7 +58,6 @@ type Mount<T> = (
 interface Platform<T> {
   toolbar: HTMLElement;
   menu: HTMLElement;
-  saved: Saved;
   preferences: Preferences;
   subscribe(mount: Mount<T>): () => void;
   panel: Panel;
@@ -93,7 +78,6 @@ export interface WorkspacePlugin<T = never> {
   id: string;
   name: string;
   version: string;
-  destination?: string;
   mount(surface: HTMLElement, platform: Platform<T>): () => void;
 }
 
@@ -144,7 +128,6 @@ export function openWorkspace<T>(
     for (const [key, dispose] of mounted) {
       if (enabled.includes(key)) continue;
       mounted.delete(key);
-      saved.remove(key);
       buttons.get(key)?.remove();
       buttons.delete(key);
       listeners.delete(key);
@@ -171,16 +154,7 @@ export function openWorkspace<T>(
           const trigger = document.createElement("button");
           mounted.set(
             plugin.id,
-            render(
-              activate(
-                plugin,
-                scope(manifest),
-                () => trigger.click(),
-                manifest,
-              ),
-              trigger,
-              preferences(plugin.id),
-            ),
+            render(activate(plugin, manifest), trigger, preferences(plugin.id)),
           );
           buttons.set(plugin.id, trigger);
           shortcuts.append(trigger);
@@ -190,16 +164,9 @@ export function openWorkspace<T>(
       }
   }
   const panel = createPanel(root);
-  const saved = savedObjects(panel);
-  function scope(manifest: Manifest): Saved {
-    return manifest.permissions.includes("saved")
-      ? saved.scope(manifest.id)
-      : { register() {}, save() {} };
-  }
   const platform: Platform<T> = {
     toolbar,
     menu,
-    saved: scope(host),
     preferences: preferences(id),
     subscribe(mount) {
       render = mount;
@@ -219,8 +186,6 @@ export function openWorkspace<T>(
   root.append(toolbar);
   return {
     update,
-    saved,
-    destination: workspace.destination,
     toolbar,
     menu,
     restore(values: Record<string, Settings>, persist: () => void) {

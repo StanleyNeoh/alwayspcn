@@ -4,7 +4,7 @@ import json
 import sys
 from pathlib import Path
 
-from pipelines.audit import audit
+from docs.research.audit import audit
 
 
 def position(point):

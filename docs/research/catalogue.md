@@ -1,5 +1,7 @@
 # Singapore Discovery Catalogue · 16 December 2026 UTC
 
+> Historical study. Use the [project documentation](../README.md) for current features, setup and verification.
+
 Start with [NParks Tracks](https://data.gov.sg/datasets/d_306cc1018cb733346681883ee6d73054/view) for the PCN Layer. **357 of 2,765 connector features explicitly prohibit cycling and 19 lack a cycling value.** Only 2,389 say yes. Check each mode independently and treat unknowns as unresolved. Connectivity and grade separation still need ticket 03.
 
 [Search the inventory](catalogue/inventory.tsv) by publisher, ID, title or format. [Shortlist](catalogue/shortlist.tsv) adds evidence, geometry, gaps, effort and possible refresh intervals. Confidence describes the observed schema or documentation, never network completeness. Rows outside the shortlist are Discovered with unknown suitability, schema, cadence and rights pending evaluation. No record creates an Operational Dataset or schedules work.

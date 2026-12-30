@@ -1,5 +1,7 @@
 # Singapore basemaps and place search
 
+> Historical study. Use the [project documentation](../README.md) for current features, setup and verification.
+
 Evidence checked 16 December 2026 UTC. [Ticket 02](../../.scratch/alwayspcn/issues/02-compare-basemaps-and-place-search.md) covers a disposable evaluation. All search examples are public landmarks or synthetic text. Map and search data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0.
 
 **Recommend a limited web evaluation with OSM standard raster and Photon.** Use only occasional, manually submitted queries. For sustained service, price independently hosted OSM-derived tiles and a Singapore Photon index. Compare against OneMap after developer approval. Defer production, offline packs and persistent provider content until the relevant rights, operating budget and quality checks below pass. No stack has been selected.

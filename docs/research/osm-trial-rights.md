@@ -1,5 +1,7 @@
 # OSM routing trial rights · 16 December 2026
 
+> Historical study. Use the [project documentation](../README.md) for current features, setup and verification.
+
 **Recommend a separate, opt-in local trial under the operator’s control.** Keep the [existing NParks trials](gate.md) separate. Hold public downloads, public route services and navigation claims. A private URL alone says nothing about whether recipients are under the operator’s control. [ODbL 1.0 §§1, 3.1 and 4.5(c)](https://opendatacommons.org/licenses/odbl/1-0/) permit copying and adaptation and exempt internal organisational use from public share-alike obligations.
 
 ## Input boundary

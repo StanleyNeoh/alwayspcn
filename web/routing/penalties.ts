@@ -25,13 +25,11 @@ export const pathLabels: Record<PathType, string> = {
 export const limits = { min: 0.1, max: 5, step: 0.05 };
 export const penaltyKey = "alwayspcn.penalties.v1";
 
-// A current release must support every slider. A pinned graph from the
-// earlier trial can still use the three categories encoded by its flags.
 export function classifiedNetwork(graph: Graph) {
   const classes = graph.compact?.pathTypes;
   return (
     graph.source?.id === "singapore" &&
-    !!classes &&
+    Array.isArray(classes) &&
     classes.length === pathTypes.length - 1 &&
     pathTypes.every((key) => key === "pcn" || classes.includes(key))
   );
@@ -58,31 +56,22 @@ export function isPenalties(value: unknown): value is Penalties {
   );
 }
 
-// Import matching keys from the original local settings. The former future
-// network and synthetic bridge factors cannot enable travel on absent paths.
 export function restorePenalties(value: unknown): Penalties {
-  const settings: Penalties = { ...defaultPenalties };
-  if (value && typeof value === "object") {
-    const input = value as Partial<Penalties>;
-    for (const key of pathTypes)
-      if (valid(input[key])) settings[key] = input[key];
-  }
-  return settings;
+  return { ...(isPenalties(value) ? value : defaultPenalties) };
 }
 
 export function multiplier(value: number) {
   return value.toFixed(2) + "×";
 }
 
-/** Each class owns four slots for (PCN, dismount) metadata in bits 4 and 5.
- * Old trial graphs have no class bits. Unknown paths use the local-road rate. */
+// Bits 4 and 5 select one of four PCN and dismount combinations per class.
 export function rateTable(
-  classes: readonly string[] | undefined,
+  classes: readonly string[],
   mode: Mode,
   values: Penalties,
 ) {
   if (!isPenalties(values)) throw Error("Invalid road penalties.");
-  return (classes ?? ["road_local"]).flatMap((key) => {
+  return classes.flatMap((key) => {
     if (!Object.hasOwn(defaultPenalties, key))
       throw Error("Unknown network path type.");
     const base = values[key as PathType];

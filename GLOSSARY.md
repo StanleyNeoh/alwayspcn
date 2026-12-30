@@ -52,16 +52,12 @@ _Avoid_: Permission
 An operation available for a selected map feature, such as adding a location as a **Waypoint**.
 _Avoid_: Navigation tab
 
-**Saved Object**:
-An item a person explicitly keeps in Saved, such as a route, place or **Routing Profile**. Disabling the associated **Plugin** preserves the item.
-_Avoid_: Cached result
-
 **Mapping Plugin**:
 A **Plugin** that supplies the interactive map, its controls and the display of **Layers** in a **Workspace**.
 _Avoid_: Basemap provider, map shell
 
 **Routing Plugin**:
-A **Plugin** that plans journeys and provides navigation for a **Travel Mode**.
+A **Plugin** that plans a journey and compares routes for a **Travel Mode**.
 _Avoid_: Routing engine, mapping plugin
 
 ## Routing
@@ -70,16 +66,12 @@ _Avoid_: Routing engine, mapping plugin
 The way someone travels, which determines which paths they may use.
 _Avoid_: Routing profile
 
-**Routing Profile**:
-A preset of preference slider weights used to rank routes eligible for a **Travel Mode**.
-_Avoid_: Travel mode, hard exclusions
-
 **Road Penalty**:
 A positive distance multiplier used in Singapore planning. Exactly one applies to each eligible section. A cycling dismount uses the footpath multiplier. Otherwise connector evidence takes precedence over the underlying road type.
 _Avoid_: Access permission, travel time
 
 **Route Score**:
-The cost of a complete candidate route under the selected preferences. Lower scores are better.
+The sum of each eligible section’s length multiplied by its **Road Penalty**. Lower scores are better.
 _Avoid_: Distance, travel time
 
 **Waypoint**:

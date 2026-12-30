@@ -1,4 +1,3 @@
-import { nationalMap } from "../public-map";
 import { Layers3 } from "lucide";
 import type {
   ExpressionSpecification,
@@ -35,7 +34,6 @@ export function mountLines(
   const info = document.createElement("section");
   info.ariaLabel = plugin.name;
   info.className = "places layer-panel";
-  const legend = document.createElement("strong");
   const heading = document.createElement("h2");
   const details = document.createElement("p");
   const refs = document.createElement("div");
@@ -47,32 +45,25 @@ export function mountLines(
     '<label>Show paths<input type="checkbox" checked></label><div class="line-groups"></div>' +
     '<label>Opacity<input type="range" min="0" max="100" value="100"><output>100%</output></label>' +
     '<label>Layer order<select><option value="below">Below labels</option><option value="above">Above labels</option></select></label>';
-  if (nationalMap()) {
-    const advanced = document.createElement("details");
-    advanced.className = "layer-settings";
-    advanced.innerHTML = "<summary>Appearance</summary>";
-    advanced.append(...Array.from(controls.children).slice(2));
-    controls.append(advanced);
-  }
+  const advanced = document.createElement("details");
+  advanced.className = "layer-settings";
+  advanced.innerHTML = "<summary>Appearance</summary>";
+  advanced.append(...Array.from(controls.children).slice(2));
+  controls.append(advanced);
   const groups = controls.querySelector<HTMLElement>(".line-groups")!;
   const [visible, opacity] = controls.querySelectorAll("input");
   const amount = controls.querySelector("output")!;
   const order = controls.querySelector("select")!;
-  info.append(legend, heading, details, refs, controls, evidence);
+  info.append(heading, details, refs, controls, evidence);
   trigger.className = "line-trigger";
-  trigger.style.setProperty("--line", plugin.color);
   function label(text: string) {
-    if (!nationalMap()) {
-      trigger.textContent = text;
-      return;
-    }
     trigger.ariaLabel = trigger.title = text;
     const span = document.createElement("span");
     span.textContent = "Layers";
     trigger.replaceChildren(icon(Layers3, 20), span);
   }
-  label(nationalMap() ? "Map layers" : plugin.name);
-  legend.textContent = plugin.name;
+  label("Map layers");
+  heading.textContent = "Map layers";
   const choices = new Map<string, boolean>();
   let options: Key[] = [];
   let menuStamp = "",
@@ -146,15 +137,11 @@ export function mountLines(
             ? stroke
             : ["case", ["==", ["id"], selected], "#4450e6", stroke],
         );
-    legend.style.setProperty(
-      "--line",
-      selected === undefined ? plugin.color : "#4450e6",
-    );
   }
   function reset() {
     selected = undefined;
-    legend.textContent = current?.sources ? "Map layers" : plugin.name;
-    heading.textContent = details.textContent = "";
+    heading.textContent = "Map layers";
+    details.textContent = "";
     refs.replaceChildren();
     controls.hidden = false;
     highlight();
@@ -240,7 +227,6 @@ export function mountLines(
     const state = pub
       ? { fresh: "Fresh", stale: "Stale", expired: "Expired" }[pub.freshness]
       : reason;
-    const title = nationalMap() || pub?.sources ? "Map layers" : plugin.name;
     if (
       changed ||
       (selected !== undefined &&
@@ -248,7 +234,7 @@ export function mountLines(
     )
       reset();
     label(
-      title +
+      "Map layers" +
         (pub?.freshness === "fresh" || !visible.checked ? "" : " · " + state),
     );
     trigger.classList.toggle(
@@ -256,7 +242,6 @@ export function mountLines(
       visible.checked && pub?.freshness !== "fresh",
     );
     trigger.classList.toggle("off", !pub || pub.freshness === "expired");
-    if (!nationalMap() && pub?.sources) trigger.prepend(icon(Layers3, 18));
     if (!pub || pub.freshness === "expired") {
       groups.replaceChildren();
       credit.replaceChildren();
@@ -285,14 +270,9 @@ export function mountLines(
     ]);
     if (sourceStamp !== stamp) {
       sourceStamp = stamp;
-      sources(pub, state, credit, evidence, open);
+      sources(pub, credit, evidence, open);
     }
-    options = pub.sources
-      ? (pub.groups ?? [])
-      : [
-          { id: "", label: pub.source, color: plugin.color, visible: true },
-          ...(pub.groups ?? []),
-        ];
+    options = pub.groups;
     for (const g of options)
       if (!choices.has(g.id)) choices.set(g.id, g.visible);
     const target =
@@ -312,7 +292,7 @@ export function mountLines(
   async function refresh() {
     // Layer visibility is separate from local search. Recheck the catalogue
     // even after a reload with the line display switched off.
-    if (!visible.checked && !(nationalMap() && plugin.initialGroups)) return;
+    if (!visible.checked && !plugin.initialGroups) return;
     request?.abort();
     const c = (request = new AbortController());
     const b = map.getBounds();

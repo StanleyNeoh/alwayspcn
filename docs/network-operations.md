@@ -1,6 +1,6 @@
 # Singapore network operations
 
-The current map uses a local publication that can be refreshed with one command. The [PostGIS pipeline and manual Airflow DAG](../pipelines/README.md) remain available for reviewed replays and earlier trials. Use one scheduler per publication directory.
+The current map uses a local publication that can be refreshed with one command. The [PostGIS pipeline and manual Airflow DAG](../pipelines/README.md) remain available for reviewed snapshots and assessment reports. Use one scheduler per publication directory.
 
 ## Run a refresh
 
@@ -14,7 +14,9 @@ This fetches five government datasets and two OpenStreetMap extracts. The countr
 
 The web server uses `.temp/network/current.json` when present and otherwise loads [the starter](../data/README.md). To keep data outside the checkout, use `--directory /absolute/path` on each refresh and set `APCN_NETWORK_DIR` to the same absolute directory on the server after a successful first run. An explicitly configured path takes precedence and fails closed when broken. Keep the raw and publication directories out of static file serving. Generated files are private to the writing user by default.
 
-Use `ALWAYSPCN_PUBLIC_GRAPH=current` and `ALWAYSPCN_PUBLIC_AREA=singapore`, the clean-install defaults. Leave `PCN_DATABASE_URL` unset for the portable map. API requests read the active manifest and switch to new content without a process restart. Open maps check for changes on movement and once a minute. A new route request revalidates the graph. Recalculate an existing route to use new data. An explicit graph download can still retrieve a retained, unexpired version by its digest. New calculations always use the active release.
+A valid `singapore.v1` release has five government indexes plus separate `osm` street and place data and a `routing` graph. The optional `guide` index is private. A first refresh must produce all seven public inputs before it can take over from the starter. For an unsupported release format, choose a new empty output directory, run a full refresh there and verify it before switching `APCN_NETWORK_DIR`. The tools do not migrate older manifests.
+
+API requests read the active manifest and switch to new content without a process restart. Open maps check for changes on movement and once a minute. A new route request revalidates the graph. Recalculate an existing route to use new data. An explicit graph download can still retrieve a retained, unexpired version by its digest. New calculations always use the active release.
 
 ## Daily checks
 

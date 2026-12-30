@@ -1,6 +1,5 @@
 import { X, Minimize2, Maximize2, ChevronDown, ChevronUp } from "lucide";
 import { icon } from "./icons";
-import { nationalMap } from "./public-map";
 export function createPanel(root: HTMLElement) {
   type Reason = "dismiss" | "replace";
   let restore: (() => void) | undefined;
@@ -25,8 +24,7 @@ export function createPanel(root: HTMLElement) {
     const button = document.createElement("button");
     button.className = "dismiss";
     button.ariaLabel = "Close panel";
-    if (nationalMap()) button.append(icon(X));
-    else button.textContent = "×";
+    button.append(icon(X));
     button.onclick = () => close();
     const bar = document.createElement("div");
     bar.className = "panel-bar";
@@ -36,16 +34,14 @@ export function createPanel(root: HTMLElement) {
       dialog.dataset.size = size;
       collapse.textContent = size === "collapsed" ? "Restore" : "Collapse";
       expand.textContent = size === "expanded" ? "Restore" : "Expand";
-      if (nationalMap()) {
-        for (const button of [collapse, expand])
-          button.ariaLabel = button.title = button.textContent!;
-        collapse.replaceChildren(
-          icon(size === "collapsed" ? ChevronUp : ChevronDown, 19),
-        );
-        expand.replaceChildren(
-          icon(size === "expanded" ? Minimize2 : Maximize2, 18),
-        );
-      }
+      for (const button of [collapse, expand])
+        button.ariaLabel = button.title = button.textContent!;
+      collapse.replaceChildren(
+        icon(size === "collapsed" ? ChevronUp : ChevronDown, 19),
+      );
+      expand.replaceChildren(
+        icon(size === "expanded" ? Minimize2 : Maximize2, 18),
+      );
     }
     collapse.onclick = () =>
       resize(dialog.dataset.size === "collapsed" ? "medium" : "collapsed");

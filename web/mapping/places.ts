@@ -1,7 +1,5 @@
-import { nationalMap } from "../public-map";
 import type { LocalSearch } from "./search";
 import type { Point } from "./contract";
-import type { Saved } from "../saved";
 import { mapLink as viewLink, restoreView } from "./view";
 import { Marker, type Map as Renderer } from "maplibre-gl";
 import type { Panel } from "../panel";
@@ -19,7 +17,6 @@ export function mountPlaces(
   surface: HTMLElement,
   map: Renderer,
   panel: Panel,
-  saved: Saved,
   search: LocalSearch,
 ) {
   type Action = {
@@ -49,14 +46,12 @@ export function mountPlaces(
  <div class="results" aria-live="polite"></div></section>
  <section><h3>On this device</h3><div class="results" aria-live="polite"></div></section>`;
     const [external, local] = content.querySelectorAll("section");
-    if (nationalMap()) {
-      content.classList.add("place-search");
-      const options = document.createElement("details");
-      options.innerHTML = "<summary>More search options</summary>";
-      const providers = content.querySelector(".providers")!;
-      options.append(providers, external, mapLink);
-      content.append(options);
-    } else content.append(mapLink);
+    content.classList.add("place-search");
+    const options = document.createElement("details");
+    options.innerHTML = "<summary>More search options</summary>";
+    const providers = content.querySelector(".providers")!;
+    options.append(providers, external, mapLink);
+    content.append(options);
     const query = content.querySelector("input")!;
     const online = external.querySelector(".results")!,
       results = local.querySelector(".results")!;
@@ -152,10 +147,6 @@ export function mountPlaces(
         options.append(button);
       };
       actions.forEach(offer);
-      const save = document.createElement("button");
-      save.textContent = "Save place";
-      save.onclick = () => saved.save("Place", place.name, place);
-      if (!nationalMap()) content.append(save);
       heading.focus();
       pin = new Marker({ color: "#004e40" }).setLngLat(place.center).addTo(map);
       pin.getElement().role = "img";
@@ -206,21 +197,6 @@ export function mountPlaces(
     });
     if (placeToShow) inspect(placeToShow);
   }
-  saved.register("Place", (value) => {
-    const place = value as Place;
-    const p = place.center;
-    if (
-      typeof place.name !== "string" ||
-      typeof place.source !== "string" ||
-      !Array.isArray(p) ||
-      p.length !== 2 ||
-      !p.every(Number.isFinite) ||
-      Math.abs(p[0]) > 180 ||
-      Math.abs(p[1]) > 90
-    )
-      throw Error();
-    open(place);
-  });
   trigger.onclick = () => open();
   const params = new URLSearchParams(location.hash.slice(1));
   restoreView(map, params);

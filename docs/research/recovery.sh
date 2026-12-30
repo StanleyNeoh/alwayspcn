@@ -24,21 +24,21 @@ documents() (
   cd web
   PGDATABASE=$1 MODE=$2 bun --no-env-file -e '
     import { Pool } from "pg";
-    import { accountDocuments } from "./documents";
+    import { workspaceStore } from "./workspace-store";
     import assert from "node:assert/strict";
     const pool = new Pool();
     try {
-      const docs = await accountDocuments(pool);
-      const workspace = { pins: ["routing"] };
-      const profile = { name: "Test", kind: "Profile", plugin: "routing",
-        id: "0c64899b-ea72-477a-af75-35d4c843226a", value: { weights: { pcn: 1 } } };
+      const store = await workspaceStore(pool);
+      const workspace = {
+        enabled: ["mapping", "pcn-overlay", "routing"],
+        pins: ["pcn-overlay", "routing"],
+        preferences: {},
+      };
       if (process.env.MODE === "seed") {
-        await docs.write("a", "workspace", workspace);
-        await docs.write("a", "saved:" + profile.id, profile);
+        await store.write("a", workspace);
       }
-      assert.deepEqual(await docs.read("a", "workspace"), workspace);
-      assert.deepEqual(await docs.listSaved("a"), [profile]);
-      assert.deepEqual(await docs.listSaved("b"), []);
+      assert.deepEqual(await store.read("a"), workspace);
+      assert.equal(await store.read("b"), undefined);
     } finally { await pool.end(); }
   '
 )
@@ -59,7 +59,7 @@ SQL
 before=$(snapshot "$src")
 after=$(snapshot "$dst")
 [[ -n $before && $before == "$after" ]]
-echo "Restored documents and publication snapshot match"
+echo "Restored workspace and publication snapshot match"
 
 probe() {
   psql -XAtq -v ON_ERROR_STOP=1 -d "$dst" <<SQL

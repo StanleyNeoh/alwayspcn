@@ -4,10 +4,10 @@ import type { Request, Edge, project } from "./solve";
 type Point = Request["origin"];
 
 export function compactNetwork(
-  { xy, links, pathTypes }: NonNullable<Graph["compact"]>,
+  { xy, links, pathTypes }: Graph["compact"],
   mode: Request["mode"],
   inputs: Point[],
-  nodes: Graph["nodes"],
+  nodes: Record<string, Point>,
   projectPoint: typeof project,
   failed: (leg: number, message: string) => Error,
 ) {
@@ -66,7 +66,7 @@ export function compactNetwork(
   // Reserve two consecutive arcs per piece, even on a one-way link.
   // Flipping bit zero retrieves the tail without a second endpoint array.
   const capacity = links.length / 5 + inputs.length;
-  const classCount = pathTypes?.length ?? 1;
+  const classCount = pathTypes.length;
   const head = new Int32Array(count).fill(-1);
   const next = new Int32Array(capacity * 2);
   const to = new Int32Array(capacity * 2);
@@ -113,9 +113,8 @@ export function compactNetwork(
       to: remember(to[arc]),
       original: [String(links[i + reverse]), String(links[i + 1 - reverse])],
       metres: length[piece],
-      modes: [mode],
       dismount: mode === "cycling" && !!(links[i + 3] & 32),
-      attributes: links[i + 3] & 16 ? { pcn: true } : undefined,
+      pcn: !!(links[i + 3] & 16),
     };
   }
   // An indexed binary heap keeps at most one frontier entry per node.

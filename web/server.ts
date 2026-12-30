@@ -1,34 +1,23 @@
-import "./defaults";
 import { availability, pluginSettings } from "./availability";
 import { admin } from "./admin";
 import { authPool, sessions } from "./sessions";
 import { handlers } from "./handlers";
-import { accountDocuments } from "./documents";
+import { workspaceStore } from "./workspace-store";
 import { workspaceAPI } from "./workspace-api";
-import { savedAPI } from "./saved-api";
-const documents = authPool ? await accountDocuments(authPool) : undefined;
-const saved = savedAPI(sessions, documents, availability.flags);
-const workspace = workspaceAPI(sessions, documents, availability.flags);
+const store = authPool ? await workspaceStore(authPool) : undefined;
+const workspace = workspaceAPI(sessions, store, availability.flags);
 const build = await Bun.build({
   entrypoints: ["guest.ts", ...new Bun.Glob("*/*.worker.ts").scanSync(".")],
   naming: "[name].[ext]",
   minify: true,
-  define: {
-    "process.env.ALWAYSPCN_PUBLIC_GRAPH": JSON.stringify(
-      process.env.ALWAYSPCN_PUBLIC_GRAPH ?? "",
-    ),
-    "process.env.ALWAYSPCN_PUBLIC_AREA": JSON.stringify(
-      process.env.ALWAYSPCN_PUBLIC_AREA ?? "",
-    ),
-  },
 });
 if (!build.success) throw new AggregateError(build.logs);
 const files = new Map<string, Blob>();
 let html = await Bun.file("index.html").text();
 for (const file of build.outputs) {
-  files.set(file.path.slice(1), file);
-  // Keep relative URLs under the proxy prefix and bypass stale app bundles.
-  html = html.replaceAll(`"${file.path}"`, `"${file.path}?v=${file.hash}"`);
+  const url = file.path.slice(1);
+  files.set(url, file);
+  html = html.replaceAll(`"${url}"`, `"${url}?v=${file.hash}"`);
 }
 files.set("/", new Blob([html], { type: "text/html;charset=utf-8" }));
 
@@ -46,7 +35,6 @@ const server = Bun.serve({
   },
   async fetch(request, server) {
     const url = new URL(request.url);
-    if (url.pathname === "/api/saved") return saved(request);
     if (url.pathname === "/api/workspace") return workspace(request);
     if (url.pathname === "/api/plugins") {
       if (request.method === "GET" && server.upgrade(request)) return;
@@ -67,10 +55,6 @@ const server = Bun.serve({
         {
           headers: { "Content-Type": "text/html", "Cache-Control": "no-store" },
         },
-      );
-    if (url.pathname === "/account" || url.pathname === "/api/account")
-      return sessions.protect(request, "account", (user) =>
-        Response.json(user),
       );
     const handler = handlers.find((h) => url.pathname === "/api/" + h.id);
     if (handler) {

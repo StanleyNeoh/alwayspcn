@@ -7,40 +7,11 @@ import {
 } from "./penalties";
 import { alternatives, solve } from "./solve";
 import { routingHandler } from "./handler";
-import type { Graph } from "./graph";
+import { sampleGraph, classes } from "./fixture";
 import { directionsRequest } from "./stops";
 
-const classes = [
-  "road_local",
-  "cycling_path",
-  "footpath",
-  "road_secondary",
-  "road_major",
-];
-function sample(flags: number): Graph {
-  return {
-    schema: "routing.v1",
-    version: "fixture",
-    expires: "2099-01-01",
-    warning: "",
-    source: {
-      id: "singapore",
-      attribution: "test",
-      sourceUrl: "",
-      licence: "ODbL",
-      licenceUrl: "",
-      accessed: "",
-      version: "",
-    },
-    attributes: { schema: "pcn.v1", pcn: null },
-    nodes: {},
-    edges: [],
-    compact: {
-      xy: [103.8, 1.31, 103.81, 1.31],
-      links: [0, 1, 1100, flags, 5],
-      pathTypes: classes,
-    },
-  };
+function sample(flags: number) {
+  return sampleGraph([0, 1, 1100, flags, 5], [103.8, 1.31, 103.81, 1.31]);
 }
 const trip = directionsRequest(
   [
@@ -87,22 +58,15 @@ test("walk-bike sections retain their PCN evidence but incur only the footpath r
       penalties: { ...defaultPenalties, road_major: 0.1 },
     }),
   ).toThrow("250 m");
-  // A historical client can still submit signed preferences to a new graph.
-  expect(
-    solve(graph, { ...trip, penalties: undefined, weights: { pcn: 1 } }).score,
-  ).toBeCloseTo(330);
   expect(() => solve(sample(15 | (7 << 6)), trip)).toThrow("path type");
 });
 
-test("restore only supported, bounded multipliers and keep waypoints in their original order", () => {
-  const restored = restorePenalties({
-    road_local: 1.65,
-    pcn: 0,
-    future_network: 0.75,
-    road_bridge: 3,
-    cycling_path: 1.02,
-  });
+test("restore only complete settings and keep waypoints in their original order", () => {
+  const restored = restorePenalties({ ...defaultPenalties, road_local: 1.65 });
   expect(restored).toEqual({ ...defaultPenalties, road_local: 1.65 });
+  expect(restorePenalties({ road_local: 1.65 })).toEqual(defaultPenalties);
+  expect(restorePenalties({ ...restored, pcn: -1 })).toEqual(defaultPenalties);
+  expect(restorePenalties({ ...restored, extra: 2 })).toEqual(defaultPenalties);
   for (const v of [-1, 0, 0.09, 0.145, 5.01, NaN, Infinity, null, "2"]) {
     expect(isPenalties({ ...defaultPenalties, road_major: v })).toBeFalse();
   }
@@ -154,6 +118,12 @@ test("the consent-gated server and local solver agree on every penalty and rejec
   expect((await post(trip)).status).toBe(403);
   for (const input of [
     { ...trip, weights: { pcn: 1 } },
+    { ...trip, penalties: undefined, weights: { pcn: 1 } },
+    { ...trip, penalties: undefined },
+    { ...trip, weights: {} },
+    { ...trip, extra: true },
+    { ...trip, tolerance: -1 },
+    { ...trip, waypoints: Array(33).fill(trip.origin) },
     { ...trip, penalties: { pcn: 0.5 } },
     { ...trip, penalties: { ...defaultPenalties, road_major: -1 } },
     { ...trip, penalties: null },

@@ -25,14 +25,11 @@ def fixture():
                 "id": "singapore",
                 "attribution": "OpenStreetMap",
                 "sourceUrl": "https://www.openstreetmap.org/",
-                "licence": "ODbL",
+                "licence": "ODbL 1.0",
                 "licenceUrl": "https://example.org/",
                 "accessed": "2026-12-01",
             },
             "warning": "Test data",
-            "nodes": {},
-            "edges": [],
-            "attributes": {"schema": "pcn.v1", "pcn": False},
             "compact": {
                 "pathTypes": [
                     "road_local",
@@ -57,8 +54,6 @@ class SingaporePlanner(unittest.TestCase):
             env={
                 **os.environ,
                 "PORT": "0",
-                "ALWAYSPCN_PUBLIC_AREA": "singapore",
-                "ALWAYSPCN_PUBLIC_GRAPH": "current",
             },
             stdout=subprocess.PIPE,
             text=True,
@@ -176,7 +171,7 @@ class SingaporePlanner(unittest.TestCase):
                             "osm": {
                                 "attribution": "OpenStreetMap",
                                 "sourceUrl": "https://www.openstreetmap.org/",
-                                "licence": "ODbL",
+                                "licence": "ODbL 1.0",
                                 "licenceUrl": "https://example.org/",
                                 "accessed": "2026-12-01",
                                 "checked": "2026-12-01",
@@ -200,7 +195,7 @@ class SingaporePlanner(unittest.TestCase):
         self.assertIn(["[]"], groups)
         self.assertFalse(self.errors)
 
-    def test_migrates_only_supported_penalties_on_small_screens(self):
+    def test_ignores_obsolete_penalties_and_persists_current_values(self):
         page = self.open(320)
         self.click("Close panel")
         page.evaluate("""localStorage.setItem("alwayspcn_adv",JSON.stringify({weights:{
@@ -209,8 +204,8 @@ class SingaporePlanner(unittest.TestCase):
         self.click("Plan route")
         self.click("Route settings")
         expect(page.get_by_role("slider")).to_have_count(6)
-        expect(page.get_by_role("slider", name="Park connectors")).to_have_value("1.25")
-        expect(page.get_by_role("slider", name="Local roads")).to_have_value("1.55")
+        expect(page.get_by_role("slider", name="Park connectors")).to_have_value("0.5")
+        expect(page.get_by_role("slider", name="Local roads")).to_have_value("2.5")
         slider = page.get_by_role("slider", name="Major roads")
         expect(slider).to_have_value("2.5")
         expect(slider).to_be_in_viewport(ratio=1)
@@ -249,7 +244,7 @@ class SingaporePlanner(unittest.TestCase):
         expect(slider).to_have_value("0.5")
         slider.press("End")
         expect(result).to_contain_text("5.8 km")
-        expect(result).to_contain_text("0% PCN")
+        expect(result).to_contain_text("PCN data unavailable")
         expect(slider).to_have_value("5")
         expect(page.get_by_text("Fewer", exact=True)).to_have_count(0)
         expect(page.get_by_text("More", exact=True)).to_have_count(0)

@@ -1,3 +1,4 @@
+import { site } from "./device";
 import { useEffect, useMemo, useState } from "react";
 import {
   Alert,
@@ -36,8 +37,8 @@ export function Lines({
   const requested = JSON.stringify(
     settings.visible === false
       ? []
-      : settings.groups && data?.sources
-        ? enabled(data.groups ?? [], settings).map((g) => g.id)
+      : settings.groups && data
+        ? enabled(data.groups, settings).map((g) => g.id)
         : plugin.initialGroups,
   );
   useEffect(() => {
@@ -78,15 +79,7 @@ export function Lines({
   useEffect(() => () => publish(plugin.id), [plugin.id, publish]);
   const shape = useMemo(() => {
     if (!data || data.freshness === "expired") return;
-    const groups = enabled(
-      data.sources
-        ? (data.groups ?? [])
-        : [
-            { id: "", label: data.source, visible: true, color: plugin.color },
-            ...(data.groups ?? []),
-          ],
-      settings,
-    );
+    const groups = enabled(data.groups, settings);
     const keys = new Map(groups.map((g) => [g.id, g]));
     return {
       ...data.data,
@@ -166,12 +159,7 @@ export function LayerOptions({
 }) {
   const [section, open] = useState("");
   const [sources, show] = useState(false);
-  const groups: Key[] = data.sources
-    ? (data.groups ?? [])
-    : [
-        { id: "", label: data.source, color: "#00845e", visible: true },
-        ...(data.groups ?? []),
-      ];
+  const groups = data.groups;
   const active = new Set(enabled(groups, settings).map((g) => g.id));
   const categories = [...new Set(groups.map((g) => g.section ?? "Paths"))];
   const set = (ids: Set<string>) =>
@@ -262,63 +250,34 @@ export function LayerOptions({
       )}
       <Action run={() => show(!sources)}>Data sources</Action>
       {sources &&
-        (data.sources ? (
-          data.sources.map((source) => (
-            <View key={source.id}>
-              <Text
-                accessibilityRole="link"
-                onPress={() => Linking.openURL(source.sourceUrl)}
-                style={styles.link}
-              >
-                {source.attribution} · {source.freshness} · {source.accessed}
-              </Text>
-              <Text
-                accessibilityRole="link"
-                onPress={() => Linking.openURL(source.licenceUrl)}
-                style={styles.link}
-              >
-                {source.licence}
-              </Text>
-              {source.download && process.env.EXPO_PUBLIC_API_URL && (
-                <Action
-                  run={() => {
-                    const base = process.env.EXPO_PUBLIC_API_URL!.replace(
-                      /\/?$/,
-                      "/",
-                    );
-                    void Linking.openURL(
-                      new URL(source.download!.url, base).href,
-                    );
-                  }}
-                >
-                  {source.download.label}
-                </Action>
-              )}
-            </View>
-          ))
-        ) : (
-          <>
+        data.sources.map((source) => (
+          <View key={source.id}>
             <Text
               accessibilityRole="link"
-              onPress={() => Linking.openURL(data.url)}
+              onPress={() => Linking.openURL(source.sourceUrl)}
               style={styles.link}
             >
-              {data.source} · {data.accessed} · {data.freshness}
+              {source.attribution} · {source.freshness} · {source.accessed}
             </Text>
-            {data.credits?.map((c) => (
-              <Text
-                key={c.url}
-                accessibilityRole="link"
-                onPress={() => Linking.openURL(c.url)}
-                style={styles.link}
+            <Text
+              accessibilityRole="link"
+              onPress={() => Linking.openURL(source.licenceUrl)}
+              style={styles.link}
+            >
+              {source.licence}
+            </Text>
+            {source.download && source.freshness !== "expired" && site && (
+              <Action
+                run={() => {
+                  void Linking.openURL(
+                    new URL(source.download!.url, site).href,
+                  );
+                }}
               >
-                {c.source}
-              </Text>
-            ))}
-            <Action run={() => Linking.openURL(data.licenceUrl)}>
-              {data.licence}
-            </Action>
-          </>
+                {source.download.label}
+              </Action>
+            )}
+          </View>
         ))}
     </View>
   );

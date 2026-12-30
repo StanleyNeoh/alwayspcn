@@ -2,11 +2,7 @@
 
 This Compose project runs PostGIS on PostgreSQL 16 and Airflow 3.1.8 with LocalExecutor. The manual `pcn_paths` DAG publishes four reviewed NParks and URA files and computes permissions, reviews and summary assessments. The Singapore routing graph has a [separate build](../../pipelines/national.md). The stack leaves the planner, authentication and production data alone.
 
-## Where to run it
-
-Run the commands from the repository root in a checkout with access to a Docker engine and Compose v2. In Coolify, use a separate Docker Compose resource with the repository root as the build context and `compose.yaml` as the Compose file. Set the four passwords below as runtime environment variables in that resource. Only the test project needs them.
-
-The code-server terminal may run in a separate container. Its loopback address, filesystem and Docker access can differ from the VPS host. Host port 18080 belongs to the Docker host. Keep the Airflow UI private. If needed, use SSH forwarding from your computer with `ssh -N -L 18080:127.0.0.1:18080 user@vps`. PostgreSQL has no published host port. No Docker socket mount is required in code-server.
+Run from the repository root with Docker Engine and Compose v2. The Airflow UI binds to loopback on the Docker host. PostgreSQL has no published host port. These services are optional. Follow [Run locally](../../README.md#run-locally) to start the planner.
 
 ## Start with Compose
 
@@ -37,7 +33,7 @@ Open [Airflow](http://127.0.0.1:18080/) and sign in as `operator`. Read the gene
 
 ## Load inputs and run the DAG
 
-Follow [Retrieve the reviewed input](../../pipelines/README.md#retrieve-the-reviewed-input) to obtain all four files and set the four file variables. A fresh provider download can fail the reviewed checksums. Use the matching retained snapshots for a replay. In the current development checkout the staged copies are under `.temp/deps/inputs/`.
+Follow [Retrieve the reviewed input](../../pipelines/README.md#retrieve-the-reviewed-input) to obtain all four files and set the four file variables. A fresh provider download can fail the reviewed checksums. To check the DAG without these files, use the [local backfill test](../../pipelines/README.md#check-airflow-without-reviewed-downloads). Use the matching retained snapshots for a replay.
 
 ```sh
 mkdir -p .temp/deps/inputs
@@ -47,7 +43,7 @@ cp "$URA_CONNECTORS_FILE" .temp/deps/inputs/ura-pcn.json
 cp "$URA_CYCLING_FILE" .temp/deps/inputs/ura-cycle.json
 ```
 
-If the four named files are already staged, start here. Transfer them into the named volume while no run is active. The image excludes local data and credentials. In Coolify, upload these same files to the Airflow volume at `/opt/airflow/inputs/` with read permissions for the Airflow user.
+If the four named files are already staged, start here. Transfer them into the named volume while no run is active. The image excludes local data and credentials.
 
 ```sh
 tar -C .temp/deps/inputs -cf - tracks.geojson loop.geojson ura-pcn.json ura-cycle.json |
@@ -66,9 +62,9 @@ pcn_compose exec postgres psql -U viewer -d alwayspcn -c \
 
 With the 16 December 2026 snapshots the reference counts are 9,694 segments and 140 visible features. The layer warns at 30 days and hides expired features at 90 days. Replaying identical bytes keeps the same version.
 
-## Connect a test application
+## Inspect the test registry
 
-A separate test web container on this Compose network can use `PCN_DATABASE_URL=postgres://viewer:<VIEWER_PASSWORD>@postgres:5432/alwayspcn`. Substitute the generated viewer password on the server. The hostname `postgres` resolves within this network. Keep existing applications on their original settings unless you intend to switch databases.
+An optional [admin console](../../web/admin/README.md) running on the same Compose network can read the registry with the server-only `APCN_REGISTRY_DATABASE_URL` set to `postgresql://viewer:<VIEWER_PASSWORD>@postgres:5432/alwayspcn`. Supply the generated viewer password privately. The hostname `postgres` resolves inside the network. The Singapore planner continues to read its release from disk.
 
 The publisher owns the application tables. The viewer can inspect map data and registry records. Airflow metadata lives in the separate `airflow` database. Only the database container receives the bootstrap password. The stack does not grant recovery privileges to the web app.
 
@@ -79,4 +75,4 @@ pcn_compose down
 pcn_compose up -d --wait
 ```
 
-These commands preserve volumes for input files, database, logs and Airflow credentials. The bootstrap SQL runs only when PostgreSQL initializes an empty volume. After changes to the DAG or publisher, rebuild the images. Apply schema changes separately to existing databases.
+These commands preserve volumes for input files, database, logs and Airflow credentials. The bootstrap SQL runs only when PostgreSQL initializes an empty volume. After changes to the DAG or publisher, rebuild the images. For a changed schema start a fresh test project with a different Compose project name (`-p`) and empty volumes. Stop the previous project first to free the loopback port. There is no upgrade script.

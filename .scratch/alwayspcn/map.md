@@ -2,17 +2,13 @@
 
 [Product specification](spec.md) · [First visual prototype](issues/06-prototype-the-guest-map-as-a-plugin.md) · [Source-to-map demo](issues/09-inspect-published-pcn-paths-on-the-map.md)
 
-This is a provisional backlog. Reassess scope and sequencing after the first runnable prototype. No visual design sign-off is implied. Start discovery and provider evaluation independently. Research evidence gates the implementation choices.
-
 ## Current checkpoint
 
-The [Singapore planner](../../docs/prototype/README.md) now accepts arbitrary map pins across the connected network. See the [coverage and test results](../../docs/research/singapore.md). Physical device and field verification remain open under 26 and 30. Ticket 31 holds public release.
+For the current [Singapore planner](../../docs/product-guide.md), see [setup and breaking changes](../../docs/README.md) and [verification](../../docs/upgrade-verification.md). Physical device and field verification remain open under 26 and 30. Ticket 31 holds public release.
 
-## What to review first
+## Reading the backlog
 
-- **06 · Open the map** — Try the responsive guest map and inspect desktop and phone previews. Check how it feels to move around and reach controls. The Mapping Plugin must work before Routing exists.
-- **09 · Inspect a real path** — Select a PCN segment, check its source and hide the Layer. Repeat with Airflow stopped.
-- **16 · Try a preference** — Compare the neutral shortest path with a connector-friendly trip. Check whether the explanation makes the detour understandable.
+This is the original delivery plan. Early issue comments and the [prototype gallery](../../docs/prototype/README.md) record previous builds, including the VS Code Server environment. Trial launch commands, example routes, Saved items, route profiles and navigation have been retired. Keep those records as context for the decisions below.
 
 ## How to work
 
@@ -81,18 +77,18 @@ Use the first open, unclaimed issue whose blockers are resolved. Claim it before
 - [08 · PCN publication](issues/08-publish-the-first-pcn-dataset.md) — [Run the pipeline](../../pipelines/README.md). Read 2,765 NParks connectors through PostGIS independently of Airflow. Preserve unknown permissions and restrict expired geometry.
 - [09 · Inspect PCN](issues/09-inspect-published-pcn-paths-on-the-map.md) — [Inspect Kallang with Airflow stopped](../../web/pcn/README.md). Include [indicative Loop geometry for Punggol and other gaps](../../docs/research/gate.md#punggol-coverage-review). Compare [URA alignments and cycling status](../../docs/research/gate.md#master-plan-comparison) separately. Use [status presets and exact URA duplicate handling](../../docs/research/pcn-status-sources.md). [Reviewed PCN sections](../../docs/research/pcn-status-sources.md#section-review) have separate filters and evidence. Use versioned segment links and adjustable paths. Warn on stale publications and remove expired geometry.
 - [10 · Incremental publication](issues/10-refresh-affected-descendants-only.md) — [Refresh independent assessments](../../pipelines/README.md#incremental-pcn-assessments) from relevant attributes, recheck concurrent changes and preserve exact lineage. Urgent updates can publish immediately.
-- [11 · Sign in and return to a guest workspace](issues/11-sign-in-and-return-to-a-guest-workspace.md) — [Google configuration and session checks](../../../web/accounts.md) cover guest, cancellation, expiry, logout and role enforcement.
-- [14 · Publish a compatible routing graph](issues/14-publish-a-compatible-routing-graph.md) — [Lornie publication](../../../pipelines/README.md) is limited to the reviewed 656 m trial.
+- [11 · Sign in and return to a guest workspace](issues/11-sign-in-and-return-to-a-guest-workspace.md) — [Google configuration and session checks](../../web/accounts.md) cover guest, cancellation, expiry, logout and role enforcement.
+- [14 · Publish a compatible routing graph](issues/14-publish-a-compatible-routing-graph.md) — [Lornie publication](../../pipelines/README.md) is limited to the reviewed 656 m trial.
 - [15 · Plan a walking or cycling route locally](issues/15-plan-a-walking-or-cycling-route-locally.md) — Local routing uses Mapping’s Sketch capability and defers graph loading until calculation.
-- [12 · Inspect dataset evidence in admin](issues/12-inspect-dataset-evidence-in-admin.md) — [Admin inspection](../../../web/admin/README.md) verifies administrator authorization, source metadata, actual history and lineage without a running scheduler.
-- [20 · Control plugin access and dependencies](issues/20-control-plugin-access-and-dependencies.md) — [Plugin controls](../../../web/accounts.md) include dependency confirmation, audited availability, server authorization and revocation.
+- [12 · Inspect dataset evidence in admin](issues/12-inspect-dataset-evidence-in-admin.md) — [Admin inspection](../../web/admin/README.md) verifies administrator authorization, source metadata, actual history and lineage without a running scheduler.
+- [20 · Control plugin access and dependencies](issues/20-control-plugin-access-and-dependencies.md) — [Plugin controls](../../web/accounts.md) include dependency confirmation, audited availability, server authorization and revocation.
 - [16 · Tune and explain a route](issues/16-tune-and-explain-a-route.md) — Session weights, Prefer PCN and highlighting are available through Routing.
-- [17 · Compare distinct route alternatives](issues/17-compare-distinct-route-alternatives.md) — [Route comparison](../../../web/routing/README.md) uses an inclusive tolerance and provisional 80% shared-distance cutoff.
-- [13 · Recover a failed publication](issues/13-recover-a-failed-publication.md) — [Recovery](../../../web/admin/README.md) passed with disposable PostGIS, a scheduler simulator and an Airflow backfill DAG run.
-- [21 · Restore workspace choices across devices](issues/21-restore-workspace-choices-across-devices.md) — [Account workspace](../../../web/accounts.md) restores settings, plugin choices and ordered pins at login or reload.
+- [17 · Compare distinct route alternatives](issues/17-compare-distinct-route-alternatives.md) — [Route comparison](../../web/routing/README.md) uses an inclusive tolerance and provisional 80% shared-distance cutoff.
+- [13 · Recover a failed publication](issues/13-recover-a-failed-publication.md) — [Recovery](../../web/admin/README.md) passed with disposable PostGIS, a scheduler simulator and an Airflow backfill DAG run.
+- [21 · Restore workspace choices across devices](issues/21-restore-workspace-choices-across-devices.md) — [Account workspace](../../web/accounts.md) restores settings, plugin choices and ordered pins at login or reload.
 - [18 · Visit ordered waypoints](issues/18-visit-ordered-waypoints.md) — Ordered stops support backtracking and leg-specific errors without losing inputs.
-- [23 · Deliver a second data-backed plugin](issues/23-deliver-a-second-data-backed-plugin.md) — [Rainfall](../../../web/weather/README.md) is an account-only optional point layer with five-minute request spacing per process.
-- [19 · Recover from interrupted routing and opt into server calculation](issues/19-recover-from-interrupted-routing-and-opt-into-server-calculation.md) — [Calculation and recovery](../../../web/routing/README.md) support device consent and interruption detection with browser storage.
+- [23 · Deliver a second data-backed plugin](issues/23-deliver-a-second-data-backed-plugin.md) — [Rainfall](../../web/weather/README.md) is an account-only optional point layer with five-minute request spacing per process.
+- [19 · Recover from interrupted routing and opt into server calculation](issues/19-recover-from-interrupted-routing-and-opt-into-server-calculation.md) — [Calculation and recovery](../../web/routing/README.md) support device consent and interruption detection with browser storage.
 - [22 · Save and recover plugin objects](issues/22-save-and-recover-plugin-objects.md) — Saved objects and profiles require account and plugin authorization.
 - [24 · Request directions from another plugin](issues/24-request-directions-from-another-plugin.md) — Directions opens Routing from the eligible Lornie search result via public place actions.
 - [25 · Verify the responsive web beta](issues/25-verify-the-responsive-web-beta.md) — Local trial passes with a no-go for public beta and retained user data.

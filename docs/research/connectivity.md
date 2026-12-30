@@ -1,5 +1,7 @@
 # Where PCN enrichment breaks down
 
+> Historical study. Use the [project documentation](../README.md) for current features, setup and verification.
+
 **Use Tracks for inspection. Withhold automatic routing enrichment.** Only 2,497 of 4,759 connector parts fit exactly one candidate way at 5 m. Even that group includes 17 cycling permissions beside mapped steps. This experiment tests geometric compatibility and mapped adjacency. It cannot establish ground truth, current closures or complete route legality.
 
 ## What matched

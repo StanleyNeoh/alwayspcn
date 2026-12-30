@@ -1,132 +1,46 @@
-# Local routing trials
+# Singapore routing
 
-The [current planner](../../docs/product-guide.md) uses the [portable Singapore release](../../docs/network-operations.md). The instructions below cover the retained research fixtures. Use the trial area or the indicated database configuration for those experiments.
+[Start the map](../../README.md#run-locally) and try **Plan route → Gardens by the Bay → East Coast Park**. The [planner guide](../../docs/product-guide.md) covers travel modes, waypoints and road penalties. The [graph builder](../../pipelines/national.md) creates the current network from OpenStreetMap independently of the map overlays.
 
-For arbitrary pins, see [Singapore planning](../../docs/prototype/README.md#choose-two-points-in-singapore) and the [engineering checks](../../docs/research/singapore.md). The examples below use earlier publications.
+## Calculation
 
-See the [northeast comparison](../../docs/prototype/README.md#northeast-review--ticket-32) for the expanded trial and separate publication setup.
+Both clients use the same [solver](solve.ts). A request has a start, an end, at most 32 ordered waypoints, a travel mode and six [road penalties](penalties.ts). The planner uses 20% alternative tolerance. The cost of a leg is the sum of eligible metres times the multiplier for each traversed section.
 
-Search for **Lornie trial endpoint**, select the local result and choose
-**Directions** to start with the destination filled in. The trial limits
-this action to the reviewed endpoint. Escape clears the sketch and returns
-focus to Search places.
+1. Match each stop to the nearest mode-eligible link within 250 m. Split links at matched positions, respecting direction. Consecutive stops cannot match the same point. The approach to a matched stop is excluded from route distance and time.
+2. Calculate the lowest-cost path for each leg. During alternative discovery, temporarily increase the cost of reused sections. Rank candidates by their original cost. Keep at most three routes within tolerance and reject candidates sharing at least 80% of the shorter route with a previous result.
+3. Use 80 m/min for walking and pushing a bike, and 250 m/min for riding. Connector coverage uses the full route as the denominator. An unmarked section has unknown connector status. The result shows **PCN data unavailable** if every section is unknown.
 
+Adjusting the multipliers cannot open a restricted path. There is no real-time closure feed. Verify conditions and signs on the route.
 
-Open **Plan route**, choose walking or cycling and use the Lornie example.
-Alternatively select each endpoint on the map or pan with the keyboard and
-use the map centre. Only **Calculate route** loads a graph. The browser sends
-an empty graph query and computes locally. Closing the panel cancels the download
-and releases the sketch. Reopening clears endpoints and keeps session weights in memory.
+## Device and server
 
-Each graph uses only the [reviewed sections](../../docs/research/gate.md).
-Graph publication omits closed or unauthorized directions. The solver projects
-each endpoint onto the nearest mode-eligible segment within 30 m, splitting
-its directed edges for this request. It never connects distinct levels based on
-proximity. Distances exclude any gap to the selected point. Duration assumes
-80 m/min walking and 250 m/min cycling. These are trial settings. There is no
-live closure feed or field verification.
+Calculation runs locally by default, in a browser worker on the web. The host supplies a graph reader. `GET /api/graph?compress=gzip` retrieves a JSON envelope with a SHA-256 version and payload. Clients verify the payload, schema, source, licence, expiry and classes. They cache graph data without storing the trip. A subsequent GET can add `known=<digest>`. Status 204 confirms the cached graph is current.
 
-On connection failure before a response, the browser can reuse the last
-permitted NParks graph after checking its digest, schema and expiry. An HTTP
-rejection or invalid graph clears that copy. Only graph data is cached by
-Routing. A reload never initializes the graph automatically.
+A network failure before a response permits reuse of an unexpired verified graph. A rejection, invalid graph or expiry prevents reuse. A failed local calculation never submits a trip. The **Download graph** action uses `GET /api/graph?version=<digest>` for a valid retained publication. A download cannot select the graph used by the server for new trips.
 
-## Route preferences
+**Route settings → Calculation → Calculate on server** enables explicit submission. The client checks device permission again before sending. Each `POST /api/graph` requires `Content-Type: application/json` and explicit consent. Coordinates in the API are `[longitude, latitude]`. The search fields accept latitude first.
 
-Neutral starts at zero. Prefer PCN sets the park connector slider to +1.
-Negative values discourage a connector without excluding it. The trial has
-one known connector and no parallel option, so the geometry cannot change
-there. Highlight PCN marks the known sections in yellow. Coverage uses the
-full route distance, with unknown metres reported separately.
+```json
+{
+  "origin": [103.8636, 1.2816],
+  "destination": [103.9126, 1.3008],
+  "waypoints": [],
+  "mode": "cycling",
+  "penalties": {
+    "pcn": 0.5,
+    "cycling_path": 1,
+    "footpath": 3,
+    "road_local": 2.5,
+    "road_secondary": 2.2,
+    "road_major": 2.5
+  },
+  "tolerance": 20,
+  "serverConsent": true
+}
+```
 
-Following the [linear benchmark](../../docs/research/routing.md), each edge
-scores its length times `1 - clamp(sum, -1.5, 1.5) / 2`. Sum only signed
-weights in [-1, 1] for attributes known to be present. The cap keeps even
-overlapping rewards positive (at least 25% of length). Apply the published
-attribute defaults unless a segment overrides them, including explicit
-null for unknown evidence. Omit unavailable attributes without changing
-the session weights. Only PCN has reviewed trial data. A second attribute
-(shelter) and alternative paths appear only in synthetic solver tests.
+Each penalty must be 0.10–5.00 in 0.05 steps. The API accepts `walking` or `cycling`. Optional `tolerance` is 0–100 percent and defaults to zero. The server rejects malformed requests with 400 and missing consent with 403. An unreachable route returns 422, with a zero-based `unreachablePin` index when a stop cannot be matched. A missing or expired graph returns 503.
 
-## Comparing routes
+## Verification
 
-Score tolerance starts at 20% in the planner and is independent of profile
-weights. Zero allows tied optima. The solver considers simple paths in
-ascending score order, breaking ties by discovery order. Keep the first
-optimum and up to two more within the inclusive score limit, regardless of
-distance. A path duplicates a displayed route if they share at least 80% of
-the shorter distance. Count shared node pairs in either direction after
-snapping. In the synthetic 100 m fork test, 85 m shared leaves only 15 m of
-variation, while 75 m shared allows a quarter of the route to change. The
-80% midpoint is provisional pending review on real branched networks.
-
-This search supports small reviewed graphs and fixtures. A multi-leg queue above 128 pending paths fails explicitly to bound repeated forks. Enumerating
-simple paths can take exponential space on dense graphs. Revisit the search
-before extending coverage.
-
-## Calculation and recovery
-
-The routing plugin calls `execute(read, input, signal, progress, server)`.
-Guests and signed-in users share the browser's routing choice. Account
-preferences never transfer it. Selecting the server sends stops, mode,
-weights and tolerance in JSON via POST to the graph handler only after
-checking device consent. The handler requires explicit `serverConsent`,
-checks the same publication as GET, and returns routes and attribution
-without graph data. The trial accepts up to 32 intermediate stops on
-the server. Do not record request or response bodies in proxy logs,
-traces or analytics. The handler stores neither.
-
-An unfinished local attempt leaves an opaque marker alongside the graph
-cache when browser storage is available. Reopening the planner offers
-recovery without retaining stops. Both modes wait for a deliberate
-calculation and never fail over to each other.
-
-## Foreground progress
-
-Start navigation on the selected result. The shell supplies geolocation to
-plugins declaring location access. The browser adapter stops its watch when
-hidden, on exit and on plugin removal. It keeps the route, graph version and
-attribution available during network loss. It stores no location history.
-
-Reuse `journey(route, mode).update(input)` on other clients. Send fixes as
-longitude/latitude, accuracy in metres, heading in degrees clockwise from
-north or null, and timestamps in milliseconds. Send "lost" on a timeout or
-"denied" on permission failure. The adapter handles stale timestamps and a
-15-second silence. Matching uses the solver's local projection. The 20 m
-accuracy limit, minimum 5 m movement and second-fix check for jumps or gaps
-are trial heuristics awaiting device testing. Ambiguous retracing may pause
-progress until direction is available.
-
-Pass each integrity-checked graph publication to the same journey. The
-browser checks at start, on reconnect, on returning to the foreground and
-every 15 seconds while visible. The fixed Lornie review removes directed
-edges on closure. Original node pairs survive snapping and server calculation,
-so loss of eligibility for the selected mode stops guidance even on a partial
-edge. A new publication can populate the cache for later calculations.
-The active route stays pinned. This checks published changes only. There is
-no real-time closure feed or guarantee of offline updates.
-
-## Automatic rerouting
-
-Use `recovery(route, request, calculate, render, pinned)` for live navigation.
-Feed its update method the same events as journey. Three accurate off-route
-observations spanning at least eight seconds, with at most ten seconds between
-fixes, trigger one attempt. These thresholds need field validation. A return
-to tracking arms another attempt. A verified withdrawal interrupts guidance
-immediately and can trigger a new calculation even during an existing attempt.
-Without a usable position it waits for GPS. Render receives replacement routes
-with fresh progress so clients can reset directions.
-
-The callback receives a request from the current fix through the remaining
-ordered stops. For on-device routing supply the original graph as pinned and
-solve on the callback's graph, which retains trip costs and excludes withdrawn
-edges for the rest of the journey. For server routing omit pinned and recheck
-device consent on every request. The server serves only the current version.
-If it changed, recovery rejects the result and the traveller must start a new
-plan. Neither calculation method automatically switches to the other.
-
-## Connected research build
-
-Routing data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) · [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). [Launch the trial](../../docs/prototype/README.md) with the reviewed graph digest. GET ./api/graph?version= followed by the digest downloads the machine-readable publication. The planner pins local, cached and opt-in server results to the configured version and disables navigation for this source. The build exposes ALWAYSPCN_PUBLIC_* to the browser. Keep secrets outside that prefix.
-
-For more than 1,024 eligible directed edges, Dijkstra minimizes each ordered leg. Single-leg searches also switch to Dijkstra when enumeration exceeds 128 pending paths. For alternatives, retry with the winning edges costing 1.5, 2 and 4 times as much. Rescore candidates with the original preferences before applying tolerance and overlap limits. These extra candidates are heuristic and may omit valid alternatives. See [measurements and limitations](../../docs/research/connected.md).
+In `web/` run `bun test routing` and `uv run routing/browser.py` with Chromium installed. [Verification](../../docs/upgrade-verification.md#route-checks) includes real graph comparisons for device, server and an independent shortest-path calculation.

@@ -48,7 +48,7 @@ export function routeResults(
     " · ",
     link(
       "Download graph",
-      "./api/graph?version=" + encodeURIComponent(graph.version),
+      "/api/graph?version=" + encodeURIComponent(graph.version),
     ),
   );
   details.append(summary, snaps, meta);
@@ -78,8 +78,6 @@ export function routeResults(
       snaps.append(line);
     }
     snaps.append(info.description);
-    for (const key of route.omitted)
-      snaps.append(" · " + key.toUpperCase() + " preference unavailable.");
     selected.replaceChildren();
     function highlight(
       shape: IconNode,

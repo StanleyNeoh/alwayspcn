@@ -1,19 +1,5 @@
 /* One search bar on the map. Settings and extensions live in its menu. */
-.mapping.national {
-  --ink: #17332e;
-  --forest: #006951;
-  --sub: #4a645e;
-  --border: #dce6e2;
-  --soft: #f2f6f4;
-  --active: #e1f5ec;
-  --edge: clamp(12px, 1.6vw, 24px);
-  --left: calc(var(--edge) + env(safe-area-inset-left));
-  --top: calc(var(--edge) + env(safe-area-inset-top));
-  --right: calc(var(--edge) + env(safe-area-inset-right));
-  --bottom: calc(max(var(--credit-height, 22px), 24px) + var(--edge));
-  --lift: 0 1px 3px #132f2725, 0 4px 18px #132f271a;
-  --card: min(408px, 100vw - var(--right) - var(--left));
-
+.mapping {
   [hidden] {
     display: none !important;
   }
@@ -119,9 +105,6 @@
     box-shadow: var(--lift);
     padding: 0 16px;
     height: 48px;
-    &::before {
-      display: none;
-    }
     &.off {
       color: var(--sub);
     }
@@ -432,7 +415,9 @@
       color: var(--forest);
     }
     .account-trigger {
-      width: 100%;
+      cursor: pointer;
+      border: 0;
+      border-bottom: 1px solid var(--border);
       padding: 0;
       justify-content: flex-start;
     }
@@ -473,13 +458,6 @@
     }
   }
   .layer-panel {
-    strong {
-      font-size: 19px;
-      letter-spacing: -0.025em;
-    }
-    strong::before {
-      display: none !important;
-    }
     .line-groups p,
     .evidence {
       font-size: 13px;

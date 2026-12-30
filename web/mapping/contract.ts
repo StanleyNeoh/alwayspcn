@@ -26,25 +26,18 @@ export interface Key {
 export interface Publication {
   version: string;
   data: FeatureCollection<LineString | MultiLineString>;
-  source: string;
-  url: string;
-  /** Same licence and access date. Matches features by properties.source. */
-  credits?: { source: string; url: string }[];
   /** Presets select groups by ID. An empty ID denotes the primary source. */
   presets?: {
     label: string;
     options: { label: string; ids: string[]; detail: string }[];
   };
-  groups?: Key[];
+  groups: Key[];
   /** A portable release can have independent sources, dates and licences. */
-  sources?: LayerSource[];
+  sources: LayerSource[];
   notice?: string;
   partial?: boolean;
   places?(signal: AbortSignal): Promise<Place[]>;
   reference?: { label: string; url: string };
-  licence: string;
-  licenceUrl: string;
-  accessed: string;
   freshness: "fresh" | "stale" | "expired";
 }
 export interface LinePlugin {

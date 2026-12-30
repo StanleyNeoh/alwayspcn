@@ -1,11 +1,12 @@
 import { test, expect } from "bun:test";
 import { Database } from "bun:sqlite";
 import { betterAuth } from "better-auth";
+import { applicationOrigin } from "./origin";
 import { createSessions } from "./auth";
 
 const origin = "https://example.org";
 const options = {
-  baseURL: origin + "/proxy/3000/api/auth",
+  baseURL: origin + "/api/auth",
   secret: crypto.randomUUID(),
   database: new Database(":memory:"),
   emailAndPassword: { enabled: true },
@@ -15,11 +16,11 @@ const sessions = await createSessions(options, []);
 function request(path: string, cookie = "") {
   return new Request(origin + path, { headers: { cookie } });
 }
-test("guests cannot open account links or access admin APIs", async () => {
-  for (const path of ["/account", "/api/admin"]) {
+test("guests cannot access workspace or admin APIs", async () => {
+  for (const path of ["/api/workspace", "/api/admin"]) {
     const response = await sessions.protect(
       request(path),
-      path === "/account" ? "account" : "admin",
+      path === "/api/workspace" ? "account" : "admin",
       () => Response.json("private"),
     );
     expect(response.status).toBe(401);
@@ -66,7 +67,7 @@ test("a valid account needs explicit admin privileges and logout revokes its coo
   expect(await sessions.account(req)).toBeNull();
 });
 
-test("Google uses proxy callback and cancellation leaves guest access", async () => {
+test("Google uses the application origin for callbacks and cancellation leaves guest access", async () => {
   const google = await createSessions(
     {
       ...options,
@@ -82,8 +83,8 @@ test("Google uses proxy callback and cancellation leaves guest access", async ()
       headers: { origin, "content-type": "application/json" },
       body: JSON.stringify({
         provider: "google",
-        callbackURL: origin + "/proxy/3000/done",
-        errorCallbackURL: origin + "/proxy/3000/done",
+        callbackURL: origin + "/auth-return",
+        errorCallbackURL: origin + "/auth-return",
         disableRedirect: true,
       }),
     }),
@@ -104,9 +105,7 @@ test("Google uses proxy callback and cancellation leaves guest access", async ()
     cookie,
   );
   const redirect = await google.handle(cancelled);
-  expect(redirect.headers.get("location")).toStartWith(
-    origin + "/proxy/3000/done",
-  );
+  expect(redirect.headers.get("location")).toStartWith(origin + "/auth-return");
   expect(await google.account(cancelled)).toBeNull();
 });
 
@@ -191,4 +190,20 @@ test("installed exchange rejects malformed Google identity and wrong origin with
   const result = await exchange(origin);
   expect(result.status).toBe(401);
   expect(result.headers.has("set-cookie")).toBeFalse();
+});
+
+test("the deployment is one origin with loopback HTTP allowed for web development", () => {
+  expect(applicationOrigin(origin + "/")).toBe(origin);
+  expect(applicationOrigin("http://127.0.0.1:3000", true)).toBe(
+    "http://127.0.0.1:3000",
+  );
+  for (const site of [
+    origin + "/app/",
+    origin + "?x",
+    origin + "#app",
+    "https://name@example.org",
+    "ftp://localhost",
+    "http://example.org",
+  ])
+    expect(() => applicationOrigin(site, true)).toThrow();
 });

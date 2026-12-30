@@ -1,5 +1,7 @@
 # Singapore Geospatial Platform — Product and Engineering Handoff
 
+> Initial proposal. Use the [project documentation](../README.md) for current features, setup and verification.
+
 ## 1. Mission and scope
 
 Build AlwaysPCN as a highly customizable everyday map for Singapore. Future plugins could show bus routes and arrival times, toilets, water points and food locations. Bus information is distinct from public-transit journey planning. Its flagship differentiator is customizable pedestrian and cycling routing, particularly routes that favor park connectors. The platform also supports independent plugins for discovering food, activities, amenities, weather and haze.

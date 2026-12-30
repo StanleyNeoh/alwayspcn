@@ -1,12 +1,11 @@
-import * as Speech from "expo-speech";
-import { watch } from "./location";
 import * as Location from "expo-location";
 import * as Store from "expo-secure-store";
 import { GoogleSignin } from "@react-native-google-signin/google-signin";
 import { Platform } from "react-native";
 import { client } from "./api";
-export const site = process.env.EXPO_PUBLIC_API_URL;
-export const api = site ? client(site) : undefined;
+const endpoint = process.env.EXPO_PUBLIC_API_URL;
+export const api = endpoint ? client(endpoint) : undefined;
+export const site = api?.origin;
 const key = "alwayspcn.session";
 export async function restore() {
   const stored = await Store.getItemAsync(key);
@@ -58,16 +57,4 @@ export async function locate() {
   ).coords;
 }
 
-export const services = {
-  location: {
-    locate,
-    watch,
-    getForegroundPermissionsAsync: Location.getForegroundPermissionsAsync,
-    getBackgroundPermissionsAsync: Location.getBackgroundPermissionsAsync,
-    requestForegroundPermissionsAsync:
-      Location.requestForegroundPermissionsAsync,
-    requestBackgroundPermissionsAsync:
-      Location.requestBackgroundPermissionsAsync,
-  },
-  speech: { speak: Speech.speak, stop: Speech.stop },
-};
+export const services = { location: { locate } };

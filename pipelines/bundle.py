@@ -15,7 +15,7 @@ from tempfile import TemporaryDirectory
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from pipelines.network.publish import SCHEMA, identity, valid
+from pipelines.network.publish import SCHEMA, identity, valid, validate_sources
 from pipelines.network.sources import GOVERNMENT, OSM, PUBLIC, SODL
 
 
@@ -28,6 +28,7 @@ def bundle(source, target):
         or identity(release["sources"]) != release["version"]
     ):
         raise ValueError("Damaged publication")
+    validate_sources(release["sources"])
     records = {key: release["sources"][key] for key in PUBLIC}
     target.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=target.parent) as temp:

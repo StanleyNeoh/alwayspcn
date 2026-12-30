@@ -1,17 +1,15 @@
 # Inspect publications
 
-Configure [admin sessions](../accounts.md). Apply [publication.sql](../../pipelines/publication.sql)
-to the registry before deploying. Set server-only APCN_REGISTRY_DATABASE_URL
-to a read-only PostgreSQL URL, falling back to PCN_DATABASE_URL. For a local
-Unix socket use e.g. `postgresql://reader@localhost:5432/alwayspcn?host=/tmp/pcn-pg/cluster`.
-The equivalent Bun SQL socket parameter `path` is accepted too. Besides CONNECT
+This console reads the optional [PostGIS and Airflow stack](../../pipelines/README.md). Its versions and rollback actions affect that database only. Use [network operations](../../docs/network-operations.md) to manage the live Singapore map and graph.
+
+Configure [admin sessions](../accounts.md). Apply [publication.sql](../../pipelines/publication.sql) to a fresh registry. Set the server-only `APCN_REGISTRY_DATABASE_URL` to a read-only PostgreSQL connection URI. A Unix socket uses the standard `host` parameter, for example `postgresql://reader@localhost:5432/alwayspcn?host=/tmp/pcn-pg/cluster`. Besides CONNECT
 and schema USAGE, the reader needs these privileges on the publication schema.
 
 ```sql
 grant select (version, metadata, published_at) on pcn_versions to reader;
 grant select (version, id, name, path_type, walking, cycling) on pcn_segments to reader;
 grant select on pcn_active, pcn_assessments, pcn_current_assessment,
-  routing_versions, routing_active, dataset_checks to reader;
+  dataset_checks to reader;
 ```
 
 Set APCN_AIRFLOW_URL to the public HTTPS base of the protected Airflow UI
@@ -19,7 +17,7 @@ Set APCN_AIRFLOW_URL to the public HTTPS base of the protected Airflow UI
 No credentials, signed paths, query strings or fragments. The DAG link is
 optional. The console never contacts the scheduler to load evidence.
 
-Open `./admin` and choose Datasets, then a version under Versions. Lineage links
+Open `/admin` and choose Datasets, then a version under Versions. Lineage links
 each actual input to its retained version, which can differ from the current
 publication. Sources lists the files behind active PCN paths. Preview samples
 up to six permitted Tracks rows or shows internal report counts. The
@@ -28,9 +26,7 @@ observation independent of the selected snapshot. It supplies no route data.
 
 The latest successful check is a local validation or processor check, including
 unchanged replays. Last change records first materialization of that version.
-Neither renews upstream access. Historical reports and graph versions can
-lack publication dates, old snapshots can lack byte counts and checks begin
-with the first successful run after the schema update.
+Neither renews upstream access or changes the planner’s data.
 
 ## Isolated browser check
 
@@ -53,7 +49,7 @@ it against synthetic data. No Google account or scheduler is required.
 
 ## Recover a failed Tracks publication
 
-Reapply publication.sql and deploy the matching DAG before enabling controls.
+Deploy the matching schema and DAG before enabling controls.
 Keep the registry reader unchanged. Set APCN_RECOVERY_DATABASE_URL on the
 server only to a separate role on the same registry and schema. Without this
 setting the console remains read-only. In addition to CONNECT and USAGE the
@@ -81,8 +77,7 @@ redirects and loads status independently of registry reads.
 * Roll back switches the complete display package in one transaction with its
   audit entry. The prior validation record, retained source digests, schema,
   permissions, required plan inputs and expiry must still pass. A stale
-  publication keeps its original warning. Use the graph pipeline for a new
-  reviewed graph. Independent assessments retain their documented lineage.
+  publication keeps its original warning. Independent assessments retain their documented lineage.
 * Check recovery_audit for actor, time, action, target version where applicable
   and outcome. Accepted means the scheduler acknowledged the request. Check
   Airflow for completion before repeating a pending or unconfirmed action.

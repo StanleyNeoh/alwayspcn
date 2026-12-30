@@ -1,4 +1,3 @@
-import { nationalMap } from "../public-map";
 import { placeSearch } from "./search";
 import type { Place } from "./landmarks";
 import { mountPoints } from "./points";
@@ -10,18 +9,15 @@ import { classic, streets } from "./styles";
 import { Map, Marker, ScaleControl, setWorkerUrl } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./map.css";
+import "./controls.css";
 import type { WorkspacePlugin } from "../shell";
 
 export const mapping: WorkspacePlugin<MapContribution> = {
   id: "mapping",
   name: "Mapping",
-  destination: "Map",
   version: "0.1.0",
-  mount(
-    surface,
-    { locate, panel, subscribe, preferences, saved, toolbar, menu },
-  ) {
-    surface.className = nationalMap() ? "mapping national" : "mapping";
+  mount(surface, { locate, panel, subscribe, preferences, toolbar, menu }) {
+    surface.className = "mapping";
     surface.innerHTML = `
       <div class="map"></div>
       <label class="styles">
@@ -54,7 +50,7 @@ export const mapping: WorkspacePlugin<MapContribution> = {
       <div role="status"></div>
       <div role="alert"></div>
       <div class="credit"><span><a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">© OpenMapTiles</a> · </span>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></div>`;
-    setWorkerUrl(new URL("./tiles.worker.js", document.baseURI).href);
+    setWorkerUrl(new URL("/tiles.worker.js", document.baseURI).href);
     let map: Map;
     try {
       map = new Map({
@@ -76,7 +72,7 @@ export const mapping: WorkspacePlugin<MapContribution> = {
     }
     const alert = surface.querySelector<HTMLElement>("[role=alert]")!;
     const styles = surface.querySelector<HTMLSelectElement>("select")!;
-    if (nationalMap()) menu.append(styles.parentElement!);
+    menu.append(styles.parentElement!);
     const credit = surface.querySelector<HTMLElement>(".credit span")!;
     const footer = surface.querySelector(".credit")!;
     const size = new ResizeObserver(() => {
@@ -125,8 +121,7 @@ export const mapping: WorkspacePlugin<MapContribution> = {
     function reflectView() {
       const bearing = map.getBearing();
       north.querySelector("svg")!.style.transform = `rotate(${-bearing}deg)`;
-      north.hidden =
-        nationalMap() && Math.abs(bearing) < 0.1 && map.getPitch() < 0.1;
+      north.hidden = Math.abs(bearing) < 0.1 && map.getPitch() < 0.1;
       north.ariaLabel = `Reset north (${Math.round(bearing)}°)`;
       plus.disabled = map.getZoom() >= map.getMaxZoom();
       minus.disabled = map.getZoom() <= map.getMinZoom();
@@ -167,15 +162,9 @@ export const mapping: WorkspacePlugin<MapContribution> = {
       }
     };
     const catalogs = new globalThis.Map<string, Place[]>();
-    let lookup = placeSearch([], !nationalMap());
+    let lookup = placeSearch();
     const search = (text: string) => lookup(text);
-    const register = mountPlaces(
-      nationalMap() ? toolbar : surface,
-      map,
-      panel,
-      saved,
-      search,
-    );
+    const register = mountPlaces(toolbar, map, panel, search);
     const cleanup = subscribe((plugin, trigger, settings) =>
       "open" in plugin
         ? mountTool(trigger, map, panel, plugin, register, search)
@@ -191,10 +180,7 @@ export const mapping: WorkspacePlugin<MapContribution> = {
               (places) => {
                 if (places) catalogs.set(plugin.id, places);
                 else catalogs.delete(plugin.id);
-                lookup = placeSearch(
-                  [...catalogs.values()].flat(),
-                  !nationalMap(),
-                );
+                lookup = placeSearch([...catalogs.values()].flat());
               },
             ),
     );

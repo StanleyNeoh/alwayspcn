@@ -5,14 +5,9 @@ import type { createSessions } from "../auth";
 import { lastAction, recover, state } from "./recovery";
 function registryPool(uri?: string) {
   if (!uri || !URL.canParse(uri)) return;
-  const db = new URL(uri);
-  const socket = db.searchParams.get("path");
-  if (socket?.startsWith("/")) db.searchParams.set("host", socket);
-  return new Pool({ connectionString: db.href });
+  return new Pool({ connectionString: uri });
 }
-const database = registryPool(
-  process.env.APCN_REGISTRY_DATABASE_URL ?? process.env.PCN_DATABASE_URL,
-);
+const database = registryPool(process.env.APCN_REGISTRY_DATABASE_URL);
 const writer = registryPool(process.env.APCN_RECOVERY_DATABASE_URL);
 
 export function admin(

@@ -1,12 +1,12 @@
 # Singapore planner verification
 
-29 December 2026 · [Baseline audit and acceptance criteria](upgrade-audit.md) · [Product guide](product-guide.md) · [Release operations](network-operations.md)
+29–30 December 2026 · [Baseline audit and acceptance criteria](upgrade-audit.md) · [Product guide](product-guide.md) · [Release operations](network-operations.md)
 
 ## What changed after the audit
 
 The everyday interface now starts with search and **Plan route**. The logo block and Saved panel are absent, and Plugins sits inside the menu. **From** and **To** accept place names, coordinates and taps. Route settings contain one cost multiplier per supported road type. Walking and cycling remain travel modes.
 
-The [original weight editor](https://github.com/StanleyNeoh/alwayspcn/blob/b217b2001398106e8bfd7ea5f8b84e4ee5414726/alwayspcn/src/components/panels/RouteWeightsEditor.tsx) and [routing defaults](https://github.com/StanleyNeoh/alwayspcn/blob/b217b2001398106e8bfd7ea5f8b84e4ee5414726/alwayspcn/src/lib/routing.ts) set the scale and five common rates. Footpaths use a new 3.00× default, including cycling dismounts. Synthetic bridges and future projects have no routing class. Valid matching settings under the former `alwayspcn_adv.weights` key are used on the same web origin when new settings are absent.
+The [original weight editor](https://github.com/StanleyNeoh/alwayspcn/blob/b217b2001398106e8bfd7ea5f8b84e4ee5414726/alwayspcn/src/components/panels/RouteWeightsEditor.tsx) and [routing defaults](https://github.com/StanleyNeoh/alwayspcn/blob/b217b2001398106e8bfd7ea5f8b84e4ee5414726/alwayspcn/src/lib/routing.ts) set the scale and five common rates. Footpaths use a new 3.00× default, including cycling dismounts. Synthetic bridges and future projects have no routing class. Settings require a complete set of six valid multipliers. The planner ignores earlier preference formats.
 
 [Desktop](upgrade/route-desktop.png) · [Phone input](upgrade/from-to-mobile.png) · [Phone results](upgrade/route-mobile.png) · [Phone penalties](upgrade/penalties-mobile.png)
 
@@ -51,17 +51,21 @@ bun docs/research/routing/penalties.ts
 uv run docs/research/routing/browser.py http://127.0.0.1:3000/
 ```
 
+The [independent graph check](../pipelines/national.md#check-a-published-graph) exercises five pairs of nodes, two modes and three sets of penalties. All 30 minimum costs agreed with SciPy. A rebuild from the same public BBBike input produced the same 601,612 vertices, 681,574 links, access flags and path classes as the packaged graph. The new builder omits redundant trial fields, so the graph digest changes on rebuild.
+
 ## Test record
 
-| Area | Checks on Linux |
+The 30 December Linux checks use the application root and the current Singapore planner. Database checks use disposable PostgreSQL 15 and PostGIS 3.3 databases. The [CI workflow](../.github/workflows/web.yml) runs the public network tests, guest browser suites and native export. See [account tests](../web/accounts.md#checks) and [admin tests](../web/admin/README.md#isolated-browser-check) for optional database coverage.
+
+| Area | Checks |
 | --- | --- |
-| Clean checkout | A Git archive without local data installed both frozen lockfiles, passed both TypeScript checks, and reproduced the device, cached and server trip using the starter. |
-| Web | 60 tests passed in the default suite. Nine gated tests skipped there, including two national graph tests that passed separately with the current release. |
-| Browser | 53 mapping checks and 8 Singapore planner checks passed in Chromium. The admin browser fixture also passed with a disposable PostgreSQL database. A proxy check reopened Kallang Bahru by segment link, selected it by tap, searched for Upper Paya Lebar Road with the overlay hidden and calculated via the worker under `/proxy/3000/`. |
-| Accessibility | Keyboard, touch emulation and reduced motion were exercised. Axe reported zero violations for the sampled home, input and layers screens at 320 and 1366 px, and results and penalties at 320, 390 and 1366 px. A simulated WebGL failure exposed the recovery action. These checks do not establish complete accessibility. |
-| Data | 62 Python tests passed with PostgreSQL 15 and PostGIS 3.3, including 29 portable network tests. Four historical replays skipped. The checked-in historical NParks and OSM digests differ from the newer downloads. Earlier replay inputs were left unchanged. |
-| Mobile | 21 native tests and both TypeScript checks passed. Expo prebuild generated both platform projects with foreground location for Singapore. Hermes exported Android (2.24 MB) and iOS (2.23 MB) bundles with a placeholder HTTPS endpoint. |
+| Clean setup | Both frozen lockfiles install and both TypeScript checks pass. The starter supports device, cache and server calculations without local data or an account. |
+| Web | 44 tests including the optional database case. Root assets, workers, session, map and graph endpoints work. Prefixed paths and retired endpoints return 404. |
+| Browser | 32 mapping and 8 planner checks in Chromium cover touch, keyboard, small screens, sharing, provider failure, route edits, penalty storage and consent. A separate admin fixture checks publication recovery with a simulated scheduler. |
+| Data | 52 pipeline tests including 34 public network and graph checks, plus 6 [offline research tests](research/README.md#historical-studies). The [restore drill](research/recovery.sh) verified account isolation, the restored snapshot and stale, expired and unavailable states. |
+| Mobile | 15 native tests, foreground permission configuration and Android (2.17 MB) and iOS (2.16 MB) Hermes exports with a placeholder HTTPS origin. |
+| Accessibility | Axe found no violations across home, layers, menu, route input, results and penalties at 320, 390 and 1366 px. No horizontal overflow was observed. These checks do not establish complete accessibility. |
 
 ## Remaining checks before rollout
 
-Use an approved API origin, set the actual service paths in the daily job and monitor its first run. Keep the community export private unless its use is authorized for the target audience. Follow the [mobile test checklist](../native/README.md#singapore-verification) on physical devices, including map rendering, large text, memory, latency and permission changes. The local Expo prebuild reported a missing custom iOS icon. No signed APK, Android App Bundle or iOS binary was built. There is no live closure validation, field verification or national navigation.
+The PostGIS bootstrap, viewer permissions and [Airflow backfill](../pipelines/README.md#check-airflow-without-reviewed-downloads) were checked locally with synthetic inputs. The account check used test credentials for callback and cancellation. The Docker services, full four-file replay and a real Google login were outside this run. Use an approved API origin, set the actual service paths in the daily job and monitor its first run. Keep the community export private unless its use is authorized for the target audience. Follow the [mobile test checklist](../native/README.md#singapore-verification) on physical devices, including map rendering, large text, memory, latency and permission changes. The local Expo prebuild reported a missing custom iOS icon. No signed APK, Android App Bundle or iOS binary was built. There is no live closure validation, field verification or national navigation.

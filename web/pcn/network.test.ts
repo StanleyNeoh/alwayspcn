@@ -61,8 +61,6 @@ test("a portable viewport reports source credits and individual status without i
           },
         ],
       }),
-    { register() {}, save() {} },
-    () => {},
     {},
   );
   const result = await layer.load(
@@ -85,6 +83,86 @@ test("a portable viewport reports source credits and individual status without i
   expect(layer.describe({ source: "roads", name: "PIE" }).detail).toContain(
     "access",
   );
+});
+
+test("only a publication with per-source metadata can supply map layers", async () => {
+  for (const sources of [undefined, {}, []]) {
+    const layer = pcn.contribute(
+      async () =>
+        Response.json({
+          metadata: {
+            schema: "pcn.v1",
+            version: "test",
+            freshness: "fresh",
+            sources,
+            missing: [],
+          },
+          features: [],
+        }),
+      {},
+    );
+    await expect(
+      layer.load([103.8, 1.3, 103.9, 1.4], new AbortController().signal),
+    ).rejects.toThrow("Invalid layer metadata");
+  }
+});
+
+test("a section review supplies evidence but cannot grant access", async () => {
+  const review = {
+    title: "Reviewed section",
+    checked: "2026-12-10",
+    note: "Partial opening.",
+    url: "https://example.org/notice",
+  };
+  const layer = pcn.contribute(
+    async () =>
+      Response.json({
+        metadata: {
+          version: "test",
+          schema: "pcn.v1",
+          freshness: "fresh",
+          missing: [],
+          sources: {
+            loop: { freshness: "fresh", counts: { existing: 1, planned: 1 } },
+          },
+        },
+        features: ["existing", "planned"].map((status) => ({
+          properties: { source: "loop", review: { ...review, status } },
+        })),
+      }),
+    {},
+  );
+  const result = await layer.load(
+    [103.8, 1.3, 103.9, 1.4],
+    new AbortController().signal,
+  );
+  expect(result?.groups.map(({ id }) => id)).toEqual(["existing", "planned"]);
+  const descriptions = result!.data.features.map((f) =>
+    layer.describe(f.properties!),
+  );
+  expect(descriptions[0].detail).toContain("Existing");
+  expect(descriptions[1].detail).toContain("Planned");
+  for (const { title, detail, evidence } of descriptions) {
+    expect(title).toBe(review.title);
+    expect(detail).toContain(review.note);
+    expect(detail).toContain(review.checked);
+    expect(detail).toContain("Access unverified");
+    expect(evidence?.url).toBe(review.url);
+  }
+  expect(layer.describe({ source: "PCN" }).detail).toContain("Indicative");
+  expect(layer.describe({ source: "PLANNED" }).detail).toContain(
+    "Do not assume",
+  );
+  expect(
+    layer.describe({ source: "CONFLICT", sourceIds: "[1,2]" }).detail,
+  ).toContain("Both existing and planned");
+  expect(layer.describe({ source: "loop" }).detail).toContain(
+    "Cycling unknown",
+  );
+  expect(layer.describe({ source: "park" }).title).toBe("Park track");
+  expect(
+    layer.describe({ source: "", walking: null, cycling: "N" }).detail,
+  ).toContain("Walking unknown · Cycling prohibited");
 });
 
 test("index lookup returns actual Singapore properties and independently downloadable OSM data", async () => {
@@ -175,13 +253,13 @@ test("an exact retained download survives refresh without allowing an old graph 
       writeFileSync(resolve(path, file), bytes);
       return file;
     };
-    previous.file = fixture("earlier");
+    release.sources.routing.file = previous.file = fixture("earlier");
     write("current.json", JSON.stringify(release));
     write("releases/" + release.version + ".json", JSON.stringify(release));
     const first = routingFile(path);
     expect(first.version).toBe(previous.version);
     graph.version = "b".repeat(64);
-    graph.file = fixture("latest");
+    release.sources.routing.file = graph.file = fixture("latest");
     graph.expires = new Date(
       Date.parse(previous.expires) + 86400000,
     ).toISOString();
@@ -204,6 +282,21 @@ test("an exact retained download survives refresh without allowing an old graph 
     expect(routingFile(path).version).toBe(graph.version);
   } finally {
     Date.now = clock;
+    rmSync(path, { recursive: true, force: true });
+  }
+});
+
+test("a combined street and graph record cannot replace the two independent sources", () => {
+  const path = mkdtempSync(resolve(tmpdir(), "alwayspcn-schema-"));
+  try {
+    const release = publication(root);
+    const { osm, routing } = release.sources;
+    osm.graph = routing.graph;
+    delete release.sources.routing;
+    writeFileSync(resolve(path, "current.json"), JSON.stringify(release));
+    expect(() => publication(path)).toThrow("Invalid network manifest");
+    expect(() => routingFile(path)).toThrow("Invalid network manifest");
+  } finally {
     rmSync(path, { recursive: true, force: true });
   }
 });

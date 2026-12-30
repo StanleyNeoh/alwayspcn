@@ -1,5 +1,7 @@
 # Release decision · 16 December 2026
 
+> Historical study. Use the [project documentation](../README.md) for current features, setup and verification.
+
 **Hold public release and durable accounts.** Ticket 30 still needs real field checks. Limit trials to the [reviewed Lornie section](gate.md) with synthetic accounts. No deployment or sign-off. Require the owner to record evidence, build and dataset IDs and explicit resolution of every open gate below before authorizing rollout.
 
 ## Restore and incident rehearsal
@@ -11,7 +13,7 @@ From the root use the [publisher Python environment](../../pipelines/README.md),
 bash docs/research/recovery.sh
 ```
 
-The [drill](recovery.sh) creates two random databases, seeds one with the admin fixture and synthetic account documents, takes a private custom-format dump and restores into the empty second database in one transaction. It drops only databases it created and removes the archive on exit. An empty target failed the workspace check before adding the restore step.
+The [drill](recovery.sh) creates two random databases, seeds one with the admin fixture and synthetic account documents, takes a private custom-format dump and restores into the empty second database in one transaction. It drops only databases it created and removes the archive on exit. The current drill checks workspace state and isolation between accounts. The retired profile check appears only in the original results below.
 
 - PostgreSQL 16.2 on Linux, 28,440-byte archive, 0.607 seconds elapsed for pg_restore alone in one run. The workspace pins and saved routing profile matched through the document store. A second account saw no saved items. Source hashes, metadata, validation records, eligible versions and active viewport response matched.
 - The restored viewport started healthy. Transactional changes to source age triggered simulated console alerts at 30 days (stale, one feature) and 90 days (expired, empty). Removing the active pointer triggered unavailable. After rollback the probe returned healthy. These counts apply only to this fixture.
@@ -36,13 +38,9 @@ The [drill](recovery.sh) creates two random databases, seeds one with the admin 
 | Privacy and access | Resolve [retention policy](web-beta.md#retention-decision) and supersede ADR 0003 for retained records. Verify provider consent, platform policies, location minimization, proxy redaction, account deletion, dependency review, rate limits and deployed least privilege. Rehearse credential rotation. |
 | Operations | Assign responders and test notification delivery. Approve backup frequency, retention, recovery time and acceptable loss. Rehearse encrypted off-host restores at scale with separate databases, real schema migrations and reviewed grants. |
 
-## Deployment and rollback sequence after clearance
+## Deployment status
 
-Record the previous compatible build, configuration and publication IDs. Verify backups and rehearse migrations in staging. Apply the [publication schema and validated inputs](../../pipelines/README.md), configure restricted readers and [admin access](../../web/admin/README.md), then start one [web instance](../../web/accounts.md) for account migrations. Verify HTTPS proxy prefix, callback, WebSocket forwarding, guest map, credit links, auth boundaries, saved data and explicit routing consent. Check metrics and alert delivery before expanding traffic. Stage web first and gate native distribution separately on signed builds and device evidence.
-
-On regression halt rollout, pause native distribution and suspend affected plugins. Return traffic to the recorded compatible build and configuration after checking schema and client compatibility. For incompatible data changes freeze writes and follow storage recovery above. Recheck installed native clients as well as web before reopening. Record rollback outcome and remaining impact.
-
-See the [integration review and final test results](integration-review.md).
+The deployment sequence for the trial builds has been retired. See [network operations](../network-operations.md) for current refresh and rollback, [accounts](../../web/accounts.md) for sign-in and the [verification record](../upgrade-verification.md) for open checks.
 
 ## Client verification matrix
 
@@ -53,14 +51,14 @@ The integration run exercised the web interface in Chromium. Android and iOS col
 | Guest plugin activation and suspension | Browser and API | Android manifest fixture | iOS manifest fixture |
 | Mapping, PCN and Directions | Search, replacement, credits, cancellation and revocation | Action eligibility fixture, renderer pending | Action eligibility fixture, renderer pending |
 | Saved data and authorization | Simulated identities, logout and denied access, isolated database restore | Token and logout fixtures, installed consent pending | Token and logout fixtures, installed consent pending |
-| Local and server planning | Published Lornie graph, code-server proxy and opt-in POST | Shared consent and cache fixtures | Shared consent and cache fixtures |
+| Local and server planning | Published Lornie graph and opt-in POST | Shared consent and cache fixtures | Shared consent and cache fixtures |
 | GPS, instructions and recovery | Simulated foreground fixes, offline state, voice and closures | Simulated lifecycle and shared route replays | Simulated lifecycle and shared route replays |
 | Background and power | Foreground only | Notification, locked screen and energy pending | Location indicator, locked screen and energy pending |
 
-The integrated desktop and phone [previews](../prototype/README.md#try-the-lornie-route) show a simulated fix at the start of the trial. At 1280, 390 and 320 CSS pixels the code-server checks saw a 656 m route and one POST only after deliberate server opt-in. The observed graph contained a 23 cm reversal. A regression test checks both directions for a false turn instruction. This check leaves the source and graph unchanged.
+The integrated desktop and phone [previews](../prototype/README.md) show a simulated fix at the start of the trial. At 1280, 390 and 320 CSS pixels the browser checks saw a 656 m route and one POST only after deliberate server opt-in. The observed graph contained a 23 cm reversal. A regression test checks both directions for a false turn instruction. This check leaves the source and graph unchanged.
 
 A separate replay of the synthetic recovery drill restored a 28,496-byte archive in 0.509 s for pg_restore. Stale, expired and unavailable alarms each fired in the local console, and the probe recovered. The isolated administration browser test passed. Repeating the catalogue fixtures and pgRouting checks used no production providers or live data changes.
 
 ## Singapore planning follow-up · 16 December 2026
 
-[Planning checks and limitations](singapore.md) cover the new private publication. The repeat isolated restore took 0.974 seconds for pg_restore. Documents and the publication snapshot matched. Stale remained visible with an alert, expired was hidden with an alert, and unavailable raised an alert before recovery. This synthetic drill used no production credentials. Both Expo Hermes exports completed with the private digest. The Linux VPS has no attached Android or iOS device, installed sign-in evidence or field battery measurements. Tickets 26, 30 and 31 remain open. Release stays on hold.
+[Planning checks and limitations](singapore.md) cover the new private publication. The repeat isolated restore took 0.974 seconds for pg_restore. Documents and the publication snapshot matched. Stale remained visible with an alert, expired was hidden with an alert, and unavailable raised an alert before recovery. This synthetic drill used no production credentials. Both Expo Hermes exports completed with the private digest. The test host had no attached Android or iOS device, installed sign-in evidence or field battery measurements. Tickets 26, 30 and 31 remain open. Release stays on hold.

@@ -1,33 +1,13 @@
 import { test, expect } from "bun:test";
 import { alternatives, solve, type Request } from "./solve";
-import type { Graph } from "./graph";
+import { sampleGraph, neutral, classes } from "./fixture";
 
-const graph: Graph = {
-  schema: "routing.v1",
-  version: "national",
-  warning: "Partial",
-  expires: "2099-01-01",
-  source: {
-    id: "singapore",
-    attribution: "Test",
-    sourceUrl: "",
-    licence: "",
-    licenceUrl: "",
-    accessed: "",
-    version: "",
-  },
-  attributes: { schema: "pcn.v1", pcn: null },
-  nodes: {},
-  edges: [],
-  compact: {
-    xy: [103, 1, 103.01, 1],
-    links: [0, 1, 1100, 7, 100],
-  },
-};
+const graph = sampleGraph([0, 1, 1100, 7, 100], [103, 1, 103.01, 1]);
 const trip: Request = {
   origin: [103.002, 1.002],
   destination: [103.008, 1],
   mode: "cycling",
+  penalties: neutral,
 };
 
 test("compact links snap to the path, omitting the approach from distance and geometry", () => {
@@ -42,6 +22,7 @@ test("compact alternatives discover three independent corridors even in a large 
   const network = {
     ...graph,
     compact: {
+      pathTypes: classes,
       xy: [
         103, 1, 103.01, 1, 103.005, 1.001, 103.005, 0.999, 103.1, 1, 103.2, 1,
       ],
@@ -84,11 +65,14 @@ test("compact alternatives discover three independent corridors even in a large 
   expect(alternatives(network, request).map((r) => r.score)).toEqual([
     1100, 1160, 1180,
   ]);
-  expect(solve(network, { ...request, weights: { pcn: 1 } }).score).toBe(580);
   expect(
-    alternatives(network, { ...request, weights: { pcn: -1 } }).map(
-      (r) => r.score,
-    ),
+    solve(network, { ...request, penalties: { ...neutral, pcn: 0.5 } }).score,
+  ).toBe(580);
+  expect(
+    alternatives(network, {
+      ...request,
+      penalties: { ...neutral, pcn: 2 },
+    }).map((r) => r.score),
   ).toEqual([1100, 1180]);
 });
 
@@ -111,6 +95,7 @@ test("a nearby disconnected link cannot bridge a gap and inaccessible links are 
   const separated = {
     ...graph,
     compact: {
+      pathTypes: classes,
       xy: [103, 1, 103.01, 1, 103.011, 1, 103.02, 1],
       links: [0, 1, 1100, 15, 1, 2, 3, 990, 3, 2],
     },
@@ -128,6 +113,7 @@ test("cycling dismounts affect time and instructions but keep neutral ranking by
   const network = {
     ...graph,
     compact: {
+      pathTypes: classes,
       xy: [103, 1, 103.002, 1, 103.004, 1],
       links: [0, 1, 250, 15, 1, 1, 2, 160, 63, 2, 0, 2, 440, 15, 3],
     },
@@ -136,6 +122,7 @@ test("cycling dismounts affect time and instructions but keep neutral ranking by
     origin: [103.004, 1],
     destination: [103, 1],
     mode: "cycling",
+    penalties: neutral,
   };
   const ride = solve(network, request);
   expect(ride.score).toBe(410);
@@ -147,10 +134,11 @@ test("cycling dismounts affect time and instructions but keep neutral ranking by
   expect(walk.minutes).toBe(6);
 });
 
-test("prefer riding trades pushing for a longer ride without changing neutral trips", () => {
+test("footpath and connector penalties can select a longer ride", () => {
   const network = {
     ...graph,
     compact: {
+      pathTypes: classes,
       xy: [103, 1, 103.01, 1, 103.005, 1.01],
       links: [0, 1, 1000, 47, 1, 0, 2, 1400, 31, 2, 2, 1, 1400, 31, 2],
     },
@@ -161,18 +149,29 @@ test("prefer riding trades pushing for a longer ride without changing neutral tr
     destination: [103.01, 1],
   };
   expect(solve(network, request).score).toBe(1000);
-  const riding = solve(network, { ...request, weights: { dismount: -1 } });
+  const riding = solve(network, {
+    ...request,
+    penalties: { ...neutral, footpath: 3 },
+  });
   expect(riding.metres).toBe(2800);
-  expect(riding.omitted).toEqual([]);
   expect(
-    solve(network, { ...request, weights: { dismount: -1, pcn: 1 } }).score,
+    solve(network, {
+      ...request,
+      penalties: { ...neutral, footpath: 3, pcn: 0.5 },
+    }).score,
   ).toBe(1400);
-  const mixed = solve(network, { ...request, weights: { dismount: -0.5 } });
-  expect(mixed.score).toBe(2062.5);
+  const mixed = solve(network, {
+    ...request,
+    penalties: { ...neutral, footpath: 2 },
+  });
+  expect(mixed.score).toBe(2000);
   expect(mixed.segments[0].attributes.dismount).toBe(true);
   expect(
-    solve(network, { ...request, mode: "walking", weights: { dismount: -1 } })
-      .score,
+    solve(network, {
+      ...request,
+      mode: "walking",
+      penalties: { ...neutral, footpath: 3 },
+    }).score,
   ).toBe(1000);
 });
 

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import osmium
 
-from pipelines.osm import components, read_inputs, verify_digest
+from docs.research.osm import components, read_inputs, verify_digest
 
 junction = 1754672451
 source, directory = map(Path, sys.argv[1:])
@@ -46,8 +46,10 @@ assert [item for item in data["roads"] if item[0] == junction] == [
 ]
 # Test through movement only. No construction way enters the path set.
 data["roads"].remove((junction, "construction"))
-merged, = relevant()
-assert set(merged["nodes"]) == set(ranks[0]["nodes"]) | set(ranks[1]["nodes"]) | {str(junction)}
+(merged,) = relevant()
+assert set(merged["nodes"]) == set(ranks[0]["nodes"]) | set(ranks[1]["nodes"]) | {
+    str(junction)
+}
 before = segments(ranks[0]) | segments(ranks[1])
 after = segments(merged)
 assert before < after

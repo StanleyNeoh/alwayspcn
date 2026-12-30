@@ -141,6 +141,37 @@ def test_park_and_connector_permissions_do_not_leak_to_lta():
         list(layers.public_lines("tracks", collection(path), 1))
 
 
+def release_records(name, checked="2026-12-10"):
+    records = {key: dict(file=name or key, checked=checked) for key in sources.PUBLIC}
+    records["osm"]["places"] = name or "places"
+    records["routing"]["graph"] = {"file": name or "routing", "version": "a" * 64}
+    return records
+
+
+def test_incomplete_or_combined_records_never_activate(tmp_path):
+    original = release_records("original")
+    original["osm"]["graph"] = original.pop("routing")["graph"]
+    digest = publish.identity(original)
+    data = dict(schema=publish.SCHEMA, sources=original, version=digest)
+    (tmp_path / "current.json").write_text(json.dumps(data))
+    publications = tmp_path / "releases"
+    publications.mkdir()
+    (publications / (digest + ".json")).write_text(json.dumps(data))
+    for operation in [
+        lambda: publish.activate(tmp_path, original),
+        lambda: publish.refresh(tmp_path),
+        lambda: publish.rollback(tmp_path, digest),
+        lambda: bundle(tmp_path, tmp_path / "dist"),
+    ]:
+        with pytest.raises(ValueError, match="source records"):
+            operation()
+        assert json.loads((tmp_path / "current.json").read_text()) == data
+    mismatched = release_records("one")
+    mismatched["routing"]["graph"]["file"] = "other"
+    with pytest.raises(ValueError, match="source records"):
+        publish.activate(tmp_path, mismatched)
+
+
 def test_independent_updates_do_not_mask_failure_or_renew_old_files(
     tmp_path, monkeypatch
 ):
@@ -149,17 +180,13 @@ def test_independent_updates_do_not_mask_failure_or_renew_old_files(
     def fake(root, key, old, *args):
         if key == "loop":
             raise ValueError("Invalid source")
-        return dict(
-            file=f"{key}-updated",
-            checked=day,
-            **({"graph": {}} if key == "routing" else {}),
-        )
+        return release_records(f"{key}-updated", day)[key]
 
     monkeypatch.setattr(publish, "update", fake)
     first = publish.refresh(tmp_path)
     assert first["states"]["loop"] == "missing"
     assert not (tmp_path / "current.json").exists()
-    initial = {k: dict(file=k, checked="2026-12-10") for k in sources.PUBLIC}
+    initial = release_records(None)
     publish.activate(tmp_path, initial)
     second = publish.refresh(tmp_path)
     assert second["errors"] == {"loop": "Invalid source"}
@@ -175,9 +202,9 @@ def test_release_lock_and_rollback_require_intact_content(tmp_path):
             with publish.lock(tmp_path):
                 pytest.fail("lock admitted two jobs")
     name = publish.archive(tmp_path, b"one", "sqlite")
-    one = publish.activate(tmp_path, {"a": {"file": name}})
+    one = publish.activate(tmp_path, release_records(name))
     two = publish.activate(
-        tmp_path, {"a": {"file": publish.archive(tmp_path, b"two", "sqlite")}}
+        tmp_path, release_records(publish.archive(tmp_path, b"two", "sqlite"))
     )
     assert publish.rollback(tmp_path, one) == one
     assert publish.rollback(tmp_path, two) == two
@@ -217,7 +244,7 @@ def test_relation_membership_is_evidence_only(tmp_path):
     members = streets.connector_members(path)
     assert members == {8, 9}
     links = extract(path, connector_ways=members)["compact"]["links"]
-    assert links[3::5] == [31, 15] and links[4::5] == [8, 10]
+    assert [flag & 63 for flag in links[3::5]] == [31, 15] and links[4::5] == [8, 10]
 
 
 def test_distributed_snapshot_integrity_and_source_isolation(tmp_path):
@@ -280,9 +307,7 @@ def test_classification_preserves_access_and_never_adds_an_expressway(tmp_path):
     <way id="10"><nd ref="3"/><nd ref="4"/><tag k="highway" v="cycleway"/></way>
     <way id="11"><nd ref="1"/><nd ref="4"/><tag k="highway" v="motorway"/></way>
     </osm>""")
-    previous = extract(path)["compact"]
-    current = extract(path, classify=True)["compact"]
-    assert current["xy"] == previous["xy"]
+    current = extract(path)["compact"]
     links = current["links"]
     assert links[4::5] == [8, 9, 10]
     assert [current["pathTypes"][flag >> 6] for flag in links[3::5]] == [
@@ -290,8 +315,7 @@ def test_classification_preserves_access_and_never_adds_an_expressway(tmp_path):
         "road_major",
         "cycling_path",
     ]
-    links[3::5] = [flag & 63 for flag in links[3::5]]
-    assert links == previous["links"]
+    assert [flag & 63 for flag in links[3::5]] == [47, 15, 12]
 
 
 def test_unchanged_guide_does_not_extend_expiry(tmp_path):
@@ -365,7 +389,7 @@ def test_two_osm_origins_have_separate_validation(monkeypatch):
 
 
 def test_map_and_routing_refresh_independently(tmp_path, monkeypatch):
-    public = {key: {"file": key, "checked": "2026-12-01"} for key in sources.PUBLIC}
+    public = release_records(None, "2026-12-01")
     publish.activate(tmp_path, public)
 
     def update(root, key, old, *args):

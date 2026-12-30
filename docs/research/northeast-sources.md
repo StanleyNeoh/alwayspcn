@@ -1,5 +1,7 @@
 # Which Punggol and Sengkang paths can a route use?
 
+> Historical study. Use the [project documentation](../README.md) for current features, setup and verification.
+
 Reviewed 16 December 2026. **Exclude Kelong Bridge, Wave Bridge, Adventure Bridge and the Punggol Waterway Park boardwalk from continuous cycling routes.** [NParks’ no-riding list](https://pcn.nparks.gov.sg/sharing-the-pcn/sharingpcn/) also covers the Coney Island boardwalk if a route extends there. The restriction applies to riding. Check walking access separately.
 
 ## Corridor evidence

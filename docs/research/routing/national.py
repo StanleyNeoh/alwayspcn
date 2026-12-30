@@ -1,17 +1,16 @@
 # /// script
-# dependencies = ["scipy==1.18.1"]
+# requires-python = ">=3.12"
+# dependencies = ["scipy==1.16.3"]
 # ///
-"""Run from the repo root with uv run docs/research/routing/national.py GRAPH.json.
+"""Check best scores against SciPy on a downloaded Singapore graph.
 
-With Bun installed and dependencies cached, add --offline immediately after run.
-Checks best Route Scores on the published graph, independent of path tie breaks.
-Endpoint probes exclude partial links and do not validate upstream access tags.
+Probes use exact graph nodes. They do not verify access tags or partial links.
 """
 
 import json
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 import numpy as np
 from scipy.sparse import csr_matrix
@@ -49,12 +48,29 @@ def probes(path):
         order = keys.argsort()
         offsets = np.r_[0, np.flatnonzero(np.diff(keys[order])) + 1]
         rows, cols = divmod(keys[order[offsets]], len(xy))
-        for pcn, riding in (
-            [(0, 0), (1, 0), (0, 1), (1, 1)] if mode == "cycling" else [(0, 0), (1, 0)]
-        ):
-            costs = links[:, 2] * np.where(flags & 16, 1 - pcn / 2, 1)
-            if riding:
-                costs *= np.where(flags & 32, 250 / 80, 1)
+        categories = np.array(graph["pathTypes"])[flags >> 6]
+        labels = np.where(flags & 16, "pcn", categories)
+        if mode == "cycling":
+            labels = np.where(flags & 32, "footpath", labels)
+        neutral = dict.fromkeys([*graph["pathTypes"], "pcn"], 1)
+        defaults = dict(
+            pcn=0.5,
+            cycling_path=1,
+            footpath=3,
+            road_local=2.5,
+            road_secondary=2.2,
+            road_major=2.5,
+        )
+        for variant, penalties in [
+            ("distance", neutral),
+            ("default", defaults),
+            ("custom", dict(defaults, pcn=3, cycling_path=0.2, road_local=1.15)),
+        ]:
+            rates = np.zeros(len(labels))
+            for label, rate in penalties.items():
+                rates[labels == label] = rate
+            assert np.all(rates > 0)
+            costs = links[:, 2] * rates
             minima = np.minimum.reduceat(np.r_[costs[f], costs[r]][order], offsets)
             matrix = csr_matrix((minima, (rows, cols)), shape=(len(xy), len(xy)))
             for name, start, end in pairs:
@@ -66,8 +82,8 @@ def probes(path):
                     mode=mode,
                     start=start,
                     end=end,
-                    riding=riding,
-                    pcn=pcn,
+                    variant=variant,
+                    penalties=penalties,
                     expected=float(expected),
                 )
 

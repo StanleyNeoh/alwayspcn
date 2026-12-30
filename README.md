@@ -16,7 +16,7 @@ bun install --frozen-lockfile
 bun run dev
 ```
 
-Open [localhost on port 3000](http://127.0.0.1:3000/). A reverse proxy must preserve the trailing slash, for example `/proxy/3000/`. The server listens on loopback. Restart it after code or configuration changes.
+Open [http://127.0.0.1:3000/](http://127.0.0.1:3000/). Bun listens on loopback. Set `PORT` to change the port. Restart Bun after code or configuration changes. The app serves the map, assets, workers and `/api/*` at the root of a single origin.
 
 The [starter data](data/README.md) includes NParks, LTA, URA and OpenStreetMap layers, 5,799 searchable places and a walking and cycling graph. Guest planning works without a database or account. The starter street map and place index expire on **22 January 2027 UTC** and the routing graph on **25 January 2027 UTC**. Refresh before those dates or on first use after them. The server picks up the next validated release while running.
 
@@ -31,7 +31,7 @@ The [operations guide](docs/network-operations.md) covers the daily [cron entry]
 
 - Search locally for a landmark, station or road, enter `latitude, longitude` or tap the map. Choose cycling or walking. Routes calculate on the device by default.
 - Open **Route settings** for one multiplier per road or path type. A 1 km segment at 2.50× costs as much as 2.5 km at 1.00× when ranking routes. Displayed distance and time use the actual path.
-- Use **Layers** to inspect the sources. Displaying a line cannot make it routable. Access, closures and diversions can change. Check local signs. This is a planning prototype without national turn-by-turn guidance.
+- Use **Layers** to inspect the sources. Displaying a line cannot make it routable. Access, closures and diversions can change. Check local signs. Use the planner to compare routes before setting off. It has no turn-by-turn guidance.
 
 ## Development
 
@@ -48,12 +48,18 @@ uv run routing/browser.py
 
 See [verification and open checks](docs/upgrade-verification.md), [data credits](data/README.md) and the [glossary](GLOSSARY.md).
 
-### Other configurations
+## Configuration and operations
 
-The default is `ALWAYSPCN_PUBLIC_AREA=singapore` and `ALWAYSPCN_PUBLIC_GRAPH=current`. Keep secrets out of public build variables. Use `ALWAYSPCN_PUBLIC_AREA=trial` for the original research interface. Explicit pinned graph or database configurations retain their trial behavior.
+The web and mobile clients use one Singapore planner. A fresh checkout needs no environment file. For a remote installation, put an HTTPS endpoint in front of the loopback server and forward the whole origin, including WebSocket upgrades at `/api/plugins`. Serve each app on its own host. A URL with a path prefix is unsupported.
 
-- [PostGIS and Airflow pipelines](pipelines/README.md), [Compose test stack](ops/test/README.md) and [Docker migration handoff](docs/local-docker-handoff.md)
-- [Reviewed routing experiments](web/routing/README.md) and [published connector trials](web/pcn/README.md)
-- [Account setup](web/accounts.md), [Weather](web/weather/README.md) and [release checks](docs/research/release.md)
+| Task | Start here |
+| --- | --- |
+| Change the data directory, schedule refreshes or roll back | [Network operations](docs/network-operations.md) |
+| Understand map data and routing | [Map layers](web/pcn/README.md) and [routing contract](web/routing/README.md) |
+| Run on Android or iOS | [Native setup](native/README.md) |
+| Enable Google sign-in and workspace sync | [Accounts](web/accounts.md) and [rainfall](web/weather/README.md) |
+| Reproduce the separate dataset and assessment pipeline | [PostGIS and Airflow](pipelines/README.md), [Compose test stack](ops/test/README.md) and [admin console](web/admin/README.md) |
+
+See the [project documentation](docs/README.md) for the supported interfaces and historical studies. [Greenfield development](docs/adr/0003-greenfield-breaking-changes.md) permits breaking changes. Use matching server and client builds and start with current data.
 
 Routing, street and place data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Government overlays contain data from [data.gov.sg](https://data.gov.sg/) made available under the [Singapore Open Data Licence](https://data.gov.sg/open-data-licence).

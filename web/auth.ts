@@ -106,8 +106,8 @@ export async function createSessions(
         ))
     )
       return new Response(null, { status: 404 });
-    const url = options.baseURL + pathname.slice("/api/auth".length) + search;
-    if (!callback && request.headers.get("origin") !== new URL(url).origin)
+    const url = new URL(pathname + search, options.baseURL);
+    if (!callback && request.headers.get("origin") !== url.origin)
       return new Response(null, { status: 403 });
     return auth.handler(
       new Request(url, {

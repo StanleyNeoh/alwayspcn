@@ -2,13 +2,13 @@
 
 29 December 2026 · Baseline `d15aaec` · [Original AlwaysPCN at b217b20](https://github.com/StanleyNeoh/alwayspcn/tree/b217b2001398106e8bfd7ea5f8b84e4ee5414726) · [PCN and Cycling Paths Singapore](https://pcncyclingsingapore.wordpress.com/)
 
-[Implementation and verification](upgrade-verification.md) covers the later interface revisions, road penalties and country-wide street check. The findings below describe the starting point.
+[Implementation and verification](upgrade-verification.md) covers the later interface revisions, road penalties and country-wide street check. The findings below describe the starting point. The acceptance criteria reflect the single Singapore configuration adopted on 30 December.
 
 ## Recommendation
 
 Make the first visit useful for a cyclist or walker in Singapore. They should be able to see the network, locate a path, select two stops and decide whether a detour is worth taking. Keep the stronger access model, plugin boundaries and device-first privacy of AlwaysPCN2. Recover direct endpoint input, non-blocking computation and a readable legend from the original.
 
-Invest first in data delivery and legibility. A framework rewrite would leave both problems intact. The current Bun app uses typed DOM modules and MapLibre GL. Its dedicated [Expo client](../native/App.tsx) already uses React Native, a native renderer, secure storage and location and speech integrations on Android and iOS. Reuse these clients and shared TypeScript contracts. [Tauri](https://v2.tauri.app/start/frontend/) would also require a separate HTTP service for the Bun and database endpoints, a WebView renderer and new device integration tests. Revisit it if a common web shell becomes more valuable than the existing native integrations. Next.js is relevant to the [earlier UI](https://github.com/StanleyNeoh/alwayspcn/tree/b217b2001398106e8bfd7ea5f8b84e4ee5414726/alwayspcn/src), with no dependency on it in this web client.
+Invest first in data delivery and legibility. A framework rewrite would leave both problems intact. The baseline Bun app used typed DOM modules and MapLibre GL. Its dedicated [Expo client](../native/App.tsx) used React Native, a native renderer, secure storage, location and speech integrations on Android and iOS. Reuse these clients and shared TypeScript contracts. [Tauri](https://v2.tauri.app/start/frontend/) would also require a separate HTTP service for the Bun and database endpoints, a WebView renderer and new device integration tests. Revisit it if a common web shell becomes more valuable than the existing native integrations. Next.js is relevant to the [earlier UI](https://github.com/StanleyNeoh/alwayspcn/tree/b217b2001398106e8bfd7ea5f8b84e4ee5414726/alwayspcn/src), with no dependency on it in this web client.
 
 ## Comparison from code and data
 
@@ -48,7 +48,7 @@ Counts are LineStrings per folder. The original also contains three custom compo
 
 | ID | Functional requirement and acceptance check |
 | --- | --- |
-| F1 | A guest can explore Singapore and calculate a real walk or ride without database or scheduler setup. An explicit trial configuration still works. |
+| F1 | A guest can explore Singapore and calculate a real walk or ride without database or scheduler setup. The planner and API run at the root of the same origin. |
 | F2 | Show NParks connectors and park tracks, loops, LTA cycling, URA plans and separate OSM road context. Inspect a line for evidence, permissions and freshness. Change visibility independently. |
 | F3 | For an authorized guide export, account for every park-network and cycling-path line. Keep closures, diversions, trails and future lines distinct. Expose missing or excluded inputs in a report. |
 | F4 | Enter both endpoints by name, coordinates or map, edit ordered stops, reverse, compare distance, time, PCN coverage and pushing, and highlight the selected route. Give useful errors for unreachable pins. |
@@ -61,7 +61,7 @@ Counts are LineStrings per folder. The original also contains three custom compo
 | N2 | Keep source files and derivative versions traceable. Preserve required credits and dates under the [Singapore Open Data Licence](https://data.gov.sg/open-data-licence) and keep [OSM](https://www.openstreetmap.org/copyright) databases and download separate. Do not treat map lines as permission or live closures. |
 | N3 | Route selection works at 320, 390 and desktop widths, by keyboard and touch, with reduced motion and no horizontal overflow. Target 44 CSS px for primary touch controls. Check contrast, focus, name and status announcements. |
 | N4 | The national graph is fetched on demand, reusable after validation and cancellable. Local route requests send no stops to the server. Keep provider lookups explicit. Do not log coordinates, temporary URL signatures or keys. |
-| N5 | Verify fresh setup, real Singapore data, a failed refresh, proxy prefixes, cached results, browser and native types and tests, and both Expo exports. Keep trial and guest behavior covered. Record deployment and device limitations separately. |
+| N5 | Verify fresh setup, real Singapore data, a failed refresh, root-relative assets and workers, cached results, browser and native types and tests, and both Expo exports. Cover guest behavior and explicitly enabled account services. Record deployment and device limitations separately. |
 
 ## Design direction
 

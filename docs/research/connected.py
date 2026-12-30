@@ -22,7 +22,7 @@ envelope = json.loads(Path(sys.argv[1]).read_text())
 if hashlib.sha256(envelope["payload"].encode()).hexdigest() != envelope["version"]:
     raise ValueError("Graph digest")
 data = json.loads(envelope["payload"])
-manifest = json.loads((base / "osm.json").read_text())
+manifest = json.loads((Path(__file__).parent / "fixtures/osm.json").read_text())
 riverbank = (
     envelope["version"]
     == "6eccad8ee4cebfdf963848b556953a8d2df0d178aa1b4a187a67b723df2ac7e4"

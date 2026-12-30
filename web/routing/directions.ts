@@ -21,7 +21,6 @@ import { stopInput } from "./stop-input";
 import { routeResults } from "./route-results";
 import type { Mode } from "./graph";
 import { penaltyEditor } from "./penalty-editor";
-import { connectedVersion } from "./variant";
 import "./directions.css";
 
 function control(name: string, shape: IconNode, run: () => void, text = false) {
@@ -61,7 +60,6 @@ export function directions(
   const server = settings.querySelector("input")!;
   const penalties = penaltyEditor(
     settings.querySelector(".penalties")!,
-    connectedVersion() === "current",
     changed,
   );
   const feedback = root.querySelector<HTMLElement>(".feedback")!;

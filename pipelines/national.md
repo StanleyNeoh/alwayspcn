@@ -1,9 +1,37 @@
-# Singapore planning graph
+# Building the Singapore routing graph
 
-Run `uv run pipelines/national.py Singapore.osm.pbf graphs` with the [reviewed extract](osm.json). Retain the matching versioned file, linked credits and ODbL download. The [private trial limits](../docs/research/gate.md#arbitrary-singapore-trips--16-december-2026) apply. The northeast builds are independent.
+The [network refresh](../docs/network-operations.md) builds the graph from the BBBike OpenStreetMap extract. Run `uv run --python 3.12 pipelines/sync.py` from the project root. The [street display and place index](network/streets.py) use a separate country extract. Government and community overlays supply no routing links.
 
-The compact arrays store longitude and latitude pairs and five numbers per consecutive OSM segment. Each segment records two zero-based point indices, approximate metres, flags and OSM way ID. Bits 1 and 2 allow walking forward and backward. Bits 4 and 8 allow the bicycle itinerary forward and backward. Bit 32 requires walking the bike on such a segment. Bit 16 indicates connector evidence from name or leisure tags. Missing connector evidence means unknown.
+## From ways to links
 
-Each mode retains its largest strongly connected component by point count. The rectangle and Causeway cut approximate mainland coverage. Joins require shared OSM node identity, with bridge and tunnel interiors keyed by mapped grade. No gap filling or inferred approaches. Construction ways are excluded independently, so an attached spur cannot remove the bank paths at 1754672451. No riverbank correction is applied.
+1. The publisher checks the extract identity and timestamp. [Connector relations](network/streets.py) can add PCN evidence to a way. They cannot join ways or grant permission.
+2. The [extractor](national.py) clips to the open rectangle 103.59–104.06° E and 1.22–1.475° N with a cut across the Causeway. It joins shared OSM nodes and separates bridge and tunnel interiors by mapped grade. Crossing lines and nearby endpoints alone never create a link.
+3. Access, direction, barriers, opening hours and construction tags constrain each mode. On eligible footways a bicycle trip can include pushing. Because the solver does not track the incoming way at a turn, applicable turn restrictions exclude whole affected ways. This can eliminate legal journeys.
+4. Each mode keeps its largest strongly connected component by point count. The publisher checks counts, distances and coverage for all path types. It produces a compressed, digest-addressed graph with snapshot, licence and expiry metadata.
 
-Ordinary streets and paths default to both modes. Cycleways default to riding, steps and pedestrian areas to walking. Footways default to walking with a push option unless bike access is specified. Dismount on a footway also permits pushing. These are desktop assumptions. Explicit restrictions, barriers, uncertain opening times and conditional rules remove movements. Vehicle one-way rules affect riding. Turn restrictions remove entire affected ways per mode, which can break otherwise legal journeys. Non-street bridges need explicit bicycle permission for riding. Named no-riding bridges and boardwalks are screened out of bicycle itineraries. Missing signs, untagged structures, dangerous roads, incomplete sidewalks, crossings and live closures remain unresolved. Do not use for navigation.
+## Compact format
+
+A `routing.v1` graph for `singapore` requires `compact.xy` (longitude and latitude pairs), `compact.links` and `compact.pathTypes`. Each group of five link values gives the two zero-based point indices, approximate metres, flags and OSM way ID.
+
+| Flag mask | Meaning |
+| --- | --- |
+| 1 and 2 | Walking forward and backward |
+| 4 and 8 | Bicycle itinerary forward and backward |
+| 16 | Positive park connector evidence |
+| 32 | Dismount on a bicycle itinerary |
+| Bits above 32 | `flags >> 6` indexes the base path type |
+
+The base types are local road, cycling path, footpath, secondary road and major road. A cycling dismount uses the footpath multiplier. Otherwise connector evidence takes precedence over the base type. A missing PCN tag leaves connector coverage uncertain. See [requests, costs and privacy](../web/routing/README.md).
+
+## Check a published graph
+
+With the [app running](../README.md#run-locally) and the release still valid, use a second shell from the repository root.
+
+```sh
+mkdir -p .temp
+curl -fsS http://127.0.0.1:3000/api/graph -o .temp/graph.json
+uv run --python 3.12 docs/research/routing/national.py .temp/graph.json
+bun docs/research/routing/pins.ts .temp/graph.json
+```
+
+The first check compares the best score for trips between graph nodes with an independent SciPy calculation. The second exercises geographic pins, including places near the boundary. Neither verifies current field conditions. See the [test record](../docs/upgrade-verification.md#route-checks) and [network tests](README.md#singapore-release).

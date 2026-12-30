@@ -5,7 +5,6 @@ import { pcn } from "./pcn";
 import { openWorkspace } from "./shell";
 import { mapping } from "./mapping";
 import { launch } from "./launcher";
-import "./mapping/national.css";
 
 launch(
   openWorkspace(

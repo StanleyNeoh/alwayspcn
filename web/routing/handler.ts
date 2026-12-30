@@ -1,82 +1,35 @@
-import { classifiedNetwork, isPenalties } from "./penalties";
+import { isPenalties } from "./penalties";
 import { MAX_STOPS } from "./stops";
 import { UnreachablePin } from "./unreachable";
 import { alternatives, type Request as RouteRequest } from "./solve";
-import { SQL } from "bun";
 import type { Handler } from "../handlers";
 import { decodeGraph } from "./graph";
 import { directory as networkDirectory, routingFile } from "../publication";
 
-const sql = process.env.PCN_DATABASE_URL
-  ? new SQL(process.env.PCN_DATABASE_URL)
-  : undefined;
-
-const connected = process.env.ALWAYSPCN_PUBLIC_GRAPH;
-const national = process.env.ALWAYSPCN_PUBLIC_AREA === "singapore";
 let current:
   | {
-      stamp: number | string;
+      stamp: string;
       raw: string;
       graph: Awaited<ReturnType<typeof decodeGraph>>;
-      gzip?: Uint8Array<ArrayBuffer>;
+      gzip: Uint8Array<ArrayBuffer>;
     }
   | undefined;
 
-async function publication(version = connected) {
-  if (connected === "current" && national) {
-    const file = routingFile(networkDirectory(), version);
-    if (
-      current?.stamp === file.key &&
-      current.graph.version === file.version &&
-      Date.parse(current.graph.expires) > Date.now()
-    )
-      return current;
-    const gzip = file.read();
-    const raw = new TextDecoder().decode(Bun.gunzipSync(gzip));
-    const graph = await decodeGraph(raw);
-    if (
-      graph.version !== file.version ||
-      !classifiedNetwork(graph) ||
-      graph.source.licence !== "ODbL 1.0"
-    )
-      throw Error("Mismatched Singapore graph");
-    const result = { stamp: file.key, gzip, raw, graph };
-    if (file.active) current = result;
-    return result;
-  }
-  if (connected) {
-    const directory = process.env.APCN_GRAPH_DIRECTORY;
-    if (!directory || !version || !/^[a-f0-9]{64}$/.test(version))
-      throw Error("Invalid trial version");
-    const file = Bun.file(directory + "/" + version + ".json");
-    const stamp = file.lastModified;
-    if (
-      national &&
-      current &&
-      current.graph.version === version &&
-      current.stamp === stamp &&
-      Date.parse(current.graph.expires) > Date.now() &&
-      (await file.exists())
-    )
-      return current;
-    const raw = await file.text();
-    const graph = await decodeGraph(raw);
-    if (
-      graph.version !== version ||
-      !["northeast-shared", "singapore"].includes(graph.source.id ?? "") ||
-      (version === connected &&
-        national !== (graph.source.id === "singapore")) ||
-      graph.source.licence !== "ODbL 1.0"
-    )
-      throw Error("Unexpected trial publication");
-    if (national && version === connected) current = { stamp, raw, graph };
-    return { raw, graph };
-  }
-  if (!sql) throw new Error("No publication database");
-  const [row] = await sql`select routing_graph() as data`;
-  if (!row.data) throw new Error("Graph unavailable");
-  const raw = JSON.stringify(row.data);
-  return { raw, graph: await decodeGraph(raw) };
+async function publication(version?: string) {
+  const file = routingFile(networkDirectory(), version);
+  if (
+    current?.stamp === file.key &&
+    current.graph.version === file.version &&
+    Date.parse(current.graph.expires) > Date.now()
+  )
+    return current;
+  const gzip = file.read();
+  const raw = new TextDecoder().decode(Bun.gunzipSync(gzip));
+  const graph = await decodeGraph(raw);
+  if (graph.version !== file.version) throw Error("Mismatched Singapore graph");
+  const result = { stamp: file.key, gzip, raw, graph };
+  if (file.active) current = result;
+  return result;
 }
 
 export async function serverGraph() {
@@ -90,23 +43,17 @@ export const graphHandler: Handler = {
   dataset: "graph",
   async get(params) {
     const version = params.get("version");
-    if (version !== null && (!connected || !/^[a-f0-9]{64}$/.test(version)))
+    if (version !== null && !/^[a-f0-9]{64}$/.test(version))
       return new Response(null, { status: 404 });
     try {
-      const { raw, graph } = await publication(version ?? connected);
-      if (!version && national && params.get("known") === graph.version)
+      const { raw, graph, gzip } = await publication(version ?? undefined);
+      if (!version && params.get("known") === graph.version)
         return new Response(null, {
           status: 204,
           headers: { "Cache-Control": "no-store" },
         });
-      const compressed =
-        national &&
-        !version &&
-        params.get("compress") === "gzip" &&
-        current?.graph.version === graph.version &&
-        current;
-      if (compressed) compressed.gzip ??= Bun.gzipSync(raw);
-      return new Response(compressed ? compressed.gzip : raw, {
+      const compressed = !version && params.get("compress") === "gzip";
+      return new Response(compressed ? gzip : raw, {
         headers: {
           "Content-Type": "application/json",
           ...(compressed ? { "Content-Encoding": "gzip" } : {}),
@@ -143,7 +90,6 @@ export function routingHandler(loadGraph: typeof serverGraph) {
           destination,
           waypoints = [],
           mode,
-          weights = {},
           penalties,
           tolerance = 0,
         } = input;
@@ -155,12 +101,19 @@ export function routingHandler(loadGraph: typeof serverGraph) {
               Array.isArray(p) && p.length === 2 && p.every(Number.isFinite),
           ) ||
           (mode !== "walking" && mode !== "cycling") ||
-          weights === null ||
-          typeof weights !== "object" ||
-          Array.isArray(weights) ||
-          !Object.values(weights).every(Number.isFinite) ||
-          (penalties !== undefined &&
-            (!isPenalties(penalties) || Object.keys(weights).length > 0)) ||
+          !isPenalties(penalties) ||
+          Object.keys(input).some(
+            (key) =>
+              ![
+                "origin",
+                "destination",
+                "waypoints",
+                "mode",
+                "penalties",
+                "tolerance",
+                "serverConsent",
+              ].includes(key),
+          ) ||
           !Number.isFinite(tolerance) ||
           tolerance < 0 ||
           tolerance > 100
@@ -178,9 +131,7 @@ export function routingHandler(loadGraph: typeof serverGraph) {
             source,
             warning,
             version,
-            ...(source.id === "northeast-shared" || source.id === "singapore"
-              ? { download: "./api/graph?version=" + version }
-              : {}),
+            download: "/api/graph?version=" + version,
           },
           routes: alternatives(graph, input),
           cached: false,

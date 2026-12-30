@@ -1,28 +1,9 @@
-# /// script
-# requires-python = ">=3.12"
-# dependencies = ["osmium==4.4.0","scipy==1.16.3"]
-# ///
-"""Build a private Singapore planning graph from the reviewed BBBike snapshot."""
+"""Access, classification and connectivity rules for Singapore routing."""
 
-import hashlib
-import json
-from datetime import date, timedelta
 from itertools import pairwise
 from math import cos, hypot, radians
-from pathlib import Path
-from tempfile import NamedTemporaryFile
 
-if __package__:
-    from . import osm
-else:
-    import osm
-
-SOURCE = dict(
-    osm.SOURCE,
-    id="singapore",
-    processor="national-v1",
-    bounds=[103.59, 1.22, 104.06, 1.475],
-)
+BOUNDS = [103.59, 1.22, 104.06, 1.475]
 STREETS = {
     "residential",
     "living_street",
@@ -38,6 +19,24 @@ STREETS = {
 WALK = STREETS | {"footway", "pedestrian", "steps", "path"}
 RIDE = STREETS | {"cycleway", "path"}
 YES = {"designated", "yes", "permissive", "official"}
+
+
+def grade(tags):
+    if (
+        tags.get("bridge") == "yes"
+        and "tunnel" not in tags
+        and tags.get("layer") in ("1", "2")
+    ):
+        return tags["layer"]
+    if (
+        tags.get("tunnel") == "yes"
+        and "bridge" not in tags
+        and tags.get("layer") == "-1"
+    ):
+        return "-1"
+    if "bridge" not in tags and "tunnel" not in tags and tags.get("layer", "0") == "0":
+        return "0"
+    return None
 
 
 def excluded(tags):
@@ -166,10 +165,10 @@ def path_type(tags):
     return "road_local"
 
 
-def extract(path, *, connector_ways=frozenset(), classify=False):
+def extract(path, *, connector_ways=frozenset()):
     import osmium
 
-    west, south, east, north = SOURCE["bounds"]
+    west, south, east, north = BOUNDS
     indices = {}
     points = []
     segments = []
@@ -213,7 +212,7 @@ def extract(path, *, connector_ways=frozenset(), classify=False):
             if h not in WALK and h not in RIDE:
                 return
             t = dict(w.tags)
-            level = osm.grade(t)
+            level = grade(t)
             if (
                 excluded(t)
                 or level is None
@@ -250,7 +249,7 @@ def extract(path, *, connector_ways=frozenset(), classify=False):
                 or t.get("name", "").endswith("Park Connector")
             ):
                 flags |= 16
-            category = (PATH_TYPES.index(path_type(t)) << 6) if classify else 0
+            category = PATH_TYPES.index(path_type(t)) << 6
             refs = []
             for j, n in enumerate(w.nodes):
                 if not n.location.valid() or not (
@@ -299,45 +298,5 @@ def extract(path, *, connector_ways=frozenset(), classify=False):
         if block:
             segments[i] = (a, b, d, flags & ~block, way)
     network = compact(points, segments)
-    if classify:
-        network["pathTypes"] = list(PATH_TYPES)
-    return {
-        "nodes": {},
-        "edges": [],
-        "attributes": {"schema": "pcn.v1", "pcn": None},
-        "compact": network,
-    }
-
-
-def publish(path, directory):
-    osm.verify_digest(path)
-    accessed = date.fromisoformat(SOURCE["accessed"])
-    expires = accessed + timedelta(days=SOURCE["expireDays"])
-    if not accessed <= date.today() < expires:
-        raise ValueError("Review expired")
-    graph = extract(path)
-    graph.update(
-        schema="routing.v1",
-        source=SOURCE,
-        expires=expires.isoformat(),
-        warning="Private planning only. Walk bikes on flagged footways. Access and PCN inferred from OSM. No live closures or field checks.",
-    )
-    payload = json.dumps(graph, sort_keys=True, separators=(",", ":"), allow_nan=False)
-    version = hashlib.sha256(payload.encode()).hexdigest()
-    directory.mkdir(parents=True, exist_ok=True)
-    with NamedTemporaryFile(mode="w", dir=directory, delete=False) as output:
-        json.dump(
-            {"version": version, "payload": payload}, output, separators=(",", ":")
-        )
-    Path(output.name).replace(directory / (version + ".json"))
-    return version
-
-
-if __name__ == "__main__":
-    import argparse
-
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("input", type=Path)
-    parser.add_argument("output", type=Path)
-    args = parser.parse_args()
-    print(publish(args.input, args.output))
+    network["pathTypes"] = list(PATH_TYPES)
+    return {"compact": network}
