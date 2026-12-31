@@ -26,10 +26,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: >-
-          uv run --python 3.12 --with pytest --with 'psycopg[binary]'
-          --with osmium==4.4.0 --with scipy==1.16.3 --with shapely==2.2.0
-          --with requests==2.34.2 --with defusedxml==0.7.1
-          python -m pytest -q pipelines/test_network.py pipelines/test_national.py
+          uv run --python 3.12 --with-requirements pipelines/sync.py --with pytest
+          python -m pytest -q pipelines
   native:
     runs-on: ubuntu-latest
     defaults:

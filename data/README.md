@@ -30,4 +30,4 @@ All three files are available in this directory. For a running release the equiv
 
 ## Other material
 
-The community guide and its derivatives are excluded from this directory. Review authorization before adding guide content to any environment. Base tiles have their own [provider conditions](../docs/research/gate.md) and credits in the map. The starter includes no tile cache. Coverage can be incomplete or out of date. Check posted signs and current access before travel.
+The community guide and its derivatives are excluded from this directory. Review authorization before adding [guide content](../docs/network-operations.md#community-map) to any environment. The [map styles](../web/mapping/styles.ts) use tiles from [OpenFreeMap](https://openfreemap.org/) or [OpenStreetMap](https://www.openstreetmap.org/copyright). Provider credits appear on the map. The starter includes no tile cache. Coverage can be incomplete or out of date. Check posted signs and current access before travel.

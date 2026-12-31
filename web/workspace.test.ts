@@ -75,7 +75,9 @@ test("two sessions share a workspace, isolated from other accounts and logged-ou
       mapping: { style: "dark" },
     },
   };
-  expect((await api(request(a, { ...choices, saved: [] }))).status).toBe(400);
+  expect((await api(request(a, { ...choices, account: "b" }))).status).toBe(
+    400,
+  );
   expect((await api(request(a, choices))).ok).toBeTrue();
   flags["pcn-overlay"] = { guest: false };
   expect(await (await api(request(b))).json()).toEqual(choices);

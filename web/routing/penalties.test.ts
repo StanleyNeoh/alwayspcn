@@ -91,7 +91,7 @@ test("restore only complete settings and keep waypoints in their original order"
   expect(request.penalties?.pcn).toBe(0.5);
 });
 
-test("the consent-gated server and local solver agree on every penalty and reject mixed or malformed requests", async () => {
+test("the opt-in server matches local penalties and rejects malformed requests", async () => {
   const graph = sample(15 | (3 << 6));
   const handler = routingHandler(async () => graph);
   function post(input: object) {
@@ -117,10 +117,8 @@ test("the consent-gated server and local solver agree on every penalty and rejec
   }
   expect((await post(trip)).status).toBe(403);
   for (const input of [
-    { ...trip, weights: { pcn: 1 } },
-    { ...trip, penalties: undefined, weights: { pcn: 1 } },
     { ...trip, penalties: undefined },
-    { ...trip, weights: {} },
+    { ...trip, mode: "driving" },
     { ...trip, extra: true },
     { ...trip, tolerance: -1 },
     { ...trip, waypoints: Array(33).fill(trip.origin) },

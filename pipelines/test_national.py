@@ -2,12 +2,10 @@ from itertools import batched
 
 import pytest
 
+from pipelines import national
+
 
 def extract(tmp_path, ways, tags=None, relations=""):
-    pytest.importorskip("osmium")
-    pytest.importorskip("scipy")
-    from pipelines.national import extract
-
     def xml(values):
         return "".join(f'<tag k="{k}" v="{v}"/>' for k, v in values.items())
 
@@ -23,7 +21,7 @@ def extract(tmp_path, ways, tags=None, relations=""):
         )
     path = tmp_path / "fixture.osm"
     path.write_text("".join(data) + relations + "</osm>")
-    return extract(path)["compact"]
+    return national.extract(path)["compact"]
 
 
 def test_mode_specific_return_paths_and_lineage(tmp_path):

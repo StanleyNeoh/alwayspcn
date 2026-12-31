@@ -1,6 +1,6 @@
 # AlwaysPCN development clients
 
-The Expo development client targets Android and iOS. MapLibre Native and the Google SDK require a custom binary. The admin console stays on web.
+The Expo development client targets Android and iOS. MapLibre Native and the Google SDK require a custom binary.
 
 Use the same server and [Singapore data](../docs/network-operations.md) as the web planner. Both clients share search, access rules, the solver and [six road penalties](../docs/product-guide.md#road-penalties). The location button requests foreground permission. The app does not track a trip in the background.
 
@@ -36,6 +36,6 @@ The configured workspace and dataset plugins live in App.tsx. The shell checks t
 
 ## Singapore verification
 
-See [current checks](../docs/upgrade-verification.md) for the test run and outstanding device work. Test a trip on a phone on each OS before release. Check search, location denial, taps, route changes, route details, all six sliders, permission revocation, cache expiry and memory during the first graph download. Exercise large text, keyboard dismissal, sheet resizing and screen readers.
+Run the [automated checks](../docs/verification.md) and test a trip on a phone on each OS before release. Check search, location denial, taps, route changes, route details, all six sliders, permission revocation, cache expiry and memory during the first graph download. Exercise large text, keyboard dismissal, sheet resizing and screen readers.
 
 Also verify shared view links, Android Back, sign-in cancellation, relaunch, account changes and offline logout. Test that disabling the routing plugin removes Directions and that logout clears account-only layers.

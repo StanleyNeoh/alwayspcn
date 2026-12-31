@@ -13,7 +13,7 @@ export async function readSession(): Promise<{
 const dialog = document.createElement("dialog");
 dialog.className = "account-menu";
 dialog.ariaLabel = "Account";
-dialog.innerHTML = `<h2></h2><p></p><a href="/admin" hidden>Administration</a><button class="action"></button><button>Cancel</button>`;
+dialog.innerHTML = `<h2></h2><p></p><button class="action"></button><button>Cancel</button>`;
 const [action, cancel] = dialog.querySelectorAll("button");
 const message = dialog.querySelector("p")!;
 const trigger = document.createElement("button");
@@ -74,7 +74,6 @@ export async function showAccount(
       ? "Your account"
       : "Guest workspace";
     dialog.dataset.signedIn = user?.id ?? "";
-    dialog.querySelector("a")!.hidden = !user?.admin;
     message.textContent = user
       ? "Account ID " + user.id
       : configured

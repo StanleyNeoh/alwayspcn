@@ -11,6 +11,7 @@ from .. import national
 from .layers import Line, checked, json_text, text
 from .sources import OSM, digest
 
+ROUTING_PROCESSOR = "national-path-types-v3"
 MAJOR = {"motorway", "trunk", "primary", "secondary", "tertiary"}
 MAJOR |= {road + "_link" for road in MAJOR}
 LOCAL = {"residential", "unclassified", "living_street", "pedestrian"}
@@ -180,7 +181,11 @@ def streets(path, members, places):
             yield Line(
                 START + obj.id,
                 checked(line),
-                dict(source=kind, name=text(tags.get("name")), pathType=text(road)),
+                {
+                    "source": kind,
+                    "name": text(tags.get("name")),
+                    "pathType": text(road),
+                },
             )
 
 
@@ -212,7 +217,7 @@ def planning(path, stamp, accessed, checksum, members):
         OSM,
         id="singapore",
         bounds=national.BOUNDS,
-        processor="national-path-types-v3",
+        processor=ROUTING_PROCESSOR,
         snapshot=stamp,
         accessed=accessed,
         version=checksum,
@@ -228,12 +233,14 @@ def planning(path, stamp, accessed, checksum, members):
     )
     payload = json_text(graph)
     version = digest(payload.encode())
-    raw = json_text(dict(version=version, payload=payload)).encode()
-    return raw, dict(
-        version=version,
-        expires=expires,
-        nodes=nodes,
-        links=links,
-        pathKm={key: round(metres / 1000, 2) for key, metres in kind_lengths.items()},
-        km={k: round(d / 1000, 2) for k, d in lengths.items()},
-    )
+    raw = json_text({"version": version, "payload": payload}).encode()
+    return raw, {
+        "version": version,
+        "expires": expires,
+        "nodes": nodes,
+        "links": links,
+        "pathKm": {
+            key: round(metres / 1000, 2) for key, metres in kind_lengths.items()
+        },
+        "km": {k: round(d / 1000, 2) for k, d in lengths.items()},
+    }

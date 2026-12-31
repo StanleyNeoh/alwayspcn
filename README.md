@@ -2,9 +2,9 @@
 
 Plan a walk or ride in Singapore. Choose **Plan route**, fill **From** and **To** by search or map tap, then compare time, distance and the share of each route on park connectors.
 
-[Phone view](docs/upgrade/route-mobile.png) · [Using the planner](docs/product-guide.md) · [Audit and requirements](docs/upgrade-audit.md) · [Data and refresh](docs/network-operations.md)
+[Phone view](docs/screenshots/route-mobile.png) · [Using the planner](docs/product-guide.md) · [Deployment](docs/coolify.md) · [Data and refresh](docs/network-operations.md)
 
-![Cycling from Gardens by the Bay to East Coast Park with two route choices](docs/upgrade/route-desktop.png)
+![Cycling from Gardens by the Bay to East Coast Park with two route choices](docs/screenshots/route-desktop.png)
 
 ## Run locally
 
@@ -25,7 +25,7 @@ The [starter data](data/README.md) includes NParks, LTA, URA and OpenStreetMap l
 bun run refresh
 ```
 
-The [operations guide](docs/network-operations.md) covers the daily [cron entry](ops/network.cron), local community map import, coverage checks and rollback. The checked-in release contains the public datasets only. A separate local import uses an authorized export of [PCN and Cycling Paths Singapore](https://pcncyclingsingapore.wordpress.com/).
+Each refresh runs once. For daily updates, configure a [Coolify scheduled task](docs/coolify.md#keep-the-map-current) or install the [cron entry](ops/network.cron). The [operations guide](docs/network-operations.md) covers monitoring, coverage checks and rollback. The starter contains public datasets only. The optional community layer uses an authorized local export of [PCN and Cycling Paths Singapore](https://pcncyclingsingapore.wordpress.com/).
 
 ## Plan a trip
 
@@ -46,7 +46,7 @@ uv run mapping/browser.py
 uv run routing/browser.py
 ```
 
-See [verification and open checks](docs/upgrade-verification.md), [data credits](data/README.md) and the [glossary](GLOSSARY.md).
+See [verification](docs/verification.md), [data credits](data/README.md) and the [glossary](GLOSSARY.md).
 
 ## Configuration and operations
 
@@ -54,13 +54,13 @@ The web and mobile clients use one Singapore planner. A fresh checkout needs no 
 
 | Task | Start here |
 | --- | --- |
-| Deploy the web app with a separate PostgreSQL database | [Coolify with Docker Compose](docs/coolify.md) |
+| Deploy the web app with a separate PostgreSQL database | [Coolify guide](docs/coolify.md) and [Compose file](compose.yaml) |
 | Change the data directory, schedule refreshes or roll back | [Network operations](docs/network-operations.md) |
 | Understand map data and routing | [Map layers](web/pcn/README.md) and [routing contract](web/routing/README.md) |
 | Run on Android or iOS | [Native setup](native/README.md) |
 | Enable Google sign-in and workspace sync | [Accounts](web/accounts.md) and [rainfall](web/weather/README.md) |
-| Reproduce the separate dataset and assessment pipeline | [PostGIS and Airflow](pipelines/README.md), [Compose test stack](ops/test/README.md) and [admin console](web/admin/README.md) |
+| Build and test the Singapore release | [Data pipeline](pipelines/README.md) and [routing graph](pipelines/national.md) |
 
-See the [project documentation](docs/README.md) for the supported interfaces and historical studies. [Greenfield development](docs/adr/0003-greenfield-breaking-changes.md) permits breaking changes. Use matching server and client builds and start with current data.
+The [project documentation](docs/README.md) covers the architecture, APIs and release checks.
 
 Routing, street and place data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Government overlays contain data from [data.gov.sg](https://data.gov.sg/) made available under the [Singapore Open Data Licence](https://data.gov.sg/open-data-licence).

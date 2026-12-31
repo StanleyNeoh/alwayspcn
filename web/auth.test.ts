@@ -16,15 +16,13 @@ const sessions = await createSessions(options, []);
 function request(path: string, cookie = "") {
   return new Request(origin + path, { headers: { cookie } });
 }
-test("guests cannot access workspace or admin APIs", async () => {
-  for (const path of ["/api/workspace", "/api/admin"]) {
-    const response = await sessions.protect(
-      request(path),
-      path === "/api/workspace" ? "account" : "admin",
-      () => Response.json("private"),
-    );
-    expect(response.status).toBe(401);
-  }
+test("guests cannot access the account workspace", async () => {
+  const response = await sessions.protect(
+    request("/api/workspace"),
+    "account",
+    () => Response.json("private"),
+  );
+  expect(response.status).toBe(401);
 });
 
 async function signIn() {
@@ -116,32 +114,27 @@ test("expired sessions return to guest access", async () => {
   expect(await sessions.account(req)).toBeNull();
 });
 
-test("direct console and inspection links require administrator access", async () => {
-  const { admin } = await import("./admin");
-  const cookie = await signIn();
-  for (const path of ["/admin", "/api/admin/datasets"]) {
-    expect((await admin(request(path), sessions)).status).toBe(401);
-    expect((await admin(request(path, cookie), sessions)).status).toBe(403);
-  }
-});
-
-test("recovery requires an administrator and matching origin", async () => {
-  const { admin } = await import("./admin");
+test("plugin changes require an administrator and a matching origin", async () => {
   const cookie = await signIn();
   const { account } = await (
     await sessions.handle(request("/api/session", cookie))
   ).json();
   const privileged = await createSessions(options, [account.id]);
-  const action = (origin: string) =>
-    new Request("http://localhost/api/admin/recovery", {
-      method: "POST",
-      headers: { origin, cookie },
-      body: '{"action":"suspend"}',
-    });
-  expect((await admin(action(origin), sessions)).status).toBe(403);
+  const change = (auth: typeof sessions, origin: string, cookie: string) =>
+    auth.protect(
+      new Request("http://localhost/api/plugins", {
+        method: "POST",
+        headers: { origin, cookie },
+      }),
+      "admin",
+      () => new Response("ok"),
+    );
+  expect((await change(sessions, origin, "")).status).toBe(401);
+  expect((await change(sessions, origin, cookie)).status).toBe(403);
   expect(
-    (await admin(action("https://other.example"), privileged)).status,
+    (await change(privileged, "https://other.example", cookie)).status,
   ).toBe(403);
+  expect((await change(privileged, origin, cookie)).status).toBe(200);
 });
 
 test("installed session can open account data and revoke its signed token", async () => {

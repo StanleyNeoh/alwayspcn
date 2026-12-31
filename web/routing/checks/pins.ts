@@ -1,7 +1,7 @@
-import { UnreachablePin } from "../../../web/routing/unreachable";
-import { decodeGraph } from "../../../web/routing/graph";
-import { defaultPenalties } from "../../../web/routing/penalties";
-import { solve, type Request } from "../../../web/routing/solve";
+import { UnreachablePin } from "../unreachable";
+import { decodeGraph } from "../graph";
+import { defaultPenalties } from "../penalties";
+import { solve, type Request } from "../solve";
 
 const g = await decodeGraph(await Bun.file(Bun.argv[2]).text());
 

@@ -5,10 +5,6 @@ from contextlib import closing
 from pathlib import Path
 
 import pytest
-
-pytest.importorskip("shapely")
-pytest.importorskip("osmium")
-pytest.importorskip("defusedxml")
 from defusedxml.common import DefusedXmlException
 
 from pipelines.bundle import bundle
@@ -61,14 +57,39 @@ def test_guide_preserves_parts_and_ignores_markup():
         "guide-cycle",
         "closed",
     ]
-    assert len(set(r.id for r in rows)) == 4
+    assert len({r.id for r in rows}) == 4
     assert rows[0].props == {"source": "guide-pcn", "name": "Test path"}
     with pytest.raises(ValueError):
         list(layers.guide_lines(guide().replace(b"0288D1", b"123456")))
     with pytest.raises(ValueError):
         list(layers.guide_lines(guide().replace(b"103.8", b"80.8")))
+    with pytest.raises(ValueError, match="folder"):
+        list(
+            layers.guide_lines(guide().replace(b"Closures and Diversions", b"Sketches"))
+        )
     with pytest.raises(DefusedXmlException):
         list(layers.guide_lines(b'<!DOCTYPE kml [<!ENTITY greeting "Hi">]>' + guide()))
+
+
+def test_review_requires_matching_source_bytes_and_feature_id(tmp_path, monkeypatch):
+    raw = collection(
+        line(1, PARK="Punggol", PCN_LOOP="North"),
+        line(2, PARK="Punggol", PCN_LOOP="North"),
+    )
+    review = {
+        "dataset": "loop",
+        "sha256": sources.digest(raw),
+        "ids": [1],
+        "status": "existing",
+    }
+    path = tmp_path / "sections.json"
+    path.write_text(json.dumps([review]))
+    monkeypatch.setattr(layers, "REVIEWS", path)
+    verified, other = layers.public_lines("loop", raw, 1)
+    assert verified.props["review"] == review
+    assert "review" not in other.props
+    updated = layers.public_lines("loop", raw.replace(b"North", b"South"), 1)
+    assert all("review" not in row.props for row in updated)
 
 
 def test_ura_conflicts_preserve_both_ids_and_unknown_sources_fail():
@@ -142,7 +163,7 @@ def test_park_and_connector_permissions_do_not_leak_to_lta():
 
 
 def release_records(name, checked="2026-12-10"):
-    records = {key: dict(file=name or key, checked=checked) for key in sources.PUBLIC}
+    records = {key: {"file": name or key, "checked": checked} for key in sources.PUBLIC}
     records["osm"]["places"] = name or "places"
     records["routing"]["graph"] = {"file": name or "routing", "version": "a" * 64}
     return records
@@ -152,7 +173,7 @@ def test_incomplete_or_combined_records_never_activate(tmp_path):
     original = release_records("original")
     original["osm"]["graph"] = original.pop("routing")["graph"]
     digest = publish.identity(original)
-    data = dict(schema=publish.SCHEMA, sources=original, version=digest)
+    data = {"schema": publish.SCHEMA, "sources": original, "version": digest}
     (tmp_path / "current.json").write_text(json.dumps(data))
     publications = tmp_path / "releases"
     publications.mkdir()
@@ -197,10 +218,12 @@ def test_independent_updates_do_not_mask_failure_or_renew_old_files(
 
 
 def test_release_lock_and_rollback_require_intact_content(tmp_path):
-    with publish.lock(tmp_path):
-        with pytest.raises(ValueError, match="active"):
-            with publish.lock(tmp_path):
-                pytest.fail("lock admitted two jobs")
+    with (
+        publish.lock(tmp_path),
+        pytest.raises(ValueError, match="active"),
+        publish.lock(tmp_path),
+    ):
+        pytest.fail("lock admitted two jobs")
     name = publish.archive(tmp_path, b"one", "sqlite")
     one = publish.activate(tmp_path, release_records(name))
     two = publish.activate(
@@ -260,6 +283,13 @@ def test_distributed_snapshot_integrity_and_source_isolation(tmp_path):
             assert record["origin"] == sources.OSM["origin"]
             assert record["sha256"] != records["osm"]["sha256"]
             assert "places" not in record
+            envelope = json.loads(gzip.decompress((root / record["file"]).read_bytes()))
+            assert sources.digest(envelope["payload"].encode()) == envelope["version"]
+            assert envelope["version"] == record["graph"]["version"]
+            graph = json.loads(envelope["payload"])
+            assert set(graph) == {"schema", "source", "expires", "warning", "compact"}
+            assert record["processor"] == streets.ROUTING_PROCESSOR
+            assert graph["source"]["processor"] == record["processor"]
             continue
         if key == "osm":
             assert record["origin"] == sources.MAP_ORIGIN
@@ -273,7 +303,9 @@ def test_distributed_snapshot_integrity_and_source_isolation(tmp_path):
             assert db.execute("select count(*) from bounds").fetchone()[0] == sum(
                 record["counts"].values()
             )
-    assert bundle(root, tmp_path / "dist") == manifest["version"]
+    exported = tmp_path / "dist"
+    assert bundle(root, exported) == manifest["version"]
+    assert {p.name for p in root.iterdir()} == {p.name for p in exported.iterdir()}
 
 
 @pytest.mark.parametrize(
@@ -322,12 +354,12 @@ def test_unchanged_guide_does_not_extend_expiry(tmp_path):
     data = guide()
     path = tmp_path / "map.kml"
     path.write_bytes(data)
-    old = dict(
-        sha256=sources.digest(data),
-        file=publish.archive(tmp_path, b"old", "sqlite"),
-        processor=publish.PROCESSOR,
-        accessed="2026-09-01",
-    )
+    old = {
+        "sha256": sources.digest(data),
+        "file": publish.archive(tmp_path, b"old", "sqlite"),
+        "processor": publish.PROCESSOR,
+        "accessed": "2026-09-01",
+    }
     with pytest.raises(ValueError, match="expired"):
         publish.update(tmp_path, "guide", old, None, "2099-01-01", path)
 

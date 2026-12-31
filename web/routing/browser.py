@@ -104,15 +104,13 @@ class SingaporePlanner(unittest.TestCase):
 
         page.route("**/api/graph*", respond)
         page.goto(self.url)
-        expect(page.get_by_role("button", name="Saved", exact=True)).to_have_count(0)
-        expect(page.locator(".brand")).to_have_count(0)
+        expect(page.get_by_role("button", name="Plan route")).to_be_visible()
         expect(page.get_by_text("Plugins", exact=True)).to_be_hidden()
         self.click("Plan route")
         expect(self.field("From")).to_be_in_viewport(ratio=1)
         expect(self.field("To")).to_be_in_viewport(ratio=1)
         expect(page.get_by_role("slider")).to_have_count(0)
         expect(page.get_by_text("Calculate on server")).to_be_hidden()
-        expect(page.get_by_text("Prefer PCN")).to_have_count(0)
         expect(page.get_by_role("button", name="Cycling")).to_have_attribute(
             "aria-pressed", "true"
         )
@@ -195,12 +193,12 @@ class SingaporePlanner(unittest.TestCase):
         self.assertIn(["[]"], groups)
         self.assertFalse(self.errors)
 
-    def test_ignores_obsolete_penalties_and_persists_current_values(self):
+    def test_replaces_invalid_penalties_and_persists_changes(self):
         page = self.open(320)
         self.click("Close panel")
-        page.evaluate("""localStorage.setItem("alwayspcn_adv",JSON.stringify({weights:{
-            pcn:1.25,road_local:1.55,road_major:0,road_bridge:4,future_network:0.75
-        }}))""")
+        page.evaluate("""localStorage.setItem("alwayspcn.penalties.v1",JSON.stringify({
+            pcn:1.25,cycling_path:1,footpath:3,road_local:1.55,road_secondary:2.2,road_major:0
+        }))""")
         self.click("Plan route")
         self.click("Route settings")
         expect(page.get_by_role("slider")).to_have_count(6)

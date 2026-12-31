@@ -1,11 +1,11 @@
 # Deploy AlwaysPCN on Coolify
 
-Use [compose.coolify.yaml](../compose.coolify.yaml) for the web app and a [standalone PostgreSQL resource](https://coolify.io/docs/databases) for accounts and workspace sync. The root [compose.yaml](../compose.yaml) runs the separate PostGIS and Airflow test stack.
+The [Compose file](../compose.yaml) builds one `web` service. It serves the planner and API, includes the Singapore starter data and provides the Python refresh command. Use a [standalone PostgreSQL resource](https://coolify.io/docs/databases) for accounts and workspace sync.
 
 ## Connect the app and database
 
 1. Start PostgreSQL on the same Coolify server and destination as the app. Use a dedicated database and a login that can create and update its tables. Keep PostgreSQL private and save its **Internal URL**.
-2. Create an application from this Git repository. Select **Docker Compose**, set **Base Directory** to `/` and **Docker Compose Location** to `/compose.coolify.yaml`. The [Dockerfile](../Dockerfile) uses files from the web, data and pipelines directories.
+2. Create an application from this Git repository. Select **Docker Compose**, set **Base Directory** to `/` and **Docker Compose Location** to `/compose.yaml`. The [Dockerfile](../Dockerfile) uses files from the web, data and pipelines directories.
 3. Under **Advanced → Docker Compose**, enable **Connect to predefined network**. This lets `web` resolve the database hostname from the Internal URL. Keep the original hostname and port. See [Coolify networking](https://coolify.io/docs/applications/builds/docker-compose#compose-networking).
 4. Point a dedicated hostname at the server. Route HTTPS to `web` on container port `3000`, with no path prefix. In a single domain field, use `https://map.example.org:3000`. Visitors open `https://map.example.org`. The proxy must forward WebSocket upgrades at `/api/plugins`.
 

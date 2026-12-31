@@ -5,12 +5,15 @@ web/**/node_modules/
 web/**/.env*
 web/**/.*
 web/**/*.test.ts
+web/**/fixture.ts
+web/**/*.fixture.ts
+web/routing/checks/
 web/**/*.py
 web/**/*.md
 !pipelines/__init__.py
 !pipelines/national.py
 !pipelines/sync.py
-!pipelines/*.json
+!pipelines/network/sections.json
 !pipelines/network/*.py
 !data/singapore/current.json
 !data/singapore/*.gz

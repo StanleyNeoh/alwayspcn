@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { decodeGraph, type Mode } from "../../../web/routing/graph";
-import type { Penalties } from "../../../web/routing/penalties";
-import { solve } from "../../../web/routing/solve";
+import { decodeGraph, type Mode } from "../graph";
+import type { Penalties } from "../penalties";
+import { solve } from "../solve";
 
 interface Probe {
   name: string;

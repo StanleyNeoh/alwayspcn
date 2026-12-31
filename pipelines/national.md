@@ -30,8 +30,8 @@ With the [app running](../README.md#run-locally) and the release still valid, us
 ```sh
 mkdir -p .temp
 curl -fsS http://127.0.0.1:3000/api/graph -o .temp/graph.json
-uv run --python 3.12 docs/research/routing/national.py .temp/graph.json
-bun docs/research/routing/pins.ts .temp/graph.json
+uv run --python 3.12 web/routing/checks/national.py .temp/graph.json
+bun web/routing/checks/pins.ts .temp/graph.json
 ```
 
-The first check compares the best score for trips between graph nodes with an independent SciPy calculation. The second exercises geographic pins, including places near the boundary. Neither verifies current field conditions. See the [test record](../docs/upgrade-verification.md#route-checks) and [network tests](README.md#singapore-release).
+The first check compares the best score for trips between graph nodes with an independent SciPy calculation. The second exercises geographic pins, including places near the boundary. Neither verifies current field conditions. See the [route checks](../docs/verification.md#route-checks) and [network tests](README.md#tests).

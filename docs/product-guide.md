@@ -10,7 +10,7 @@
 
 Try **Gardens by the Bay** to **East Coast Park**. You can also start from **Search places**, select your destination and choose **Directions**.
 
-[From and To on a phone](upgrade/from-to-mobile.png) · [Route choices](upgrade/route-mobile.png)
+[From and To on a phone](screenshots/from-to-mobile.png) · [Route choices](screenshots/route-mobile.png)
 
 ### Change the stops
 
@@ -37,7 +37,7 @@ Open the sliders icon in **Plan route**. Each slider multiplies the length of on
 
 For example, 1 km of park connector at 0.50× and 500 m of cycling path at 1.00× have the same cost. The displayed distance remains 1 km or 500 m. A multiplier applies once per section. A cycling section where you must push your bike uses the footpath multiplier even if it follows a connector.
 
-Settings stay on the device. All sliders range from 0.10× to 5.00× in steps of 0.05×. No value opens a restricted path. The [settings screenshot](upgrade/penalties-mobile.png) shows the controls.
+Settings stay on the device. All sliders range from 0.10× to 5.00× in steps of 0.05×. No value opens a restricted path. The [settings screenshot](screenshots/penalties-mobile.png) shows the controls.
 
 ## Inspect connectors
 

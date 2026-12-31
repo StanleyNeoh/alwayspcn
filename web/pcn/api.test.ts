@@ -49,9 +49,9 @@ test("serve the app, assets and API only at the origin root", () =>
     for (const path of [
       "app/",
       "app/api/session",
-      "api/saved",
-      "account",
-      "api/account",
+      "api/unknown",
+      "data/singapore/current.json",
+      ".temp/network/refresh-status.json",
     ]) {
       expect((await fetch(base + path)).status).toBe(404);
     }

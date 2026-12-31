@@ -20,7 +20,7 @@ The server verifies sessions on protected requests. A browser uses a session coo
 
 ## Workspace sync
 
-`GET /api/workspace` initializes the account from guest defaults on first access. `PUT /api/workspace` replaces the enabled plugin IDs, ordered pins and plugin preferences for the signed-in user. Both methods require `X-Account` with the current user ID from `GET /api/session`. A missing or mismatched ID returns 403. The app stores one row per account in `account_workspaces`. Start with a fresh development database. Previous workspace and saved-item documents are not imported. The web toolbar shows up to two pinned shortcuts. Additional tools are available through **Menu → Plugins**. The mobile client exposes tools through its own controls.
+`GET /api/workspace` initializes the account from guest defaults on first access. `PUT /api/workspace` replaces the enabled plugin IDs, ordered pins and plugin preferences for the signed-in user. Both methods require `X-Account` with the current user ID from `GET /api/session`. A missing or mismatched ID returns 403. The app stores one row per account in `account_workspaces`. The web toolbar shows up to two pinned shortcuts. Additional tools are available through **Menu → Plugins**. The mobile client exposes tools through its own controls.
 
 Map style, layer visibility, opacity, order and selected groups are account preferences. Stops, route results, road penalties and server calculation consent are outside the workspace document. Road penalties and consent are device settings and can therefore persist on a shared device after logout.
 
@@ -30,7 +30,7 @@ Reload or sign in again to pick up changes from another device. Clients have no 
 
 Register a plugin and its audience in [catalog.ts](catalog.ts), its web and native contributions in [guest.ts](guest.ts) and [App.tsx](../native/App.tsx), and server resources in [handlers.ts](handlers.ts). The shell checks declarations, including versions, required dependencies, dataset access and device permissions. Each contribution releases its UI and listeners when unmounted.
 
-Admins can change availability and guest defaults under [Plugins](http://127.0.0.1:3000/#plugins). The workspace stays mounted. Mandatory guest plugins keep their membership when suspended. `POST /api/plugins` requires an administrator and matching origin. Each change is recorded in `plugin_audit`. Run one server process. It restores flags on startup and publishes changes over WebSocket at `/api/plugins`. A GET also returns current flags. The separate [admin console](admin/README.md) reads the optional data lab.
+Admins can change availability and guest defaults under [Plugins](http://127.0.0.1:3000/#plugins). The workspace stays mounted. Mandatory guest plugins keep their membership when suspended. `POST /api/plugins` requires an administrator and matching origin. Each change is recorded in `plugin_audit`. Run one server process. It restores flags on startup and publishes changes over WebSocket at `/api/plugins`. A GET also returns current flags.
 
 ## Checks
 

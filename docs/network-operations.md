@@ -1,6 +1,6 @@
 # Singapore network operations
 
-The current map uses a local publication that can be refreshed with one command. The [PostGIS pipeline and manual Airflow DAG](../pipelines/README.md) remain available for reviewed snapshots and assessment reports. Use one scheduler per publication directory.
+The [data pipeline](../pipelines/README.md) publishes the map, search catalogue and routing graph to one directory. Use a single scheduler per directory. Each invocation runs once.
 
 ## Run a refresh
 
@@ -14,7 +14,7 @@ This fetches five government datasets and two OpenStreetMap extracts. The countr
 
 The web server uses `.temp/network/current.json` when present and otherwise loads [the starter](../data/README.md). To keep data outside the checkout, use `--directory /absolute/path` on each refresh and set `APCN_NETWORK_DIR` to the same absolute directory on the server after a successful first run. An explicitly configured path takes precedence and fails closed when broken. Keep the raw and publication directories out of static file serving. Generated files are private to the writing user by default.
 
-A valid `singapore.v1` release has five government indexes plus separate `osm` street and place data and a `routing` graph. The optional `guide` index is private. A first refresh must produce all seven public inputs before it can take over from the starter. For an unsupported release format, choose a new empty output directory, run a full refresh there and verify it before switching `APCN_NETWORK_DIR`. The tools do not migrate older manifests.
+A valid `singapore.v1` release has five government indexes plus separate `osm` street and place data and a `routing` graph. The optional `guide` index is private. A first refresh must produce all seven public inputs before it can take over from the starter.
 
 API requests read the active manifest and switch to new content without a process restart. Open maps check for changes on movement and once a minute. A new route request revalidates the graph. Recalculate an existing route to use new data. An explicit graph download can still retrieve a retained, unexpired version by its digest. New calculations always use the active release.
 
@@ -22,7 +22,7 @@ API requests read the active manifest and switch to new content without a proces
 
 [ops/network.cron](../ops/network.cron) is a user crontab entry for a UTC host. The sample runs daily at 19:15 UTC, which is 03:15 in Singapore. Set the real checkout and absolute `uv` paths, test the command under the service account, then add the line to that account’s existing crontab. On a host set to Singapore time use `15 3 * * *`. Retain the other entries. No schedule is installed by starting the application.
 
-Configure cron mail or the job monitor to capture errors and alert when the last successful check is overdue. The [existing manual DAG](../pipelines/dags/tracks.py) has a different publication contract. If Airflow takes over this job later, invoke the same command on the shared volume and retire the cron entry.
+For [Coolify](coolify.md#keep-the-map-current), schedule `python /app/pipelines/sync.py` inside the `web` service. Its mounted volume keeps releases across deployments. Configure cron mail or the job monitor to capture errors and alert when the last successful check is overdue.
 
 ## Community map
 

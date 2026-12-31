@@ -1,4 +1,4 @@
-"""Atomic snapshots shared by a manual run, cron or an Airflow worker."""
+"""Validate source updates and atomically publish Singapore releases."""
 
 import fcntl
 import gzip
@@ -90,7 +90,7 @@ def validate_sources(records):
 def activate(root, records):
     validate_sources(records)
     version = identity(records)
-    manifest = dict(schema=SCHEMA, version=version, sources=records)
+    manifest = {"schema": SCHEMA, "version": version, "sources": records}
     data = (json.dumps(manifest, sort_keys=True, indent=2) + "\n").encode()
     history = root / "releases" / f"{version}.json"
     if not history.exists():
@@ -124,7 +124,7 @@ def check_counts(counts, old):
 def update_osm(root, key, old, today, force):
     planning = key == "routing"
     origin = sources.OSM["origin"] if planning else sources.MAP_ORIGIN
-    processor = "routing-bbbike-v2" if planning else "streets-fr-v1"
+    processor = streets.ROUTING_PROCESSOR if planning else "streets-fr-v1"
     # Compare timestamps and counts only within a single provider's coverage.
     if old.get("origin") != origin:
         old = {}
@@ -156,23 +156,23 @@ def update_osm(root, key, old, today, force):
     expires = (datetime.fromisoformat(stamp).date() + timedelta(days=30)).isoformat()
     if expires <= today:
         raise ValueError("OSM snapshot expired")
-    info = dict(
-        attribution="© OpenStreetMap contributors",
-        sourceUrl=sources.OSM["sourceUrl"],
-        licence=sources.OSM["licence"],
-        licenceUrl=sources.OSM["licenceUrl"],
-        origin=origin,
-        transfer=transfer,
-        modified=stamp,
-        warnDays=14,
-        expireDays=30,
-        expires=expires,
-        checked=today,
-        accessed=acquired,
-        processor=processor,
-        bytes=len(raw),
-        sha256=sha,
-    )
+    info = {
+        "attribution": "© OpenStreetMap contributors",
+        "sourceUrl": sources.OSM["sourceUrl"],
+        "licence": sources.OSM["licence"],
+        "licenceUrl": sources.OSM["licenceUrl"],
+        "origin": origin,
+        "transfer": transfer,
+        "modified": stamp,
+        "warnDays": 14,
+        "expireDays": 30,
+        "expires": expires,
+        "checked": today,
+        "accessed": acquired,
+        "processor": processor,
+        "bytes": len(raw),
+        "sha256": sha,
+    }
     members = streets.connector_members(path)
     if planning:
         graph, metrics = streets.planning(path, stamp, acquired, sha, members)
@@ -215,15 +215,15 @@ def update(root, key, old, client, today, guide=None, force=False):
         ):
             return dict(old, checked=today)
         raw = client.government(feed, size)
-        info = dict(
-            attribution=feed.title,
-            sourceUrl=feed.page,
-            modified=modified,
-            licence="Singapore Open Data Licence 1.0",
-            licenceUrl=sources.SODL,
-            warnDays=30,
-            expireDays=90,
-        )
+        info = {
+            "attribution": feed.title,
+            "sourceUrl": feed.page,
+            "modified": modified,
+            "licence": "Singapore Open Data Licence 1.0",
+            "licenceUrl": sources.SODL,
+            "warnDays": 30,
+            "expireDays": 90,
+        }
         lines = layers.public_lines(key, raw, feed.minimum)
     elif key == "guide":
         if guide.stat().st_size > 16 * 1024 * 1024:
@@ -243,14 +243,14 @@ def update(root, key, old, client, today, guide=None, force=False):
             return old
         if acquired < old.get("accessed", ""):
             raise ValueError("Guide file is older than active snapshot")
-        info = dict(
-            attribution="PCN and Cycling Paths Singapore",
-            sourceUrl=sources.GUIDE,
-            licence="Community reference",
-            licenceUrl=sources.GUIDE,
-            warnDays=7,
-            expireDays=30,
-        )
+        info = {
+            "attribution": "PCN and Cycling Paths Singapore",
+            "sourceUrl": sources.GUIDE,
+            "licence": "Community reference",
+            "licenceUrl": sources.GUIDE,
+            "warnDays": 7,
+            "expireDays": 30,
+        }
         lines = layers.guide_lines(raw, minimum=300)
     else:
         raise ValueError("Unexpected source")
@@ -302,8 +302,8 @@ def refresh(root, *, guide=None, force=False, remove_guide=False):
             state = "unchanged" if result["file"] == old.get("file") else "published"
             records[key] = result
             report["states"][key] = state
-        except Exception as exc:
-            # Sources are independent. Never leak request URLs or upstream field contents.
+        except Exception as exc:  # noqa: BLE001 - A failed source must not block the others.
+            # Never leak request URLs or upstream field contents.
             message = (
                 str(exc)
                 if type(exc) is ValueError

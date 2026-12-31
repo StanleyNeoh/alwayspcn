@@ -1,3 +1,5 @@
-# Serve published data independently of Airflow
+# Serve published data independently of the refresh job
 
-Derive orchestration, registry metadata, dependency views and documentation from version-controlled dataset definitions so operators and processors use the same dependency graph. Deploy the application independently and serve validated publications without querying Airflow for readiness, preserving access during orchestration outages. Publish independently by default and switch compatible versions together when consumers require a publication group, accepting that a failed member delays the group.
+The [Singapore refresh](../../pipelines/sync.py) is a single command that runs manually or on a schedule. [Source definitions](../../pipelines/network/sources.py) identify the inputs. The job writes validated, versioned files and atomically replaces `current.json` to select the active release.
+
+The server reads this manifest without contacting the scheduler or upstream data providers. An interrupted job leaves the active release readable. The first release requires all public inputs. Subsequent refreshes can update independent sources while retaining the last valid files for failed sources. Related files such as the street index and place catalogue switch together. Each source keeps its own freshness and expiry policy.

@@ -1,65 +1,21 @@
-name: alwayspcn-test
+# Connect this service to the network of the private PostgreSQL database.
 services:
-  postgres:
+  web:
     build:
       context: .
-      dockerfile: ops/test/Dockerfile
-      target: postgres
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    expose:
+      - "3000"
     environment:
-      POSTGRES_DB: alwayspcn
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set test database passwords}
-      PUBLISHER_PASSWORD: ${PUBLISHER_PASSWORD:?Set test database passwords}
-      VIEWER_PASSWORD: ${VIEWER_PASSWORD:?Set test database passwords}
-      AIRFLOW_DB_PASSWORD: ${AIRFLOW_DB_PASSWORD:?Set test database passwords}
+      APCN_AUTH_DATABASE_URL: ${APCN_AUTH_DATABASE_URL:?}
+      APCN_URL: ${APCN_URL:?}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?}
+      APCN_ADMIN_IDS: ${APCN_ADMIN_IDS:-}
     volumes:
-      - pgdata:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "PGPASSWORD=$$VIEWER_PASSWORD psql -h 127.0.0.1 -U viewer -d alwayspcn -Atc 'SELECT count(*) FROM pcn_active' >/dev/null"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-
-  airflow:
-    build:
-      context: .
-      dockerfile: ops/test/Dockerfile
-      target: airflow
-    depends_on:
-      postgres:
-        condition: service_healthy
-    command: standalone
-    environment:
-      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:${AIRFLOW_DB_PASSWORD:?Set test database passwords}@postgres:5432/airflow
-      AIRFLOW__CORE__EXECUTOR: LocalExecutor
-      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
-      AIRFLOW__CORE__PARALLELISM: "2"
-      AIRFLOW__API__WORKERS: "1"
-      AIRFLOW__DAG_PROCESSOR__PARSING_PROCESSES: "1"
-      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: operator:admin
-      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_PASSWORDS_FILE: /opt/airflow/state/passwords.json
-      PGHOST: postgres
-      PGUSER: publisher
-      PGDATABASE: alwayspcn
-      PGPASSWORD: ${PUBLISHER_PASSWORD:?Set test database passwords}
-      TRACKS_FILE: /opt/airflow/inputs/tracks.geojson
-      LOOP_FILE: /opt/airflow/inputs/loop.geojson
-      URA_CONNECTORS_FILE: /opt/airflow/inputs/ura-pcn.json
-      URA_CYCLING_FILE: /opt/airflow/inputs/ura-cycle.json
-    ports:
-      - "127.0.0.1:18080:8080"
-    volumes:
-      - inputs:/opt/airflow/inputs
-      - state:/opt/airflow/state
-      - logs:/opt/airflow/logs
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:8080/api/v2/monitor/health"]
-      interval: 15s
-      timeout: 10s
-      retries: 12
-      start_period: 45s
+      - alwayspcn-network:/app/.temp/network
 
 volumes:
-  pgdata:
-  inputs:
-  state:
-  logs:
+  alwayspcn-network:

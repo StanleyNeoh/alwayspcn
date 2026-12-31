@@ -13,9 +13,9 @@ test("verify current classified Singapore graphs before using them", async () =>
   for (const change of [
     { schema: "invalid" },
     { expires: "2000-01-01" },
-    { source: { ...graph.source, id: "trial" } },
+    { source: { ...graph.source, id: "unknown" } },
     { source: { ...graph.source, licence: "" } },
-    { compact: undefined, nodes: {}, edges: [] },
+    { compact: undefined },
     { compact: { ...graph.compact, pathTypes: undefined } },
     { compact: { ...graph.compact, pathTypes: ["road_local"] } },
     { compact: { ...graph.compact, links: [1] } },

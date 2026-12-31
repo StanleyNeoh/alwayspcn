@@ -51,7 +51,7 @@ def bundle(source, target):
                 files.append(record["places"])
             for file in files:
                 shutil.copyfile(source / file, output / file)
-        manifest = dict(schema=SCHEMA, version=identity(records), sources=records)
+        manifest = {"schema": SCHEMA, "version": identity(records), "sources": records}
         (output / "current.json").write_text(
             json.dumps(manifest, sort_keys=True, indent=2) + "\n"
         )

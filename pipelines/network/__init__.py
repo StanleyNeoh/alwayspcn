@@ -1,1 +1,1 @@
-"""Portable Singapore publications. The reviewed PostGIS replay stays independent."""
+"""Build and publish Singapore map layers, search data and the routing graph."""

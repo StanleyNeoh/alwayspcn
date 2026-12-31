@@ -115,10 +115,10 @@
       },
       "expireDays": 30,
       "expires": "2027-01-25",
-      "file": "337c182f84ec8fb9d8f5c172268919a7ea3ea24701b4b4234cbc22c9a63b7215.json.gz",
+      "file": "07f230201e9122097c3d3668145c7a6910de9ac937a5809404c0ba2fcae75564.json.gz",
       "graph": {
         "expires": "2027-01-25",
-        "file": "337c182f84ec8fb9d8f5c172268919a7ea3ea24701b4b4234cbc22c9a63b7215.json.gz",
+        "file": "07f230201e9122097c3d3668145c7a6910de9ac937a5809404c0ba2fcae75564.json.gz",
         "km": {
           "connector": 374.96,
           "cycling": 6942.13,
@@ -134,13 +134,13 @@
           "road_major": 762.28,
           "road_secondary": 1025.31
         },
-        "version": "34051e56dd61504b09f9fd9cd52f0db14ed8f759903a4f44cdbe7604fd5c75bf"
+        "version": "465a7a0e22fe9d5e42ef0fee273960604fe843994243ab0e3381b598f225e44b"
       },
       "licence": "ODbL 1.0",
       "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
       "modified": "2026-12-26T00:00:00Z",
       "origin": "https://download.bbbike.org/osm/bbbike/Singapore/Singapore.osm.pbf",
-      "processor": "routing-bbbike-v1",
+      "processor": "national-path-types-v3",
       "sha256": "4ee466c2581ff8fb9680593ac2353250ca2c53a45f3daad371699e79ec68fe69",
       "sourceUrl": "https://www.openstreetmap.org/copyright",
       "transfer": "006d51b4b4e05b455af2b633bdde590c",
@@ -166,5 +166,5 @@
       "warnDays": 30
     }
   },
-  "version": "2f98545dd6bee7cee1cd8d0704cfb40e4a2d63aa13b780e25c42f39c0b6574c4"
+  "version": "f9924ae216d8b6a5d4c6a4b7ef6de087abda394146cf686475d76cb2a2c2e182"
 }

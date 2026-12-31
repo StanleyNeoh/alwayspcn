@@ -43,4 +43,4 @@ Each penalty must be 0.10–5.00 in 0.05 steps. The API accepts `walking` or `cy
 
 ## Verification
 
-In `web/` run `bun test routing` and `uv run routing/browser.py` with Chromium installed. [Verification](../../docs/upgrade-verification.md#route-checks) includes real graph comparisons for device, server and an independent shortest-path calculation.
+In `web/` run `bun test routing` and `uv run routing/browser.py` with Chromium installed. [Verification](../../docs/verification.md#route-checks) includes real graph comparisons for device, server and an independent shortest-path calculation.

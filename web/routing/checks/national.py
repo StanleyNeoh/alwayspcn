@@ -53,14 +53,14 @@ def probes(path):
         if mode == "cycling":
             labels = np.where(flags & 32, "footpath", labels)
         neutral = dict.fromkeys([*graph["pathTypes"], "pcn"], 1)
-        defaults = dict(
-            pcn=0.5,
-            cycling_path=1,
-            footpath=3,
-            road_local=2.5,
-            road_secondary=2.2,
-            road_major=2.5,
-        )
+        defaults = {
+            "pcn": 0.5,
+            "cycling_path": 1,
+            "footpath": 3,
+            "road_local": 2.5,
+            "road_secondary": 2.2,
+            "road_major": 2.5,
+        }
         for variant, penalties in [
             ("distance", neutral),
             ("default", defaults),
@@ -77,15 +77,15 @@ def probes(path):
                 expected = dijkstra(matrix, directed=True, indices=start)[end]
                 if not np.isfinite(expected):
                     raise ValueError(f"{name} disconnected for {mode}")
-                yield dict(
-                    name=name,
-                    mode=mode,
-                    start=start,
-                    end=end,
-                    variant=variant,
-                    penalties=penalties,
-                    expected=float(expected),
-                )
+                yield {
+                    "name": name,
+                    "mode": mode,
+                    "start": start,
+                    "end": end,
+                    "variant": variant,
+                    "penalties": penalties,
+                    "expected": float(expected),
+                }
 
 
 path = Path(sys.argv[1])

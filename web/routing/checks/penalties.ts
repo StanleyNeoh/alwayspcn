@@ -1,16 +1,11 @@
-// From the repository root, run bun docs/research/routing/penalties.ts.
 // Use in-process handlers with public landmarks. No trips go over the network.
 import { strict as assert } from "node:assert";
-import { placeSearch } from "../../../web/mapping/search";
-import { coverage } from "../../../web/routing/coverage";
-import { routingHandler, serverGraph } from "../../../web/routing/handler";
-import {
-  classifiedNetwork,
-  defaultPenalties,
-  pathTypes,
-} from "../../../web/routing/penalties";
-import { alternatives } from "../../../web/routing/solve";
-import { directionsRequest } from "../../../web/routing/stops";
+import { placeSearch } from "../../mapping/search";
+import { coverage } from "../coverage";
+import { routingHandler, serverGraph } from "../handler";
+import { classifiedNetwork, defaultPenalties, pathTypes } from "../penalties";
+import { alternatives } from "../solve";
+import { directionsRequest } from "../stops";
 
 const graph = await serverGraph();
 assert(classifiedNetwork(graph), "Choose the current Singapore publication");

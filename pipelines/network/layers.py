@@ -12,7 +12,9 @@ import shapely
 from defusedxml import ElementTree
 from shapely.geometry import LineString, shape
 
-from .sources import HERE, digest
+from .sources import digest
+
+REVIEWS = Path(__file__).with_name("sections.json")
 
 
 @dataclass
@@ -68,7 +70,7 @@ def public_lines(key, data, minimum):
     version = digest(data)
     reviews = {
         i: r
-        for r in json.loads((HERE / "sections.json").read_bytes())
+        for r in json.loads(REVIEWS.read_bytes())
         if r["dataset"] == key and r["sha256"] == version
         for i in r["ids"]
     }
@@ -98,21 +100,25 @@ def public_lines(key, data, minimum):
             walk, ride = p["ALLOW_WALKING"], p["ALLOW_CYCLING"]
             if any(flag not in ("Y", "N", None) for flag in (walk, ride)):
                 raise ValueError("Unknown NParks access flag")
-            props = dict(
-                source=kind,
-                name=text(p["PARK"]),
-                pathType=text(p["TYPE"]),
-                walking=walk,
-                cycling=ride,
-            )
+            props = {
+                "source": kind,
+                "name": text(p["PARK"]),
+                "pathType": text(p["TYPE"]),
+                "walking": walk,
+                "cycling": ride,
+            }
         elif key == "lta":
-            props = dict(
-                source="lta", name=text(p["CYL_PATH"]), pathType=text(p["AGENCY_MAINT"])
-            )
+            props = {
+                "source": "lta",
+                "name": text(p["CYL_PATH"]),
+                "pathType": text(p["AGENCY_MAINT"]),
+            }
         elif key == "loop":
-            props = dict(
-                source="loop", name=text(p["PARK"]), pathType=text(p["PCN_LOOP"])
-            )
+            props = {
+                "source": "loop",
+                "name": text(p["PARK"]),
+                "pathType": text(p["PCN_LOOP"]),
+            }
         else:
             if key == "connectors":
                 kind = p["CLASSIFCTN"]
@@ -122,7 +128,7 @@ def public_lines(key, data, minimum):
                 kind = p["PRP_STATUS"]
                 if kind not in ("PLANNED", "EXISTING"):
                     raise ValueError("Unknown cycling status")
-            # As in the PostGIS reader, normalize whole geometry, never a viewport fragment.
+            # Group duplicate alignments by their full geometry before clipping.
             group = (kind if key == "connectors" else key, geom.normalize().wkb)
             if group in merged:
                 previous = merged[group]
@@ -131,7 +137,7 @@ def public_lines(key, data, minimum):
                 if previous.props["source"] != kind:
                     previous.props["source"] = "CONFLICT"
                 continue
-            merged[group] = Line(offset + i, geom, dict(source=kind, sourceIds=[i]))
+            merged[group] = Line(offset + i, geom, {"source": kind, "sourceIds": [i]})
             continue
         if i in reviews:
             props["review"] = reviews.pop(i)
@@ -181,8 +187,6 @@ def guide_lines(data, minimum=1):
         name = folder.findtext("{*}name")
         for mark in folder.findall("{*}Placemark"):
             for line in mark.findall(".//{*}LineString"):
-                if name == "AlwaysPCN Composed Park Connector Routes":
-                    continue  # Custom sketches in the July project, outside the guide.
                 style = mark.findtext("{*}styleUrl", "").split("-")
                 if (
                     len(style) < 3
@@ -206,20 +210,14 @@ def guide_lines(data, minimum=1):
                 yield Line(
                     2**35 + i,
                     checked(LineString(points)),
-                    dict(source=kind, name=text(mark.findtext("{*}name"))),
+                    {"source": kind, "name": text(mark.findtext("{*}name"))},
                 )
     if (
         counts["Park Connector Network"] < minimum
         or counts["Cycling Path Network"] < minimum
     ):
         raise ValueError("Guide is missing required networks")
-    total = len(root.findall(".//{*}LineString"))
-    extras = sum(
-        len(f.findall(".//{*}LineString"))
-        for f in root.findall(".//{*}Folder")
-        if f.findtext("{*}name") == "AlwaysPCN Composed Park Connector Routes"
-    )
-    if i + extras != total:
+    if i != len(root.findall(".//{*}LineString")):
         raise ValueError("Unaccounted guide lines")
 
 

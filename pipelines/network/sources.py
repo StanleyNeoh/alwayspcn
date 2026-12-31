@@ -6,12 +6,10 @@ import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from hashlib import md5, sha256
-from pathlib import Path
 from urllib.parse import urlparse
 
 import requests
 
-HERE = Path(__file__).resolve().parents[1]
 NPARKS = "National Parks Board"
 URA = "Urban Redevelopment Authority"
 LTA = "Land Transport Authority"
@@ -22,33 +20,32 @@ SODL = "https://data.gov.sg/open-data-licence"
 class Feed:
     title: str
     agency: str
-    page: str
+    dataset: str
     minimum: int
 
     @property
-    def dataset(self):
-        return self.page.split("/")[-2]
+    def page(self):
+        return f"https://data.gov.sg/datasets/{self.dataset}/view"
 
 
-def read(name):
-    return json.loads((HERE / name).read_text())
-
-
-tracks, loop, plan = read("tracks.json"), read("loop.json"), read("ura.json")
 GOVERNMENT = {
-    "tracks": Feed("NParks Tracks", NPARKS, tracks["sourceUrl"], 12000),
-    "loop": Feed("NParks Park Connector Loop", NPARKS, loop["sourceUrl"], 650),
+    "tracks": Feed(
+        "NParks Tracks", NPARKS, "d_306cc1018cb733346681883ee6d73054", 12000
+    ),
+    "loop": Feed(
+        "NParks Park Connector Loop", NPARKS, "d_a69ef89737379f231d2ae93fd1c5707f", 650
+    ),
     "connectors": Feed(
-        "URA MP2025 Park Connector Line", URA, plan["connectors"]["sourceUrl"], 1200
+        "URA MP2025 Park Connector Line",
+        URA,
+        "d_cebde179d5cd6b85be36d618c8fe3b85",
+        1200,
     ),
     "cycling": Feed(
-        "URA MP2025 Cycling Network", URA, plan["cycling"]["sourceUrl"], 3500
+        "URA MP2025 Cycling Network", URA, "d_8fd4e04e7058ee19521d123caf28a855", 3500
     ),
     "lta": Feed(
-        "LTA Cycling Path Network",
-        LTA,
-        "https://data.gov.sg/datasets/d_8f468b25193f64be8a16fa7d8f60f553/view",
-        6800,
+        "LTA Cycling Path Network", LTA, "d_8f468b25193f64be8a16fa7d8f60f553", 6800
     ),
 }
 OSM = {
@@ -166,7 +163,7 @@ def osm_checksum(origin):
         return match[1].decode()
     listing = download(OSM["origin"].rsplit("/", 1)[0] + "/CHECKSUM.txt", 1024 * 1024)
     (checksum,) = re.findall(
-        rb"^([0-9a-f]{32}) +Singapore\.osm\.pbf\r?$", listing, re.M
+        rb"^([0-9a-f]{32}) +Singapore\.osm\.pbf\r?$", listing, re.MULTILINE
     )
     return checksum.decode()
 

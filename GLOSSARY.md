@@ -1,6 +1,6 @@
 # AlwaysPCN
 
-AlwaysPCN is a customizable map for everyday journeys and discovery in Singapore.
+AlwaysPCN is a map and route planner for walking and cycling in Singapore.
 
 ## Language
 
@@ -9,7 +9,7 @@ Singapore’s network of park connectors. A route that favors the PCN can also i
 _Avoid_: PCN-only network for routing
 
 **Workspace**:
-The map view, enabled **Plugins**, navigation choices and **Layer** settings a person uses together.
+The map view, enabled **Plugins**, pinned shortcuts and **Layer** settings a person uses together.
 _Avoid_: Dashboard
 
 **Plugin**:
@@ -95,43 +95,27 @@ The network of connected paths, directions and travel restrictions used to calcu
 _Avoid_: Map layer, basemap
 
 **Routing Attribute**:
-A characteristic of a path or crossing that can influence its **Route Score** contribution, such as shelter coverage.
-_Avoid_: Preference weight
+A characteristic of a path that affects route calculation or display, such as park connector evidence or a dismount requirement.
+_Avoid_: Road Penalty
 
 ## Data
 
-**Discovery Catalogue**:
-An inventory of potential data sources and datasets, including their evaluation status and known limitations.
-_Avoid_: Operational registry
-
-**Operational Dataset**:
-A dataset maintained by AlwaysPCN for an established product or research purpose.
-_Avoid_: Catalogue entry
-
 **Dataset Version**:
-An immutable snapshot of a dataset with its own provenance and validation history.
+An immutable snapshot of a dataset identified by content and accompanied by its source, dates and licence.
 _Avoid_: Refresh, latest
 
 **Publication**:
-Making a validated **Dataset Version** available to its intended consumers.
+Making validated **Dataset Versions** available to the planner by switching the active **Release Manifest**.
 _Avoid_: Retrieval, build
 
-**Quality Assessment**:
-A qualitative account of the evidence, method and limitations behind a data transformation or attribute.
-_Avoid_: Universal confidence score
+**Release Manifest**:
+The file identifying the **Dataset Versions** that supply map layers, the place catalogue and the **Routing Graph**. The server reads `current.json` to select the active release.
+_Avoid_: Refresh status
 
 **Local Correction**:
 A separately maintained, reviewed amendment to upstream information with evidence of its origin.
 _Avoid_: Source edit
 
-**Lineage**:
-The record of the exact input **Dataset Versions** and transformations that produced a particular **Dataset Version**.
-_Avoid_: Planned dependencies
-
-**Publication Group**:
-A set of compatible **Dataset Versions** that consumers must receive together.
-_Avoid_: Processing level
-
 **Freshness Policy**:
-The rules governing when an **Operational Dataset** is due for refresh and how long consumers may continue using its last valid version.
+The source-specific rules for warning about stale data and rejecting expired data. A successful check can confirm an unchanged source without extending its upstream expiry.
 _Avoid_: Refresh schedule
