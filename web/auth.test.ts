@@ -16,6 +16,29 @@ const sessions = await createSessions(options, []);
 function request(path: string, cookie = "") {
   return new Request(origin + path, { headers: { cookie } });
 }
+
+test("account deployments report missing runtime settings without exposing values", () => {
+  const { exitCode, stderr } = Bun.spawnSync(
+    [process.execPath, "--no-env-file", "-e", 'await import("./sessions")'],
+    {
+      cwd: import.meta.dir,
+      env: {
+        APCN_REQUIRE_ACCOUNTS: "true",
+        APCN_URL: origin,
+        APCN_AUTH_DATABASE_URL: "postgresql://app:private-value@db/planner",
+        GOOGLE_CLIENT_ID: "",
+        GOOGLE_CLIENT_SECRET: "",
+      },
+    },
+  );
+  expect(exitCode).toBe(1);
+  const message = stderr.toString();
+  expect(message).toContain(
+    "GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, BETTER_AUTH_SECRET",
+  );
+  expect(message).not.toContain("private-value");
+});
+
 test("guests cannot access the account workspace", async () => {
   const response = await sessions.protect(
     request("/api/workspace"),
@@ -90,6 +113,7 @@ test("Google uses the application origin for callbacks and cancellation leaves g
   expect(response.status).toBe(200);
   const url = new URL((await response.json()).url);
   expect(url.hostname).toBe("accounts.google.com");
+  expect(url.searchParams.get("client_id")).toBe("fixture");
   expect(url.searchParams.get("redirect_uri")).toBe(
     options.baseURL + "/callback/google",
   );

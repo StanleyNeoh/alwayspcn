@@ -11,10 +11,19 @@ const {
   APCN_ADMIN_IDS,
 } = process.env;
 const google = GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET;
-if (google && (!APCN_AUTH_DATABASE_URL || !APCN_URL || !BETTER_AUTH_SECRET))
-  throw new Error(
-    "Set APCN_AUTH_DATABASE_URL, APCN_URL and BETTER_AUTH_SECRET before enabling Google sign-in",
-  );
+if (process.env.APCN_REQUIRE_ACCOUNTS === "true" || google) {
+  const missing = [
+    "APCN_AUTH_DATABASE_URL",
+    "APCN_URL",
+    "GOOGLE_CLIENT_ID",
+    "GOOGLE_CLIENT_SECRET",
+    "BETTER_AUTH_SECRET",
+  ].filter((key) => !process.env[key]?.trim());
+  if (missing.length)
+    throw new Error(
+      `Missing runtime settings for Google sign-in: ${missing.join(", ")}`,
+    );
+}
 
 const origin = APCN_URL && applicationOrigin(APCN_URL, true);
 

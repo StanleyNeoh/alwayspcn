@@ -8,11 +8,13 @@ services:
     expose:
       - "3000"
     environment:
-      APCN_AUTH_DATABASE_URL: ${APCN_AUTH_DATABASE_URL:?}
-      APCN_URL: ${APCN_URL:?}
-      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?}
-      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?}
-      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?}
+      # Coolify parses this file before runtime secrets are available.
+      APCN_REQUIRE_ACCOUNTS: "true"
+      APCN_AUTH_DATABASE_URL: ${APCN_AUTH_DATABASE_URL:-}
+      APCN_URL: ${APCN_URL:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-}
       APCN_ADMIN_IDS: ${APCN_ADMIN_IDS:-}
     volumes:
       - alwayspcn-network:/app/.temp/network

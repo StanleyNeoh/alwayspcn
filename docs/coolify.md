@@ -11,17 +11,19 @@ The [Compose file](../compose.yaml) builds one `web` service. It serves the plan
 
 ## Configure accounts
 
-Set the following [runtime variables](https://coolify.io/docs/applications/configuration/environment-variables) in Coolify. Disable build-time access for secrets. Keep the same secret across deployments.
+Google authenticates the user. [Better Auth](https://better-auth.com/docs/authentication/google) runs inside AlwaysPCN and manages the resulting session. Create a Google OAuth client of type **Web application** and register `https://map.example.org/api/auth/callback/google` as an authorized redirect URI, substituting your public hostname.
+
+In Coolify, open the application's [Environment Variables](https://coolify.io/docs/applications/configuration/environment-variables) and set these five values for production. Select **Not available during build** and **Available in the container** for each. Compose can build the image with an empty build environment.
 
 | Variable | Value |
 | --- | --- |
 | `APCN_AUTH_DATABASE_URL` | Internal PostgreSQL URL for the dedicated account database |
 | `APCN_URL` | Public origin, for example `https://map.example.org` |
-| `GOOGLE_CLIENT_ID` | Google OAuth web client ID |
-| `GOOGLE_CLIENT_SECRET` | Secret for that client |
-| `BETTER_AUTH_SECRET` | Generate once with `openssl rand -hex 32` |
+| `GOOGLE_CLIENT_ID` | Public identifier of the Google OAuth web client |
+| `GOOGLE_CLIENT_SECRET` | Private secret issued by Google for the same client |
+| `BETTER_AUTH_SECRET` | Separate [application secret](https://better-auth.com/docs/installation#set-environment-variables) for Better Auth. Generate once with `openssl rand -hex 32` and keep it stable across deployments. |
 
-Register `https://map.example.org/api/auth/callback/google` with the Google client, substituting your own hostname. Both Google credentials are required to activate PostgreSQL storage. See [Accounts](../web/accounts.md) for optional administrator access.
+The Compose file sets `APCN_REQUIRE_ACCOUNTS=true` so the server checks the five settings at startup. If any are missing, it lists their names and exits. Check their production values and runtime scope in Coolify. Once the server starts, visitors can plan routes as guests or sign in to sync their workspace. See [Accounts](../web/accounts.md) for optional administrator access.
 
 Select **Deploy**. The app creates its tables at startup. Check that `/api/session` returns HTTP 200 with `"google": true`, then sign in and confirm a workspace change survives a reload. Use one web replica so live plugin settings reach every connected client.
 
