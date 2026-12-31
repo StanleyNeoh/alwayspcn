@@ -16,7 +16,7 @@ bun install --frozen-lockfile
 bun run dev
 ```
 
-Open [http://127.0.0.1:3000/](http://127.0.0.1:3000/). Bun listens on loopback. Set `PORT` to change the port. Restart Bun after code or configuration changes. The app serves the map, assets, workers and `/api/*` at the root of a single origin.
+Open [http://127.0.0.1:3000/](http://127.0.0.1:3000/). Bun listens on loopback by default. Set `APCN_HOST` to change the listen address and `PORT` to change the port. Restart Bun after code or configuration changes. The app serves the map, assets, workers and `/api/*` at the root of a single origin.
 
 The [starter data](data/README.md) includes NParks, LTA, URA and OpenStreetMap layers, 5,799 searchable places and a walking and cycling graph. Guest planning works without a database or account. The starter street map and place index expire on **22 January 2027 UTC** and the routing graph on **25 January 2027 UTC**. Refresh before those dates or on first use after them. The server picks up the next validated release while running.
 
@@ -50,10 +50,11 @@ See [verification and open checks](docs/upgrade-verification.md), [data credits]
 
 ## Configuration and operations
 
-The web and mobile clients use one Singapore planner. A fresh checkout needs no environment file. For a remote installation, put an HTTPS endpoint in front of the loopback server and forward the whole origin, including WebSocket upgrades at `/api/plugins`. Serve each app on its own host. A URL with a path prefix is unsupported.
+The web and mobile clients use one Singapore planner. A fresh checkout needs no environment file. For a remote installation, put an HTTPS endpoint in front of the web server and forward the whole origin, including WebSocket upgrades at `/api/plugins`. Serve each app on its own host. A URL with a path prefix is unsupported.
 
 | Task | Start here |
 | --- | --- |
+| Deploy the web app with a separate PostgreSQL database | [Coolify with Docker Compose](docs/coolify.md) |
 | Change the data directory, schedule refreshes or roll back | [Network operations](docs/network-operations.md) |
 | Understand map data and routing | [Map layers](web/pcn/README.md) and [routing contract](web/routing/README.md) |
 | Run on Android or iOS | [Native setup](native/README.md) |

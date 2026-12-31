@@ -22,7 +22,7 @@ for (const file of build.outputs) {
 files.set("/", new Blob([html], { type: "text/html;charset=utf-8" }));
 
 const server = Bun.serve({
-  hostname: "127.0.0.1",
+  hostname: process.env.APCN_HOST ?? "127.0.0.1",
   port: Number(process.env.PORT ?? 3000),
   websocket: {
     open(socket) {

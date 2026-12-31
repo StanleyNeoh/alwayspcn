@@ -1,8 +1,11 @@
 import { expect, test } from "bun:test";
 import { spawn } from "bun";
-async function withServer(check: (base: string) => Promise<void>) {
+async function withServer(
+  check: (base: string) => Promise<void>,
+  hostname?: string,
+) {
   const server = spawn(["bun", "server.ts"], {
-    env: { ...process.env, PORT: "0" },
+    env: { ...process.env, APCN_HOST: hostname, PORT: "0" },
     stdout: "pipe",
   });
   try {
@@ -13,6 +16,14 @@ async function withServer(check: (base: string) => Promise<void>) {
     server.kill();
   }
 }
+test("the server defaults to loopback and honors APCN_HOST", async () => {
+  for (const host of [undefined, "localhost"]) {
+    await withServer(async (base) => {
+      expect(new URL(base).hostname).toBe(host ?? "127.0.0.1");
+      expect((await fetch(base + "api/session")).status).toBe(200);
+    }, host);
+  }
+});
 test("refuses invalid or unbounded requests", () =>
   withServer(async (base) => {
     for (const query of [

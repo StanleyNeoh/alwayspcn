@@ -12,6 +12,7 @@ Start with [Run locally](../README.md#run-locally) or the [planner guide](produc
 | How does routing work? | [Routing contract](../web/routing/README.md), [graph construction](../pipelines/national.md) |
 | How do I keep data current? | [Refresh, scheduling and rollback](network-operations.md) |
 | How do I enable accounts and plugins? | [Accounts](../web/accounts.md), [rainfall](../web/weather/README.md) |
+| How do I deploy the web app and connect PostgreSQL? | [Coolify with Docker Compose](coolify.md) |
 | How do I run the optional dataset lab? | [PostGIS and Airflow](../pipelines/README.md), [Docker Compose](../ops/test/README.md), [admin console](../web/admin/README.md) |
 | What has been tested? | [Verification and open checks](upgrade-verification.md) |
 | Why was the planner redesigned? | [Baseline audit and requirements](upgrade-audit.md), [glossary](../GLOSSARY.md), [architecture decisions](adr/0009-implement-mapping-and-routing-as-plugins.md) |
