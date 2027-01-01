@@ -15,6 +15,7 @@ The command checks five government datasets and two OpenStreetMap extracts. It d
 | [sources.py](network/sources.py) | Identify publishers and downloads, validate metadata and check file transfers. |
 | [layers.py](network/layers.py) | Validate map geometry, preserve source IDs and build one SQLite spatial index per layer source. |
 | [streets.py](network/streets.py) | Build street and place indexes from the country extract and validate the separate routing extract. |
+| [places.py](network/places.py) | Collect Singapore locations, six-digit postal codes, addresses and aliases from nodes, ways and assembled areas. |
 | [national.py](national.py) | Build the [walking and cycling graph](national.md) from connected OpenStreetMap ways. |
 | [publish.py](network/publish.py) | Lock the publication directory, validate changes, switch the active manifest and retain releases for rollback. |
 

@@ -155,11 +155,12 @@ class SingaporePlanner(unittest.TestCase):
             ),
         )
         groups = []
+        pending = []
 
         def connector(route):
             query = parse_qs(urlsplit(route.request.url).query)
             if query.get("catalog") == ["places"]:
-                route.fulfill(json=[["Upper Paya Lebar Road", "Road", 103.89, 1.34]])
+                pending.append(route)
                 return
             groups.append(query.get("groups"))
             route.fulfill(
@@ -189,14 +190,53 @@ class SingaporePlanner(unittest.TestCase):
             )
 
         page.route("**/api/pcn*", connector)
-        with page.expect_response("**/api/pcn?catalog=places"):
+        with page.expect_request("**/api/pcn?catalog=places"):
             page.reload()
         self.click("Plan route")
+        self.field("From").fill("018 956")
+        expect(page.get_by_text("Loading places…")).to_be_visible()
+        pending.pop().fulfill(
+            json=[
+                ["Upper Paya Lebar Road", "Road", 103.89, 1.34],
+                [
+                    "Example Plaza",
+                    "Mall",
+                    103.8636,
+                    1.2816,
+                    "018956",
+                    "10 Example Road",
+                ],
+                ["Example Gardens", "Park", 103.9126, 1.3008, "012345", "", "EG"],
+            ]
+        )
+        option = page.get_by_role("option").first
+        expect(option).to_contain_text("10 Example Road · 018956")
+        self.field("From").press("ArrowDown")
+        self.field("From").press("Enter")
+        expect(self.field("From")).to_have_value("Example Plaza")
+        self.field("To").fill("EG")
+        expect(option).to_contain_text("Example Gardens")
+        option.tap()
+        expect(page.locator(".comparison")).to_contain_text("7.4 km")
+        self.click("Close panel")
+        self.click("Search places")
+        page.get_by_role("searchbox").fill("S(012345)")
+        page.get_by_role("button", name="Example Gardens").tap()
+        dialog = page.get_by_role("dialog")
+        expect(dialog).to_contain_text("Park · 012345")
+        self.click("Directions")
+        expect(self.field("To")).to_have_value("Example Gardens")
         self.field("From").fill("paya lebar road")
         expect(page.get_by_role("option").first).to_contain_text(
             "Upper Paya Lebar Road"
         )
         self.assertIn(["[]"], groups)
+        self.assertFalse(pending)
+        for request in self.requests:
+            self.assertEqual(request.method, "GET")
+            self.assertFalse(
+                set(parse_qs(urlsplit(request.url).query)) - {"known", "compress"}
+            )
         self.assertFalse(self.errors)
 
     def test_replaces_invalid_penalties_and_persists_changes(self):

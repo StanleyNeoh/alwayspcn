@@ -12,6 +12,7 @@ export async function createSessions(
 ) {
   if (options) await (await getMigrations(options)).runMigrations();
   const auth = options && betterAuth(options);
+  const origin = options ? new URL(options.baseURL).origin : undefined;
   const cookie = auth && (await auth.$context).authCookies.sessionToken.name;
   function headersFor(request: Request) {
     const headers = new Headers(request.headers);
@@ -42,7 +43,7 @@ export async function createSessions(
     if (
       options &&
       !["GET", "HEAD"].includes(request.method) &&
-      request.headers.get("origin") !== new URL(options.baseURL).origin
+      request.headers.get("origin") !== origin
     )
       return new Response(null, { status: 403 });
     const response = await render(user);
@@ -56,6 +57,7 @@ export async function createSessions(
         {
           account: await account(request),
           google: !!options?.socialProviders?.google,
+          authOrigin: options?.socialProviders?.google ? origin : undefined,
           audience:
             typeof options?.socialProviders?.google === "object"
               ? options.socialProviders.google.clientId
@@ -72,7 +74,7 @@ export async function createSessions(
         !options ||
         !cookie ||
         !options.socialProviders?.google ||
-        request.headers.get("origin") !== new URL(options.baseURL).origin
+        request.headers.get("origin") !== origin
       )
         return new Response(null, { status: 403 });
       const token = (await request.json().catch(() => null))?.token;
@@ -107,7 +109,7 @@ export async function createSessions(
     )
       return new Response(null, { status: 404 });
     const url = new URL(pathname + search, options.baseURL);
-    if (!callback && request.headers.get("origin") !== url.origin)
+    if (!callback && request.headers.get("origin") !== origin)
       return new Response(null, { status: 403 });
     return auth.handler(
       new Request(url, {

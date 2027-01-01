@@ -1,5 +1,12 @@
 import { ExternalLink, Menu, Puzzle, Smartphone } from "lucide";
+import {
+  buttonPlacement,
+  mapButtonLimit,
+  placeButton,
+  toolLink,
+} from "./tool-buttons";
 import { icon } from "./icons";
+import { pluginSettings } from "./plugin-settings";
 import { accountTrigger, onAccountChange, showAccount } from "./account";
 import type { Account } from "./auth";
 import type { openWorkspace } from "./shell";
@@ -57,17 +64,26 @@ export function launch(workspace: ReturnType<typeof openWorkspace>) {
   nav.ariaLabel = "Workspace";
   trigger.title = trigger.ariaLabel = "Menu";
   trigger.replaceChildren(icon(Menu, 22));
-  const plugins = document.createElement("details");
-  const label = document.createElement("summary");
-  label.append(icon(Puzzle), "Plugins");
-  plugins.append(label, content);
+  const tools = document.createElement("section");
+  tools.className = "menu-tools";
+  tools.ariaLabel = "Map tools";
+  const plugins = workspace.registerButton("plugins");
+  plugins.trigger.className = "line-trigger";
+  plugins.trigger.title = plugins.trigger.ariaLabel = "Plugins";
+  const label = document.createElement("span");
+  label.textContent = "Plugins";
+  plugins.trigger.append(icon(Puzzle), label);
+  plugins.trigger.onclick = () =>
+    workspace.panel.open(content, plugins.trigger, () => {});
+  const manage = toolLink("Plugins", plugins);
+  manage.ariaLabel = "Plugins";
   const apps = mobileApps();
   const panel = document.createElement("section");
   panel.className = "settings-menu";
   panel.ariaLabel = "Menu";
-  panel.innerHTML = "<h2>Settings</h2>";
+  panel.innerHTML = "<h2>Menu</h2>";
   accountTrigger.append("Account");
-  panel.append(workspace.menu, accountTrigger, apps, plugins);
+  panel.append(workspace.menu, accountTrigger, tools, manage, apps);
   nav.append(trigger);
   workspace.toolbar.prepend(nav);
   let flags: Flags | undefined;
@@ -100,11 +116,15 @@ export function launch(workspace: ReturnType<typeof openWorkspace>) {
       });
   }
   let user: Account | null = null;
-  const name = (id: string) => catalog.find((p) => p.id === id)?.name ?? id;
+  const name = (id: string) =>
+    id === "plugins"
+      ? "Plugins"
+      : (catalog.find((p) => p.id === id)?.name ?? id);
   function render() {
-    content.replaceChildren();
+    content.innerHTML = "<h2>Plugins</h2>";
+    tools.replaceChildren();
     if (!flags) {
-      content.append("Connecting to the plugin library…");
+      content.append("Loading map tools…");
       return;
     }
     const access = library(catalog, resources, flags, !!user);
@@ -122,91 +142,81 @@ export function launch(workspace: ReturnType<typeof openWorkspace>) {
     const required = catalog.filter((p) => p.workspace).map((p) => p.id);
     const active = access.active([...new Set([...required, ...state.enabled])]);
     workspace.update(active);
-    const overflow = document.createElement("div");
-    overflow.className = "overflow";
-    content.append(status, overflow);
-    const order = workspace.arrange(
+    const { shown, buttons } = workspace.arrange(
       user ? state.pins : state.pins.toReversed(),
-      2,
-      overflow,
+      mapButtonLimit,
     );
+    const help = document.createElement("p");
+    help.textContent = user
+      ? "Show up to two buttons on the map. Other enabled tools stay in the menu."
+      : "Sign in to choose your map buttons and enable more tools.";
+    content.append(help, status);
     if (user) {
-      const pinned = order.filter((id) => state.pins.includes(id));
-      const controls = document.createElement("div");
-      function button(label: string, action: () => void) {
-        const b = document.createElement("button");
-        b.textContent = label;
-        b.onclick = () => {
-          action();
-          save();
-          render();
-        };
-        controls.append(b);
-      }
-      for (const [index, id] of pinned.entries()) {
-        button(
-          "Unpin " + name(id),
-          () => (state.pins = state.pins.filter((key) => key !== id)),
-        );
-        if (index > 0)
-          button("Move " + name(id) + " up", () => {
-            const i = state.pins.indexOf(id),
-              j = state.pins.indexOf(pinned[index - 1]);
-            [state.pins[i], state.pins[j]] = [state.pins[j], state.pins[i]];
-          });
-      }
-      for (const id of order)
-        if (!pinned.includes(id))
-          button("Pin " + name(id), () => state.pins.push(id));
-      if (order.length) content.append("Shortcut order", controls);
+      const headings = document.createElement("div");
+      headings.className = "tool-row column-labels";
+      headings.innerHTML =
+        "<span>Map tool</span><span>Button</span><span>Enabled</span>";
+      content.append(headings);
+    }
+    function control(id: string) {
+      return buttonPlacement(id, name, shown, (choice) => {
+        state.pins = placeButton(state.pins, shown, buttons, id, choice);
+        save();
+        render();
+        const target = content.isConnected
+          ? content
+          : buttons.get(id)?.placement;
+        target
+          ?.querySelector<HTMLSelectElement>(`select[data-tool="${id}"]`)
+          ?.focus({ preventScroll: true });
+      });
+    }
+    for (const [id, button] of buttons) {
+      if (id === "plugins") continue;
+      if (!shown.includes(id)) tools.append(toolLink(name(id), button));
+      button.placement.replaceChildren();
+      if (user) button.placement.append(name(id) + " button", control(id));
     }
     for (const p of catalog) {
+      if (p.workspace && !user?.admin) continue;
       const article = document.createElement("article");
-      const heading = document.createElement("h3");
-      const summary = document.createElement("p");
-      heading.textContent = p.name;
-      summary.textContent = [
-        p.audience === "account"
-          ? "Accounts only"
-          : access.guest(p)
-            ? "Guests and accounts"
-            : "Sign-in required",
-        ...p.platforms,
-        ...p.capabilities,
-      ].join(" · ");
-      const details = document.createElement("details");
-      details.innerHTML = "<summary>Dependencies</summary>";
-      for (const [label, values] of [
-        ["Extends", p.extends.map(name)],
-        [
-          "Required plugins",
-          p.required.map((r) => name(r.id) + " " + r.version),
-        ],
-        ["Optional plugins", p.optional.map(name)],
-        ["Required data", p.datasets],
-        ["Optional data", p.optionalData],
-        ["Permissions", p.permissions],
-      ] as const) {
-        const line = document.createElement("p");
-        line.textContent = label + " · " + (values.join(", ") || "None");
-        details.append(line);
+      const row = document.createElement("div");
+      row.className = "tool-row";
+      const button = buttons.get(p.id);
+      if (button) row.append(toolLink(p.name, button));
+      else {
+        const heading = document.createElement("h3");
+        heading.textContent = p.name;
+        row.append(heading);
       }
-      article.append(heading);
-      if (user?.admin) article.append(summary, details);
+      article.append(row);
+      content.append(article);
       const enabled = active.includes(p.id);
-      const button = document.createElement("button");
       try {
         const plan = enabled
           ? access.disable(p.id, active)
           : access.enable(p.id, active);
-        if (p.workspace || (!user && enabled)) article.append("Enabled");
-        else {
-          button.textContent = enabled ? "Disable" : "Enable";
-          button.ariaLabel = button.textContent + " " + p.name;
-          button.onclick = () => {
+        if (p.workspace) row.append("Always on");
+        else if (enabled && !button) row.append("Unavailable");
+        else if (user) {
+          if (button) row.append(control(p.id));
+          else {
+            const off = document.createElement("span");
+            off.textContent = "Off";
+            row.append(off);
+          }
+          const toggle = document.createElement("button");
+          toggle.className = "enable-tool";
+          toggle.role = "switch";
+          toggle.ariaChecked = String(enabled);
+          toggle.ariaLabel = p.name + " enabled";
+          toggle.onclick = () => {
             if (
+              (enabled || plan.length > 1) &&
               !confirm(
-                button.textContent + " " + plan.map(name).join(", ") + "?",
+                (enabled ? "Disable " : "Enable ") +
+                  plan.map(name).join(", ") +
+                  "?",
               )
             )
               return;
@@ -215,52 +225,41 @@ export function launch(workspace: ReturnType<typeof openWorkspace>) {
               : [...new Set([...state.enabled, ...plan])];
             save();
             render();
+            content
+              .querySelectorAll<HTMLButtonElement>('[role="switch"]')
+              .forEach((item) => {
+                if (item.ariaLabel === toggle.ariaLabel)
+                  item.focus({ preventScroll: true });
+              });
           };
-          article.append(button);
-        }
+          row.append(toggle);
+        } else row.append("Enabled");
       } catch (error) {
         if (error instanceof Restricted) {
-          button.textContent = "Sign in";
-          button.onclick = () => showAccount(error.message);
-          article.append(button);
+          const signIn = document.createElement("button");
+          signIn.textContent = "Sign in";
+          signIn.onclick = () => showAccount(error.message);
+          row.append(signIn);
         } else article.append((error as Error).message);
       }
-      if (user?.admin && !p.workspace) {
-        for (const key of ["available", "guest"] as const) {
-          const label = document.createElement("label");
-          const input = document.createElement("input");
-          input.type = "checkbox";
-          input.checked =
-            key === "available"
-              ? flags[p.id]?.available !== false
-              : access.guest(p);
-          input.disabled =
-            key === "guest" && (!!p.mandatoryGuest || p.audience === "account");
-          input.onchange = async () => {
-            input.disabled = true;
-            try {
-              const response = await fetch("/api/plugins", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ id: p.id, [key]: input.checked }),
-              });
-              if (!response.ok) throw Error();
-            } catch {
-              input.checked = !input.checked;
-              label.append(" Update failed. Try again.");
-            } finally {
-              input.disabled = false;
-            }
-          };
-          label.append(
-            input,
-            key === "available" ? " Available globally" : " Guest default",
-          );
-          article.append(label);
-        }
-      }
-      content.append(article);
+      if (user?.admin)
+        article.append(pluginSettings(p, flags, access.guest(p), name));
     }
+    if (user) {
+      const manager = document.createElement("article");
+      const row = document.createElement("div");
+      row.className = "tool-row";
+      const heading = document.createElement("h3");
+      heading.append(icon(Puzzle), "Plugins");
+      const status = document.createElement("span");
+      status.className = "always-on";
+      status.textContent = "Always on";
+      row.append(heading, control("plugins"), status);
+      manager.append(row);
+      content.append(manager);
+    }
+    if (apps.open && apps.isConnected)
+      apps.scrollIntoView({ block: "nearest" });
   }
   trigger.onclick = () => workspace.panel.open(panel, trigger, () => {});
   onAccountChange(async (account) => {
@@ -314,15 +313,12 @@ export function launch(workspace: ReturnType<typeof openWorkspace>) {
   }
   watch();
   function openSection() {
-    const section =
-      location.hash === "#apps"
-        ? apps
-        : location.hash === "#plugins"
-          ? plugins
-          : undefined;
-    if (!section) return;
-    section.open = true;
-    if (!panel.isConnected) trigger.click();
+    if (location.hash === "#plugins") {
+      if (!content.isConnected) plugins.trigger.click();
+    } else if (location.hash === "#apps") {
+      apps.open = true;
+      if (!panel.isConnected) trigger.click();
+    }
   }
   window.addEventListener("hashchange", openSection);
   openSection();

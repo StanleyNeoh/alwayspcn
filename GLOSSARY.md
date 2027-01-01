@@ -9,7 +9,7 @@ Singapore’s network of park connectors. A route that favors the PCN can also i
 _Avoid_: PCN-only network for routing
 
 **Workspace**:
-The map view, enabled **Plugins**, pinned shortcuts and **Layer** settings a person uses together.
+The map view, enabled **Plugins**, **Map Buttons** and **Layer** settings a person uses together.
 _Avoid_: Dashboard
 
 **Plugin**:
@@ -32,8 +32,23 @@ _Avoid_: Healthy plugin
 A **Plugin** active in a particular **Workspace**.
 _Avoid_: Installed plugin
 
+**Map Tool**:
+A feature someone can open and use on the map, such as **Plan route**, **Map layers** or **Rainfall**. A **Plugin** can supply a tool.
+_Avoid_: Widget, plugin when referring to the user-facing tool
+
+**Super Tool**:
+A **Map Tool** that manages other tools. **Plugins** is the built-in super tool. It can have its own **Map Button** and always remains available through **Menu** so someone can re-enable a tool.
+
+**Map Button**:
+A shortcut on the map that opens a **Map Tool**. On the web, **On map** adds a button and **Menu only** keeps the tool accessible through **Menu**. The **Enabled** switch in **Plugins** controls whether the tool is available in the **Workspace**.
+_Avoid_: Shortcut order
+
+**Tool Panel**:
+The controls and results that appear over the map when a **Map Tool** opens. On a phone the panel appears at the bottom. Closing the panel can leave a **Layer** visible.
+_Avoid_: Overlay when referring to controls
+
 **Layer**:
-A visual overlay whose visibility can be changed independently of whether its **Plugin** is enabled.
+A visual overlay, such as park connector lines or rainfall readings, whose visibility can be changed independently of whether its **Plugin** is enabled.
 _Avoid_: Plugin
 
 **Required Plugin Dependency**:

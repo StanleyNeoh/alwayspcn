@@ -144,6 +144,7 @@
       overscroll-behavior: contain;
       [role="option"] {
         display: flex;
+        overflow-wrap: anywhere;
         align-items: center;
         gap: 12px;
         min-height: 46px;

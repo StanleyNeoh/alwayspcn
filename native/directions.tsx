@@ -31,7 +31,7 @@ import {
 import Slider from "@react-native-community/slider";
 import * as Store from "expo-secure-store";
 import type { Point, Sketch } from "../web/mapping/contract";
-import type { Place } from "../web/mapping/landmarks";
+import { suggestionDetail, type Place } from "../web/mapping/landmarks";
 import { coverage } from "../web/routing/coverage";
 import type { Mode } from "../web/routing/graph";
 import {
@@ -91,7 +91,7 @@ function PlaceField({
     };
   }, [stop]);
   const results =
-    query && selected ? (map.search?.(query) ?? []).slice(0, 4) : [];
+    query && selected ? (map.search?.(query) ?? []).slice(0, 6) : [];
   function pick(place: Place) {
     Keyboard.dismiss();
     search(undefined);
@@ -126,7 +126,8 @@ function PlaceField({
           accessibilityLabel={label}
           value={query ?? stop?.label ?? (stop ? coordinates(stop.point) : "")}
           style={styles.input}
-          placeholder="Search or tap map"
+          placeholder="Place or postcode"
+          accessibilityHint="Search by place, address, postal code or coordinates, or tap the map."
           placeholderTextColor="#576d66"
           autoCorrect={false}
           returnKeyType="search"
@@ -152,18 +153,22 @@ function PlaceField({
       </View>
       {results.map((place) => (
         <Pressable
-          key={place.name + ":" + place.detail}
+          key={place.name + ":" + place.detail + ":" + place.center}
           accessibilityRole="button"
           onPress={() => pick(place)}
           style={styles.match}
         >
           <Text style={styles.name}>{place.name}</Text>
-          {!!place.detail && <Text style={styles.sub}>{place.detail}</Text>}
+          {!!place.detail && (
+            <Text style={styles.sub}>{suggestionDetail(place, results)}</Text>
+          )}
         </Pressable>
       ))}
       {query && selected && results.length === 0 ? (
         <Text style={styles.sub}>
-          No match. Try another place or tap the map.
+          {map.search?.loading
+            ? "Loading places…"
+            : "No match. Try another place or tap the map."}
         </Text>
       ) : null}
     </>

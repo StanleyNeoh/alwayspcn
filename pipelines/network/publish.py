@@ -124,7 +124,7 @@ def check_counts(counts, old):
 def update_osm(root, key, old, today, force):
     planning = key == "routing"
     origin = sources.OSM["origin"] if planning else sources.MAP_ORIGIN
-    processor = streets.ROUTING_PROCESSOR if planning else "streets-fr-v1"
+    processor = streets.ROUTING_PROCESSOR if planning else streets.STREET_PROCESSOR
     # Compare timestamps and counts only within a single provider's coverage.
     if old.get("origin") != origin:
         old = {}
@@ -183,12 +183,17 @@ def update_osm(root, key, old, today, force):
     places = {}
     index, counts = layers.database(streets.streets(path, members, places))
     check_counts(counts, old)
-    if sum(counts.values()) < 60000 or len(places) < 1000:
+    if sum(counts.values()) < 60000:
         raise ValueError("Insufficient street coverage")
+    postcodes = {row[4] for row in places.values() if row[4]}
+    if len(postcodes) < 60000 or len(places) > 200000:
+        raise ValueError("Unexpected Singapore address coverage")
     return dict(
         info,
         file=archive(root, index, "sqlite"),
         counts=counts,
+        placeCount=len(places),
+        postcodeCount=len(postcodes),
         places=archive(
             root, layers.json_text(sorted(places.values())).encode(), "json"
         ),
@@ -299,7 +304,12 @@ def refresh(root, *, guide=None, force=False, remove_guide=False):
         old = records.get(key, {})
         try:
             result = update(root, key, old, client, today, guide, force)
-            state = "unchanged" if result["file"] == old.get("file") else "published"
+            state = (
+                "unchanged"
+                if result["file"] == old.get("file")
+                and result.get("places") == old.get("places")
+                else "published"
+            )
             records[key] = result
             report["states"][key] = state
         except Exception as exc:  # noqa: BLE001 - A failed source must not block the others.

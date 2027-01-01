@@ -336,6 +336,12 @@ def test_distributed_snapshot_integrity_and_source_isolation(tmp_path):
         if key == "osm":
             assert record["origin"] == sources.MAP_ORIGIN
             assert "graph" not in record
+            assert record["processor"] == streets.STREET_PROCESSOR
+            places = json.loads(gzip.decompress((root / record["places"]).read_bytes()))
+            assert len(places) == record["placeCount"] <= 200_000
+            codes = {row[4] for row in places if row[4]}
+            assert len(codes) == record["postcodeCount"] >= 60_000
+            assert all(len(code) == 6 and code.isdigit() for code in codes)
         with closing(sqlite3.connect(":memory:")) as db:
             db.deserialize(gzip.decompress((root / record["file"]).read_bytes()))
             assert (
@@ -442,6 +448,42 @@ def test_country_overlay_clips_crossings_and_ignores_foreign_names(tmp_path):
     path.write_text(xml.replace('v="SG"', 'v="XX"'))
     with pytest.raises(ValueError, match="Missing"):
         streets.singapore_boundary(path)
+
+
+def test_singapore_address_points_buildings_and_multipolygon_places(tmp_path):
+    path = tmp_path / "places.osm"
+    path.write_text("""<osm version="0.6">
+    <node id="1" lon="103.6" lat="1.2"/><node id="2" lon="104.1" lat="1.2"/>
+    <node id="3" lon="104.1" lat="1.45"/><node id="4" lon="103.6" lat="1.45"/>
+    <node id="5" lon="103.8" lat="1.3"/><node id="6" lon="103.81" lat="1.3"/>
+    <node id="7" lon="103.81" lat="1.31"/><node id="8" lon="103.8" lat="1.31"/>
+    <node id="9" lon="103.85" lat="1.47"><tag k="addr:postcode" v="999123"/></node>
+    <node id="10" lon="103.818" lat="1.31"><tag k="name" v="Example"/>
+      <tag k="railway" v="station"/><tag k="ref" v="NS7;EW9"/></node>
+    <node id="11" lon="103.819" lat="1.31"><tag k="addr:postcode" v="12345"/></node>
+    <node id="12" lon="103.82" lat="1.31"><tag k="name" v="Coffee"/>
+      <tag k="amenity" v="cafe;restaurant"/><tag k="addr:postcode" v="112233"/>
+      <tag k="addr:housename" v="Example Plaza"/></node>
+    <node id="13" lon="103.83" lat="1.31"><tag k="name" v="Coffee"/>
+      <tag k="amenity" v="cafe"/><tag k="addr:postcode" v="112234"/></node>
+    <way id="8"><nd ref="1"/><nd ref="2"/><nd ref="3"/><nd ref="4"/><nd ref="1"/></way>
+    <way id="9"><nd ref="5"/><nd ref="6"/><nd ref="7"/><nd ref="8"/><nd ref="5"/>
+      <tag k="building" v="apartments"/><tag k="addr:housenumber" v="12A"/>
+      <tag k="addr:street" v="Example Road"/><tag k="addr:postcode" v="012345"/></way>
+    <relation id="20"><member type="way" ref="9" role="outer"/>
+      <tag k="type" v="multipolygon"/><tag k="name" v="Example Plaza"/>
+      <tag k="shop" v="mall"/><tag k="short_name" v="EXP"/></relation>
+    <relation id="536780"><member type="way" ref="8" role="outer"/>
+    <tag k="ISO3166-1" v="SG"/></relation></osm>""")
+    rows = {}
+    assert not list(streets.streets(path, set(), rows))
+    assert sorted(rows.values()) == [
+        ["12A Example Road", "Address", 103.805, 1.305, "012345", "", ""],
+        ["Coffee", "Cafe", 103.82, 1.31, "112233", "Example Plaza", ""],
+        ["Coffee", "Cafe", 103.83, 1.31, "112234", "", ""],
+        ["Example", "Station", 103.818, 1.31, "", "", "NS7;EW9"],
+        ["Example Plaza", "Mall", 103.805, 1.305, "", "", "EXP"],
+    ]
 
 
 def test_two_osm_origins_have_separate_validation(monkeypatch):

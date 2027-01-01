@@ -162,9 +162,13 @@ class GuestMap(unittest.TestCase):
         return self.page.get_by_role("dialog", name="Menu")
 
     def plugins(self):
-        menu = self.menu()
-        if not menu.get_by_role("article").first.is_visible():
-            menu.get_by_text("Plugins", exact=True).click()
+        self.menu().get_by_role("button", name="Plugins", exact=True).click()
+
+    def enabled(self, name):
+        return self.page.get_by_role("switch", name=name + " enabled", exact=True)
+
+    def placement(self, name):
+        return self.page.get_by_role("combobox", name=name + " button", exact=True)
 
     def style(self, name):
         self.menu().get_by_label("Map style").select_option(name)
@@ -241,6 +245,21 @@ class GuestMap(unittest.TestCase):
         expect(account).to_contain_text("new-account")
         self.assertEqual([], self.unexpected)
 
+    def test_wrong_sign_in_origin_preserves_guest_access(self):
+        self.sign_in_fixture(None)
+        self.session["authOrigin"] = "https://other.example.org"
+        self.page.goto(self.url)
+        self.menu()
+        self.button("Account").click()
+        account = self.page.get_by_role("dialog", name="Account")
+        expect(account).to_contain_text("APCN_URL")
+        expect(self.button("Sign in with Google")).to_be_hidden()
+        self.button("Cancel").click()
+        self.session["authOrigin"] = self.url.rstrip("/")
+        self.button("Account").click()
+        expect(self.button("Sign in with Google")).to_be_visible()
+        self.assertEqual([], self.unexpected)
+
     def test_logout_shared_device(self):
         self.sign_in_fixture("first-person")
 
@@ -270,9 +289,10 @@ class GuestMap(unittest.TestCase):
         page = self.page
         page.goto(self.url)
         self.plugins()
-        self.button("Move Routing up").click()
-        page.get_by_label("Map style").select_option("dark")
+        self.placement("Map layers").select_option(label="Menu only")
+        self.placement("Map layers").select_option(label="On map")
         self.button("Close panel").click()
+        self.style("dark")
         self.button("Map layers").click()
         page.get_by_text("Appearance", exact=True).click()
         page.get_by_label("Opacity").fill("55")
@@ -289,12 +309,87 @@ class GuestMap(unittest.TestCase):
         expect(self.menu().get_by_label("Map style")).to_have_value("dark")
         self.button("Close panel").click()
         expect(
-            page.get_by_role("navigation", name="Shortcuts").get_by_role("button").first
+            page.get_by_role("navigation", name="Map buttons")
+            .get_by_role("button")
+            .first
         ).to_have_accessible_name("Plan route")
         self.button("Map layers").click()
         expect(page.get_by_label("Show paths")).not_to_be_checked()
         page.get_by_text("Appearance", exact=True).click()
         expect(page.get_by_label("Opacity")).to_have_value("55")
+        self.assertEqual([], self.unexpected)
+
+    def test_tool_buttons_share_settings_with_their_own_panels(self):
+        self.sign_in_fixture()
+        page = self.page
+        page.set_viewport_size({"width": 320, "height": 568})
+        page.goto(self.url)
+        self.plugins()
+        menu = page.get_by_role("dialog", name="Plugins")
+        expect(menu).not_to_contain_text("Shortcut order")
+        expect(self.enabled("Rainfall")).not_to_be_checked()
+        self.enabled("Rainfall").click()
+        self.placement("Rainfall").select_option(label="Replace Map layers")
+        expect(self.placement("Map layers")).to_have_value("menu")
+        expect(self.placement("Plan route")).to_have_value("map")
+        expect(self.placement("Rainfall")).to_have_value("map")
+        self.assertTrue(menu.evaluate("el => el.scrollWidth <= el.clientWidth"))
+        self.button("Close panel").click()
+        expect(self.button("Map layers")).to_have_count(0)
+        expect(self.button("Rainfall")).to_be_in_viewport()
+        self.button("Rainfall").click()
+        self.placement("Rainfall").select_option(label="Menu only")
+        expect(page.get_by_label("Show Rainfall")).not_to_be_checked()
+        self.button("Close panel").click()
+        self.plugins()
+        expect(self.placement("Rainfall")).to_have_value("menu")
+        self.button("Open Map layers").click()
+        page.get_by_text("Appearance", exact=True).click()
+        self.placement("Map layers").select_option(label="On map")
+        self.button("Close panel").click()
+        self.button("Plan route").click()
+        self.button("Route settings").click()
+        with page.expect_response("**/api/workspace"):
+            self.placement("Plan route").select_option(label="Menu only")
+        self.button("Done").click()
+        expect(page.get_by_role("combobox", name="From")).to_be_visible()
+        self.button("Close panel").click()
+        page.reload()
+        self.plugins()
+        expect(self.placement("Plan route")).to_have_value("menu")
+        expect(self.placement("Map layers")).to_have_value("map")
+        self.button("Close panel").click()
+        self.menu().get_by_role("button", name="Open Plan route").click()
+        expect(page.get_by_role("combobox", name="From")).to_be_visible()
+        self.assertEqual([], self.unexpected)
+
+    def test_plugins_can_live_on_the_map_and_always_remain_accessible(self):
+        self.sign_in_fixture()
+        self.page.goto(self.url)
+        self.plugins()
+        expect(self.enabled("Plugins")).to_have_count(0)
+        expect(self.page.get_by_text("Always on", exact=True)).to_be_visible()
+        self.placement("Plugins").select_option(label="Replace Plan route")
+        self.button("Close panel").click()
+        self.button("Plugins").click()
+        expect(self.placement("Plan route")).to_have_value("menu")
+        self.placement("Plugins").select_option(label="Menu only")
+        self.button("Close panel").click()
+        expect(self.button("Plugins")).to_have_count(0)
+        expect(self.button("Menu")).to_be_focused()
+        self.plugins()
+        expect(self.placement("Plugins")).to_have_value("menu")
+        self.page.on("dialog", lambda dialog: dialog.accept())
+        self.enabled("Map layers").click()
+        self.enabled("Plan route").click()
+        self.button("Close panel").click()
+        expect(self.page.locator(".shortcuts button")).to_have_count(0)
+        self.plugins()
+        expect(self.enabled("Plan route")).not_to_be_checked()
+        self.enabled("Plan route").click()
+        self.placement("Plan route").select_option(label="On map")
+        self.button("Close panel").click()
+        expect(self.button("Plan route")).to_be_visible()
         self.assertEqual([], self.unexpected)
 
     def test_credits(self):
@@ -491,8 +586,8 @@ class GuestMap(unittest.TestCase):
             return page.get_by_role("button", name=name, exact=True)
 
         self.plugins()
-        button("Enable Weather").click(timeout=2500)
-        button("Rainfall").click(timeout=2000)
+        self.enabled("Rainfall").click()
+        button("Open Rainfall").click(timeout=2000)
         self.assertFalse(requests)
         show = page.get_by_label("Show Rainfall")
         show.check()
@@ -512,10 +607,10 @@ class GuestMap(unittest.TestCase):
         expect(page.get_by_role("link", name="NEA/MSS Rainfall")).to_be_visible()
         button("Close panel").click()
         self.plugins()
-        button("Disable Weather").click()
+        self.enabled("Rainfall").click()
         expect(button("Hill · 0 mm")).to_have_count(0)
         expect(page.get_by_role("link", name="NEA/MSS Rainfall")).to_have_count(0)
-        expect(button("Rainfall")).to_have_count(0)
+        expect(button("Open Rainfall")).to_have_count(0)
         self.button("Close panel").click()
         expect(button("Plan route")).to_be_visible()
         self.assertEqual([], self.unexpected)
@@ -583,18 +678,20 @@ class GuestMap(unittest.TestCase):
             ),
         )
         self.page.goto(self.url + "#plugins")
-        settings = self.page.get_by_role("article").filter(has_text="Routing")
+        settings = self.page.get_by_role("article").filter(
+            has=self.button("Open Plan route")
+        )
+        settings.get_by_text("Plugin settings").click()
         expect(settings.get_by_label("Guest default")).to_be_disabled()
         expect(settings.get_by_label("Available globally")).to_be_enabled()
         self.page.once("dialog", lambda d: d.dismiss())
-        self.page.get_by_role("button", name="Disable Park connectors").click()
+        self.enabled("Map layers").click()
         layer = self.page.get_by_role("button", name="Map layers", exact=True)
         expect(layer).to_be_visible()
         self.page.once("dialog", lambda d: d.accept())
-        self.page.get_by_role("button", name="Disable Park connectors").click()
+        self.enabled("Map layers").click()
         expect(layer).to_have_count(0)
-        self.page.once("dialog", lambda d: d.accept())
-        self.page.get_by_role("button", name="Enable Park connectors").click()
+        self.enabled("Map layers").click()
         expect(layer).to_be_visible()
         self.assertEqual([], self.unexpected)
 
@@ -606,7 +703,7 @@ class GuestMap(unittest.TestCase):
         self.page.evaluate("feed.onmessage({data:'{}'})")
         style = self.menu().get_by_label("Map style")
         style.select_option("dark")
-        layer = self.page.get_by_role("button", name="Map layers")
+        layer = self.button("Map layers")
         layer.click(timeout=3000)
         self.page.evaluate(
             """feed.onmessage({data:'{"pcn-overlay":{"available":false}}'})"""
@@ -617,8 +714,9 @@ class GuestMap(unittest.TestCase):
         expect(self.page.get_by_role("dialog")).to_contain_text("suspended")
         self.page.evaluate("feed.onmessage({data:'{}'})")
         expect(layer).to_be_visible()
-        expect(style).to_have_value("dark")
         self.page.get_by_role("button", name="Close panel").click()
+        expect(self.menu().get_by_label("Map style")).to_have_value("dark")
+        self.button("Close panel").click()
         plan = self.page.get_by_role("button", name="Plan route")
         plan.click()
         expect(self.page.get_by_label("Travel mode")).to_be_visible()
@@ -821,9 +919,16 @@ class GuestMap(unittest.TestCase):
         self.page.get_by_role("button", name="Search places").click()
         self.page.get_by_text("More search options").click()
         query = self.page.get_by_role("searchbox")
-        query.fill("1.32,103.81")
         search = self.page.get_by_role("button", name="Search Photon")
-        expect(search).to_be_disabled()
+        for text in [
+            "1.32,103.81",
+            "S(018 956)",
+            "Singapore 018956",
+            "Blk 123 AMK Ave 6",
+            "10 Bayfront Ave #01-21",
+        ]:
+            query.fill(text)
+            expect(search).to_be_disabled()
         query.fill("Example")
         features = []
         self.page.route(

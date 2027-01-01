@@ -28,7 +28,7 @@ export const catalog: Manifest[] = [
   {
     ...stock,
     id: "pcn-overlay",
-    name: "Park connectors",
+    name: "Map layers",
     extends: ["mapping"],
     required: [{ id: "mapping", version: "0.1.0" }],
     permissions: ["dataset"],
@@ -38,7 +38,7 @@ export const catalog: Manifest[] = [
   {
     ...stock,
     id: "routing",
-    name: "Routing",
+    name: "Plan route",
     mandatoryGuest: true,
     extends: ["mapping"],
     required: [{ id: "mapping", version: "0.1.0" }],
@@ -49,7 +49,7 @@ export const catalog: Manifest[] = [
   {
     ...stock,
     id: "weather",
-    name: "Weather",
+    name: "Rainfall",
     audience: "account",
     guest: false,
     extends: ["mapping"],

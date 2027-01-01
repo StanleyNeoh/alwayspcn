@@ -1,5 +1,7 @@
+import { CloudRain, MapPin } from "lucide";
+import { icon } from "../icons";
 import { Marker, type Map } from "maplibre-gl";
-import type { Preferences } from "../shell";
+import type { Preferences, ToolButton } from "../shell";
 import type { Panel } from "../panel";
 import type { PointLayer } from "./contract";
 
@@ -8,12 +10,15 @@ export function mountPoints(
   map: Map,
   panel: Panel,
   plugin: PointLayer,
-  trigger: HTMLButtonElement,
+  { trigger, placement }: ToolButton,
   settings: Preferences,
 ) {
   trigger.className = "line-trigger off";
   trigger.style.setProperty("--line", plugin.color);
-  trigger.textContent = plugin.name;
+  trigger.ariaLabel = trigger.title = plugin.name;
+  const label = document.createElement("span");
+  label.textContent = plugin.name;
+  trigger.append(icon(plugin.buttonIcon === "cloud-rain" ? CloudRain : MapPin), label);
   const content = document.createElement("section");
   content.className = "places";
   content.ariaLabel = plugin.name;
@@ -21,6 +26,7 @@ export function mountPoints(
     <p></p><p aria-live="polite"></p><h3></h3>`;
   content.querySelector("h2")!.textContent = plugin.name;
   content.querySelector("label")!.prepend("Show " + plugin.name);
+  content.querySelector(".line-controls")!.append(placement);
   content.querySelector("p")!.textContent = plugin.hint;
   const show = content.querySelector("input")!;
   const status = content.querySelector("[aria-live]")!;

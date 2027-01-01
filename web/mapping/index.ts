@@ -1,5 +1,4 @@
-import { placeSearch } from "./search";
-import type { Place } from "./landmarks";
+import { searchCatalogues } from "./catalogues";
 import { mountPoints } from "./points";
 import type { MapContribution } from "./contract";
 import { mountTool } from "./tool";
@@ -161,27 +160,23 @@ export const mapping: WorkspacePlugin<MapContribution> = {
         button.disabled = false;
       }
     };
-    const catalogs = new globalThis.Map<string, Place[]>();
-    let lookup = placeSearch();
-    const search = (text: string) => lookup(text);
+    const { search, update } = searchCatalogues(() =>
+      map.getCenter().toArray(),
+    );
     const register = mountPlaces(toolbar, map, panel, search);
-    const cleanup = subscribe((plugin, trigger, settings) =>
+    const cleanup = subscribe((plugin, button, settings) =>
       "open" in plugin
-        ? mountTool(trigger, map, panel, plugin, register, search)
+        ? mountTool(button, map, panel, plugin, register, search)
         : "snapshot" in plugin
-          ? mountPoints(surface, map, panel, plugin, trigger, settings)
+          ? mountPoints(surface, map, panel, plugin, button, settings)
           : mountLines(
               surface,
               map,
               panel,
               plugin,
-              trigger,
+              button,
               settings,
-              (places) => {
-                if (places) catalogs.set(plugin.id, places);
-                else catalogs.delete(plugin.id);
-                lookup = placeSearch([...catalogs.values()].flat());
-              },
+              (places) => update(plugin.id, places),
             ),
     );
     return () => {

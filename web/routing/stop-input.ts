@@ -10,10 +10,30 @@ import {
   Route,
 } from "lucide";
 import { icon } from "../icons";
-import type { Place } from "../mapping/landmarks";
+import { suggestionDetail, type Place } from "../mapping/landmarks";
 import type { Point, Sketch } from "../mapping/contract";
 import { coordinatesPlace } from "../mapping/search";
 import { coordinates } from "./stops";
+
+function suggestionIcon(place: Place) {
+  if (place.source === "Coordinates") return MapPinned;
+  switch (place.detail) {
+    case "Station":
+      return TrainFront;
+    case "District":
+    case "Address":
+    case "Building":
+      return Building2;
+    case "Road":
+      return Route;
+    case "Park":
+    case "Park connector":
+    case undefined:
+      return Trees;
+    default:
+      return MapPin;
+  }
+}
 
 export function stopInput(
   label: string,
@@ -42,7 +62,9 @@ export function stopInput(
   };
   const input = document.createElement("input");
   input.type = "search";
-  input.placeholder = "Search or tap map";
+  input.placeholder = "Place or postcode";
+  input.ariaDescription =
+    "Search by place, address, postal code or coordinates, or tap the map.";
   input.enterKeyHint = "search";
   input.autocomplete = "off";
   input.setAttribute("role", "combobox");
@@ -63,7 +85,9 @@ export function stopInput(
   message.ariaLive = "polite";
   let results: Place[] = [];
   let selected = -1;
+  let editing = false;
   function close() {
+    editing = false;
     input.removeAttribute("aria-activedescendant");
     input.ariaExpanded = "false";
     input.value = committed;
@@ -88,8 +112,9 @@ export function stopInput(
     select(place.center, place.name, true);
   }
   function show() {
+    editing = true;
     const raw = input.value.trim();
-    results = (map.search?.(raw) ?? []).slice(0, 4);
+    results = (map.search?.(raw) ?? []).slice(0, 6);
     list.replaceChildren();
     selected = -1;
     input.removeAttribute("aria-activedescendant");
@@ -98,24 +123,12 @@ export function stopInput(
       item.role = "option";
       item.id = list.id + "-" + i;
       item.ariaSelected = "false";
-      item.append(
-        icon(
-          place.detail === "Station"
-            ? TrainFront
-            : place.detail === "District"
-              ? Building2
-              : place.detail === "Road"
-                ? Route
-                : place.source === "Coordinates"
-                  ? MapPinned
-                  : Trees,
-          17,
-        ),
-      );
+      item.append(icon(suggestionIcon(place), 17));
       const copy = document.createElement("span");
       const sub = document.createElement("small");
       sub.textContent =
-        place.detail ?? (place.name.endsWith(" Park") ? "Park" : "Landmark");
+        suggestionDetail(place, results) ||
+        (place.name.endsWith(" Park") ? "Park" : "Landmark");
       copy.append(place.name);
       if (sub.textContent) copy.append(sub);
       item.append(copy);
@@ -127,7 +140,9 @@ export function stopInput(
     input.ariaExpanded = String(!list.hidden);
     message.textContent = results.length
       ? ""
-      : "No match. Try another place or tap the map.";
+      : map.search?.loading
+        ? "Loading places…"
+        : "No match. Try another place or tap the map.";
   }
   input.onfocus = () => {
     choose();
@@ -204,5 +219,10 @@ export function stopInput(
     row.append(here);
   }
   row.append(list, message);
-  return row;
+  return {
+    row,
+    refresh: () => {
+      if (editing) show();
+    },
+  };
 }

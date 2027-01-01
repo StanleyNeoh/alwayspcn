@@ -506,30 +506,6 @@
     > details[open] > summary::after {
       content: "−";
     }
-    .library {
-      padding: 12px 0;
-    }
-    .library .overflow button {
-      position: static;
-      min-height: 44px;
-      padding: 8px 12px;
-      box-shadow: none;
-      background: var(--active);
-    }
-    .library article {
-      font-size: 13px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-    }
-    .library article:has(details) {
-      display: block;
-    }
-    .library h3 {
-      font-size: 14px;
-      margin: 0;
-    }
   }
   .layer-panel {
     .line-groups p,
@@ -651,9 +627,11 @@
       .panel-bar button {
         display: grid;
       }
-      .panel-bar + .places:not(.directions),
-      .settings-menu {
+      .panel-bar + .places:not(.directions) {
         clear: both;
+      }
+      .settings-menu h2 {
+        margin-right: 130px;
       }
       .panel-bar + .places:not(.directions) input[type="search"] {
         width: 100%;

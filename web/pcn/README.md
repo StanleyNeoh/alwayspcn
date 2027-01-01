@@ -40,7 +40,7 @@ The plugin reads [published Singapore indexes](../../docs/network-operations.md)
 | GET request | Response |
 | --- | --- |
 | `/api/pcn?bbox=103.867,1.321,103.868,1.322` | GeoJSON FeatureCollection with `pcn.v1` metadata, available sources, missing inputs and per-source freshness. Bounds are west, south, east, north. |
-| `/api/pcn?catalog=places` | Compressed JSON rows with name, kind, longitude and latitude for local search. |
+| `/api/pcn?catalog=places` | Compressed JSON rows of name, kind, longitude, latitude, postal code, address and semicolon-separated aliases. Postal codes are strings to keep leading zeroes. Missing text fields are empty strings. Older releases have just the first four fields. |
 | `/api/pcn?download=roads` | Gzipped SQLite index of the current OSM display data. |
 
 For a viewport request, `groups` is a URL-encoded JSON array of group IDs. Omitting it requests all groups. An empty array returns metadata without geometries so local search can still work with paths hidden. `compress=gzip` requests a compressed response. Broad views suppress detailed streets and park tracks. Invalid bounds and group filters return 400.

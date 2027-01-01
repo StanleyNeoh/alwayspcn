@@ -10,7 +10,7 @@ export const pcn: DatasetPlugin<LinePlugin, unknown> = {
   contribute(read) {
     return {
       id: "pcn",
-      name: "Park connectors",
+      name: "Map layers",
       initialGroups,
       color: "#00966c",
       async load([w, s, e, n], signal, visible) {

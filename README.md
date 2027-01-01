@@ -18,7 +18,7 @@ bun run dev
 
 Open [http://127.0.0.1:3000/](http://127.0.0.1:3000/). Bun listens on loopback by default. Set `APCN_HOST` to change the listen address and `PORT` to change the port. Restart Bun after code or configuration changes. The app serves the map, assets, workers and `/api/*` at the root of a single origin.
 
-The [starter data](data/README.md) includes NParks, LTA, URA and OpenStreetMap layers, 5,799 searchable places and a walking and cycling graph. Guest planning works without a database or account. The starter street map and place index expire on **22 January 2027 UTC** and the routing graph on **25 January 2027 UTC**. Refresh before those dates or on first use after them. The server picks up the next validated release while running.
+The [starter data](data/README.md) includes NParks, LTA, URA and OpenStreetMap layers, 116,451 searchable places and addresses covering 70,359 postal codes, and a walking and cycling graph. Guest planning works without a database or account. The starter street map and place index expire on **22 January 2027 UTC** and the routing graph on **25 January 2027 UTC**. Refresh before those dates or on first use after them. The server picks up the next validated release while running.
 
 ```sh
 # From web/ with uv installed
@@ -29,9 +29,9 @@ Each refresh runs once. For daily updates, configure a [Coolify scheduled task](
 
 ## Plan a trip
 
-- Search locally for a landmark, station or road, enter `latitude, longitude` or tap the map. Choose cycling or walking. Routes calculate on the device by default.
+- Search locally by place, address, postal code or station code, enter `latitude, longitude` or tap the map. Choose cycling or walking. Routes calculate on the device by default.
 - Open **Route settings** for one multiplier per road or path type. A 1 km segment at 2.50× costs as much as 2.5 km at 1.00× when ranking routes. Displayed distance and time use the actual path.
-- Use **Layers** to inspect the sources. Displaying a line cannot make it routable. Access, closures and diversions can change. Check local signs. Use the planner to compare routes before setting off. It has no turn-by-turn guidance.
+- Use **Map layers** to inspect the sources. Displaying a line cannot make it routable. Access, closures and diversions can change. Check local signs. Use the planner to compare routes before setting off. It has no turn-by-turn guidance.
 
 ## Development
 

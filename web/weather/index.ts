@@ -13,6 +13,7 @@ export const weather: DatasetPlugin<PointLayer, unknown> = {
   contribute: (read) => ({
     id: "weather",
     name: "Rainfall",
+    buttonIcon: "cloud-rain",
     color: blue,
     hint: "Show a five-minute snapshot from NEA/MSS. Blue numbers show mm, grey shows zero and ? means no reading. Select a station for details. No automatic updates.",
     async snapshot(signal) {

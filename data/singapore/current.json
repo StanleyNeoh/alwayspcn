@@ -97,8 +97,10 @@
       "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
       "modified": "2026-12-23T00:34:30Z",
       "origin": "https://download.openstreetmap.fr/extracts/asia/singapore.osm.pbf",
-      "places": "5c01bf862cab12f4f66991552b8736dbb85eba108acd48a708f5130d25047cff.json.gz",
-      "processor": "streets-fr-v1",
+      "placeCount": 116451,
+      "places": "d982c458bef3b2f478c5a99f41d7c3bb4c1e9f09c433ebf54bf42852403241b3.json.gz",
+      "postcodeCount": 70359,
+      "processor": "streets-fr-v2",
       "sha256": "2632fdee42f483fc4dab92d4e3cf85e659bae572ce93595f255bc358db987971",
       "sourceUrl": "https://www.openstreetmap.org/copyright",
       "transfer": "cdf977be85c537c1a62aba7acfe22eaf",
@@ -166,5 +168,5 @@
       "warnDays": 30
     }
   },
-  "version": "f9924ae216d8b6a5d4c6a4b7ef6de087abda394146cf686475d76cb2a2c2e182"
+  "version": "43793d0bf5543b164f60b841539e102be7c319a92db59122d55c676648913826"
 }

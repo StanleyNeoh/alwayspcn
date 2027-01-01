@@ -7,9 +7,9 @@ import type {
 } from "maplibre-gl";
 import { icon } from "../icons";
 import type { Panel } from "../panel";
-import type { Preferences } from "../shell";
+import type { Preferences, ToolButton } from "../shell";
 import type { Key, LinePlugin, Publication } from "./contract";
-import type { Place } from "./landmarks";
+import type { Catalogue } from "./catalogues";
 import { layerMenu, link, mapLegend, sources } from "./layer-menu";
 import { mapLink } from "./view";
 
@@ -18,9 +18,9 @@ export function mountLines(
   map: MapLibreMap,
   panel: Panel,
   plugin: LinePlugin,
-  trigger: HTMLButtonElement,
+  { trigger, placement }: ToolButton,
   preferences: Preferences,
-  catalogue: (places?: Place[]) => void,
+  catalogue: (places?: Catalogue) => void,
 ) {
   const id = "overlay-" + plugin.id;
   const ids = [id, id + "-dashed"];
@@ -45,7 +45,7 @@ export function mountLines(
   const advanced = document.createElement("details");
   advanced.className = "layer-settings";
   advanced.innerHTML = "<summary>Appearance</summary>";
-  advanced.append(...Array.from(controls.children).slice(2));
+  advanced.append(...Array.from(controls.children).slice(2), placement);
   controls.append(advanced);
   const groups = controls.querySelector<HTMLElement>(".line-groups")!;
   const [visible, opacity] = controls.querySelectorAll("input");
@@ -56,11 +56,11 @@ export function mountLines(
   function label(text: string) {
     trigger.ariaLabel = trigger.title = text;
     const span = document.createElement("span");
-    span.textContent = "Layers";
+    span.textContent = plugin.name;
     trigger.replaceChildren(icon(Layers3, 20), span);
   }
-  label("Map layers");
-  heading.textContent = "Map layers";
+  label(plugin.name);
+  heading.textContent = plugin.name;
   const choices = new Map<string, boolean>();
   let options: Key[] = [];
   let menuStamp = "",
@@ -138,7 +138,7 @@ export function mountLines(
   }
   function reset() {
     selected = undefined;
-    heading.textContent = "Map layers";
+    heading.textContent = plugin.name;
     details.textContent = "";
     refs.replaceChildren();
     controls.hidden = false;
@@ -214,7 +214,7 @@ export function mountLines(
     if (catalogVersion === version) return;
     catalogVersion = version;
     lookup?.abort();
-    catalogue();
+    catalogue(pub?.places ? "loading" : undefined);
     if (!pub?.places) return;
     const c = (lookup = new AbortController());
     pub
@@ -223,7 +223,10 @@ export function mountLines(
         if (!c.signal.aborted) catalogue(items);
       })
       .catch(() => {
-        if (!c.signal.aborted) catalogVersion = "";
+        if (!c.signal.aborted) {
+          catalogVersion = "";
+          catalogue();
+        }
       });
   }
   function render(pub: Publication | null, reason = "Outside coverage") {
@@ -239,7 +242,7 @@ export function mountLines(
     )
       reset();
     label(
-      "Map layers" +
+      plugin.name +
         (pub?.freshness === "fresh" || !visible.checked ? "" : " · " + state),
     );
     trigger.classList.toggle(

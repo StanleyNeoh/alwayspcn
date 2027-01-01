@@ -75,6 +75,9 @@ export interface Sketch {
   draw(points: (Point | undefined)[], strokes?: SketchStroke[]): void;
   fit(points: Point[]): void;
 }
+export interface ToolSketch extends Sketch {
+  buttonPlacement: HTMLElement;
+}
 export interface MapTool {
   id: string;
   name: string;
@@ -82,7 +85,7 @@ export interface MapTool {
   placeAction?(at: Point): string | undefined;
   open(
     content: HTMLElement,
-    sketch: Sketch,
+    sketch: ToolSketch,
     at?: Point,
     name?: string,
   ): () => void;
@@ -93,6 +96,7 @@ export type MapContribution = MapTool | LinePlugin | PointLayer;
 export interface PointLayer {
   id: string;
   name: string;
+  buttonIcon?: "map-pin" | "cloud-rain";
   color: string;
   hint: string;
   snapshot(signal: AbortSignal): Promise<{

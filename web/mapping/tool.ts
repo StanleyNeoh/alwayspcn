@@ -4,11 +4,12 @@ import type { LocalSearch } from "./search";
 import type { mountPlaces } from "./places";
 import { LngLatBounds, Marker, type Map } from "maplibre-gl";
 import type { Panel } from "../panel";
+import type { ToolButton } from "../shell";
 import type { MapTool, Point, SketchStroke } from "./contract";
 import { sketchShape } from "./sketch";
 
 export function mountTool(
-  trigger: HTMLButtonElement,
+  { trigger, placement }: ToolButton,
   map: Map,
   panel: Panel,
   tool: MapTool,
@@ -90,6 +91,7 @@ export function mountTool(
     const dispose = tool.open(
       content,
       {
+        buttonPlacement: placement,
         select(listener) {
           select = listener;
         },

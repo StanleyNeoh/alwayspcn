@@ -12,7 +12,7 @@ import {
   type IconNode,
 } from "lucide";
 import { icon } from "../icons";
-import type { Sketch, Point } from "../mapping/contract";
+import type { ToolSketch, Point } from "../mapping/contract";
 import type { BrowserServices } from "../shell";
 import { consent, dismiss, execute, interrupted, optIn } from "./execution";
 import type { Read } from "./load";
@@ -34,7 +34,7 @@ function control(name: string, shape: IconNode, run: () => void, text = false) {
 
 export function directions(
   root: HTMLElement,
-  map: Sketch,
+  map: ToolSketch,
   read: Read,
   destination?: Point,
   services: BrowserServices = {},
@@ -99,7 +99,7 @@ export function directions(
   modes.append(cycling, walking, adjust);
   const apply = control("Done", Check, () => adjust.click(), true);
   apply.className = "done";
-  settings.append(apply);
+  settings.append(map.buttonPlacement, apply);
   const swap = control("Swap", ArrowDownUp, () => {
     points.reverse();
     render(points.findIndex((p) => !p));
@@ -147,12 +147,17 @@ export function directions(
     render(next, keyboard && next !== -1);
     if (name && next !== -1) map.fit(points.filter((p): p is Point => !!p));
   }
+  const fields: ReturnType<typeof stopInput>[] = [];
+  const stopWatching = map.search?.onChange?.(() =>
+    fields.forEach((field) => field.refresh()),
+  );
   function render(index: number, focus = false) {
+    fields.length = 0;
     stops.replaceChildren();
     const last = points.length - 1;
     points.forEach((point, i) => {
       const label = fieldName(i, last);
-      const row = stopInput(
+      const field = stopInput(
         label,
         i,
         last,
@@ -163,7 +168,8 @@ export function directions(
         selected,
         services.location,
       );
-      stops.append(row);
+      fields.push(field);
+      stops.append(field.row);
       if (i === 0 || i === last) return;
       const edits = document.createElement("div");
       edits.className = "via-actions";
@@ -279,6 +285,7 @@ export function directions(
   render(0);
   if (destination) map.fit([destination]);
   return () => {
+    stopWatching?.();
     clearTimeout(timer);
     controller?.abort();
     window.removeEventListener("storage", revoke);

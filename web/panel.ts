@@ -1,6 +1,9 @@
 import { X, Minimize2, Maximize2, ChevronDown, ChevronUp } from "lucide";
 import { icon } from "./icons";
-export function createPanel(root: HTMLElement) {
+export function createPanel(
+  root: HTMLElement,
+  fallback?: () => HTMLElement | null,
+) {
   type Reason = "dismiss" | "replace";
   let restore: (() => void) | undefined;
   let dismiss: ((reason: Reason) => void) | undefined;
@@ -73,7 +76,8 @@ export function createPanel(root: HTMLElement) {
       restore = undefined;
       dialog.remove();
       onClose(reason);
-      if (reason === "dismiss") trigger.focus();
+      if (reason === "dismiss")
+        (trigger.isConnected ? trigger : fallback?.())?.focus();
     };
   }
   return { open, close, restore: () => restore?.() };

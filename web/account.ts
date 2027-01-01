@@ -4,6 +4,7 @@ import "./account.css";
 export async function readSession(): Promise<{
   account: Account | null;
   google: boolean;
+  authOrigin?: string;
 }> {
   const response = await fetch("/api/session", { cache: "no-store" });
   if (!response.ok) throw new Error("Session unavailable");
@@ -24,7 +25,7 @@ trigger.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" stroke="cur
 document.body.append(dialog);
 export { trigger as accountTrigger };
 let user: Account | null = null;
-let configured = false;
+let signInIssue = "";
 const changes = new BroadcastChannel("alwayspcn-session");
 
 const listeners = new Set<(account: Account | null) => void>();
@@ -47,7 +48,11 @@ async function refresh() {
     session.account?.id !== user?.id || session.account?.admin !== user?.admin;
   user = session.account;
   if (changed) listeners.forEach((listener) => listener(user));
-  configured = session.google;
+  signInIssue = !session.google
+    ? "Google sign-in is unavailable on this server. You can still explore as a guest."
+    : session.authOrigin && session.authOrigin !== location.origin
+      ? "Google sign-in is set up for a different site. Ask the site owner to check APCN_URL."
+      : "";
   trigger.title = user ? "Your account" : "Account";
   if (user && dialog.open && !dialog.dataset.signedIn) dialog.close();
 }
@@ -76,11 +81,9 @@ export async function showAccount(
     dialog.dataset.signedIn = user?.id ?? "";
     message.textContent = user
       ? "Account ID " + user.id
-      : configured
-        ? reason
-        : "Google sign-in is unavailable on this server. You can still explore as a guest.";
+      : signInIssue || reason;
     action.textContent = user ? "Log out" : "Sign in with Google";
-    action.hidden = !user && !configured;
+    action.hidden = !user && !!signInIssue;
   } catch {
     message.textContent =
       "Could not check your account. Try again when connected.";
@@ -99,7 +102,10 @@ action.onclick = async () => {
     const callbackURL = location.origin + "/auth-return";
     if (!loggingOut) {
       popup = window.open("", "_blank", "popup,width=480,height=650");
-      if (!popup) throw new Error();
+      if (!popup) {
+        message.textContent = "Allow pop-ups for this site and try again.";
+        return;
+      }
       popup.opener = null;
     }
     const response = await fetch(
@@ -135,7 +141,7 @@ action.onclick = async () => {
     popup?.close();
     message.textContent = user
       ? "Logout failed. Please try again."
-      : "Could not sign in. Allow pop-ups and try again.";
+      : "Could not start Google sign-in. Please try again later.";
   } finally {
     action.disabled = false;
   }

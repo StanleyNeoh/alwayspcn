@@ -1,4 +1,11 @@
-import { useState, useRef, useMemo, useEffect, useCallback } from "react";
+import {
+  useState,
+  useRef,
+  useMemo,
+  useEffect,
+  useCallback,
+  useReducer,
+} from "react";
 import {
   Alert,
   Text,
@@ -22,8 +29,12 @@ import { site } from "./device";
 import { Lines, LayerOptions, enabled } from "./layers";
 import { legendEntries } from "../web/mapping/legend";
 import { sketchShape } from "../web/mapping/sketch";
-import { placeSearch } from "../web/mapping/search";
-import { type Place } from "../web/mapping/landmarks";
+import { searchCatalogues } from "../web/mapping/catalogues";
+import {
+  placeDetail,
+  suggestionDetail,
+  type Place,
+} from "../web/mapping/landmarks";
 import type {
   Sketch,
   Point,
@@ -138,22 +149,29 @@ export const mapping: Workspace<Contribution> = {
     const catalog = Object.values(info).find(
       (p) => p?.places && p.freshness !== "expired",
     );
-    const [places, catalogue] = useState<Place[]>([]);
+    const { search: searchIndex, update: catalogue } = useMemo(
+      () => searchCatalogues(() => center.current),
+      [],
+    );
+    const [, refresh] = useReducer((value) => value + 1, 0);
+    useEffect(() => searchIndex.onChange?.(refresh), [searchIndex]);
     useEffect(() => {
-      catalogue([]);
       if (!catalog?.places) return;
       const c = new AbortController();
+      catalogue("places", "loading");
       catalog
         .places(c.signal)
         .then((items) => {
-          if (!c.signal.aborted) catalogue(items);
+          if (!c.signal.aborted) catalogue("places", items);
         })
-        .catch(() => {});
-      return () => c.abort();
-    }, [catalog?.version]);
-    const searchIndex = useMemo(() => placeSearch(places), [places]);
-    const searchRef = useRef(searchIndex);
-    searchRef.current = searchIndex;
+        .catch(() => {
+          if (!c.signal.aborted) catalogue("places");
+        });
+      return () => {
+        c.abort();
+        catalogue("places");
+      };
+    }, [catalog?.version, catalogue]);
     const mapHeight = useRef(620);
     const [place, choose] = useState<Place>();
     const [destination, prefill] = useState<Place>();
@@ -166,6 +184,7 @@ export const mapping: Workspace<Contribution> = {
       );
     }
     const [query, search] = useState("");
+    const matches = panel === "Search" && !place ? searchIndex(query) : [];
     const [drawing, draw] = useState<{
       points: Point[];
       shape?: ReturnType<typeof sketchShape>;
@@ -175,7 +194,7 @@ export const mapping: Workspace<Contribution> = {
     const map = useMemo<Sketch>(
       () => ({
         center: () => center.current,
-        search: (text) => searchRef.current(text),
+        search: searchIndex,
         select(fn) {
           select.current = fn;
         },
@@ -436,7 +455,9 @@ export const mapping: Workspace<Contribution> = {
             {place ? (
               <>
                 <Text>
-                  {place.name} · {place.source}
+                  {[place.name, placeDetail(place), place.source]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </Text>
                 <Row>
                   {placeActions(contributions, place.center).map(
@@ -464,8 +485,9 @@ export const mapping: Workspace<Contribution> = {
             ) : (
               <>
                 <TextInput
-                  accessibilityLabel="Landmark"
-                  placeholder="Park, station, road or coordinates"
+                  accessibilityLabel="Search places"
+                  placeholder="Place, address or postal code"
+                  autoCorrect={false}
                   value={query}
                   onChangeText={(value) => {
                     search(value);
@@ -477,7 +499,14 @@ export const mapping: Workspace<Contribution> = {
                     Share map view
                   </Action>
                 )}
-                {searchIndex(query).map((p, index) => (
+                {!matches.length && (
+                  <Text>
+                    {searchIndex.loading
+                      ? "Loading places…"
+                      : "No local matches. Try a place, postal code or coordinates."}
+                  </Text>
+                )}
+                {matches.map((p, index) => (
                   <Action
                     key={index}
                     run={() => {
@@ -485,8 +514,9 @@ export const mapping: Workspace<Contribution> = {
                       move(p.center);
                     }}
                   >
-                    {p.name}
-                    {p.detail ? " · " + p.detail : ""}
+                    {[p.name, suggestionDetail(p, matches)]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </Action>
                 ))}
               </>

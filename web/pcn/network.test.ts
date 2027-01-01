@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { pcn } from "./index";
 import { paths, osmFile } from "./files";
 import { publication, freshness } from "../publication";
+import { decodePlaces, placeSearch } from "../mapping/search";
 
 const root = resolve(import.meta.dir, "../../data/singapore");
 
@@ -272,7 +273,13 @@ test("index lookup returns actual Singapore properties and independently downloa
         Bun.gunzipSync(new Uint8Array(await response.arrayBuffer())),
       ),
     );
-    expect(items.length).toBeGreaterThan(1000);
+    const search = placeSearch(decodePlaces(items));
+    expect(search("098585")[0].name).toBe("VivoCity");
+    expect(search("Vivo City")[0].postcode).toBe("098585");
+    expect(search("Blk 123 AMK Ave 6")[0].postcode).toBe("560123");
+    expect(search("NS17")[0].name).toBe("Bishan");
+    expect(search("Singapore Flyer")[0].name).toBe("Singapore Flyer");
+    expect(search("NUS")[0].name).toBe("National University of Singapore");
     Date.now = () => Date.parse(release.sources.osm.expires!);
     expect(osmFile(new URLSearchParams({ catalog: "places" })).status).toBe(
       503,

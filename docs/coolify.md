@@ -25,7 +25,11 @@ In Coolify, open the application's [Environment Variables](https://coolify.io/do
 
 The Compose file sets `APCN_REQUIRE_ACCOUNTS=true` so the server checks the five settings at startup. If any are missing, it lists their names and exits. Check their production values and runtime scope in Coolify. Once the server starts, visitors can plan routes as guests or sign in to sync their workspace. See [Accounts](../web/accounts.md) for optional administrator access.
 
-Select **Deploy**. The app creates its tables at startup. Check that `/api/session` returns HTTP 200 with `"google": true`, then sign in and confirm a workspace change survives a reload. Use one web replica so live plugin settings reach every connected client.
+Select **Deploy**. The app creates its tables at startup. Check that `/api/session` returns HTTP 200 with `"google": true` and an `authOrigin` that matches the browser's `location.origin`. Then sign in and confirm a workspace change survives a reload. Use one web replica so live plugin settings reach every connected client.
+
+If the account dialog reports a different site or `POST /api/auth/sign-in/social` returns an empty 403, check the production `APCN_URL` for an old hostname, an extra `www` or the container port. For example, a Coolify route of `https://map.example.org:3000` needs `APCN_URL=https://map.example.org`. Update the authorized redirect URI in Google to match the public origin plus `/api/auth/callback/google`, then redeploy. Preserve the browser's `Origin` header through the proxy. The app rejects mismatches before it opens Google.
+
+If Google reports `redirect_uri_mismatch`, open [Google Auth Platform → Clients](https://console.cloud.google.com/auth/clients) and select the web client with the same ID as `audience` in `/api/session`. Under **Authorized redirect URIs**, save the exact `redirect_uri` from the error, with no trailing slash. **Authorized JavaScript origins** is a separate setting. [Google may take a few minutes to several hours](https://support.google.com/cloud/answer/15549257) to apply the change.
 
 ## Mobile downloads
 

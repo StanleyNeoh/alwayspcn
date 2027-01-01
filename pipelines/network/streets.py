@@ -9,9 +9,11 @@ from shapely.geometry import LineString
 
 from .. import national
 from .layers import Line, checked, json_text, text
+from .places import Catalogue
 from .sources import OSM, digest
 
 ROUTING_PROCESSOR = "national-path-types-v3"
+STREET_PROCESSOR = "streets-fr-v2"
 MAJOR = {"motorway", "trunk", "primary", "secondary", "tertiary"}
 MAJOR |= {road + "_link" for road in MAJOR}
 LOCAL = {"residential", "unclassified", "living_street", "pedestrian"}
@@ -97,28 +99,19 @@ def streets(path, members, places):
             and shapely.contains_xy(boundary, lon, lat)
         )
 
-    def remember(tags, kind, point):
-        name = tags.get("name:en", tags.get("name", ""))
-        if name and len(name) <= 120 and inside(*point):
-            key = (name, kind)
-            if key not in places:
-                places[key] = [name, kind, *point]
-
-    objects = osmium.FileProcessor(
-        str(path), osmium.osm.NODE | osmium.osm.WAY
-    ).with_locations()
+    catalogue = Catalogue(places, inside)
+    objects = osmium.FileProcessor(str(path)).with_areas()
     for obj in objects:
         if not obj.tags:
             continue
         tags = obj.tags
-        if obj.is_node():
-            if tags.get("railway") in ("station", "halt") and obj.location.valid():
-                remember(tags, "Station", (obj.lon, obj.lat))
-            elif (
-                tags.get("place") in ("suburb", "town", "neighbourhood")
-                and obj.location.valid()
-            ):
-                remember(tags, "District", (obj.lon, obj.lat))
+        if obj.is_node() or obj.is_area():
+            catalogue.collect(obj)
+            continue
+        if not obj.is_way():
+            continue
+        if tags.get("leisure") in ("park", "nature_reserve", "garden"):
+            # The assembled area supplies the search pin, never a street.
             continue
         road = tags.get("highway")
         connector = (
@@ -132,14 +125,8 @@ def streets(path, members, places):
             not in ("driveway", "parking_aisle", "drive-through")
             and tags.get("access") not in ("private", "no")
         )
-        park = tags.get("leisure") in ("park", "nature_reserve", "garden")
         if not (
-            park
-            or service
-            or road in MAJOR
-            or road in LOCAL
-            or road == "cycleway"
-            or connector
+            service or road in MAJOR or road in LOCAL or road == "cycleway" or connector
         ):
             continue
         points = [(node.lon, node.lat) for node in obj.nodes if node.location.valid()]
@@ -148,9 +135,6 @@ def streets(path, members, places):
             or len(points) != len(obj.nodes)
             or not any(inside(*p) for p in points)
         ):
-            continue
-        if park:
-            remember(tags, "Park", points[0])
             continue
         if road in ("proposed", "construction") or tags.get("construction"):
             continue
@@ -169,8 +153,8 @@ def streets(path, members, places):
             or road in ("primary", "secondary", "tertiary")
             or connector
         ):
-            remember(
-                tags,
+            catalogue.collect(
+                obj,
                 "Park connector" if connector else "Road",
                 points[len(points) // 2],
             )
@@ -187,6 +171,7 @@ def streets(path, members, places):
                     "pathType": text(road),
                 },
             )
+    catalogue.finish()
 
 
 def planning(path, stamp, accessed, checksum, members):

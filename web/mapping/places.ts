@@ -10,7 +10,8 @@ import {
   type Place,
   photonResults,
   coordinates,
-  sameLabel,
+  placeDetail,
+  suggestionDetail,
 } from "./landmarks";
 
 export function mountPlaces(
@@ -39,7 +40,7 @@ export function mountPlaces(
     const content = document.createElement("div");
     content.className = "places";
     content.ariaLabel = "Places";
-    content.innerHTML = `<input type="search" autocomplete="off" aria-label="Search places" placeholder="Park, station, road or lat, lng" autofocus>
+    content.innerHTML = `<input type="search" autocomplete="off" aria-label="Search places" placeholder="Place, address or postal code" autofocus>
  <div class="providers"><select aria-label="Filter by source"><option>All sources</option><option>Local</option><option>Photon</option></select>
  <button class="remote">Search Photon</button></div>
  <section><h3>Photon</h3><p>Only send public landmark names to Photon. <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></p>
@@ -83,12 +84,7 @@ export function mountPlaces(
         if (!Array.isArray(features)) throw Error();
         online.replaceChildren();
         const places = photonResults(features);
-        for (const place of places) {
-          const ambiguous = places.some(
-            (other) => other !== place && sameLabel(other, place),
-          );
-          addResult(online, place, ambiguous);
-        }
+        for (const place of places) addResult(online, place, places);
         if (!online.childElementCount)
           online.textContent = "No Photon matches in Singapore.";
       } catch {
@@ -107,7 +103,7 @@ export function mountPlaces(
       heading.textContent = place.name;
       content.querySelector("p")!.textContent = place.source;
       content.querySelector("small")!.textContent = [
-        place.detail,
+        placeDetail(place),
         coordinates(place),
       ]
         .filter(Boolean)
@@ -156,29 +152,33 @@ export function mountPlaces(
     function render() {
       request?.abort();
       online.replaceChildren();
-      const restricted = /\d{6}|\d[.,]\d{2,}|^[\s\d.,+-]+$/.test(query.value);
+      const restricted =
+        /\d{3}\s?\d{3}|\d[.,]\d{2,}|^[\s\d.,+-]+$|#\d+-\d+|\b(?:blk|block)\s*\d/i.test(
+          query.value,
+        );
       if (query.value.trim() && restricted)
         online.textContent =
           "Enter a public landmark name without coordinates or a postcode.";
       remote.disabled = !query.value.trim() || restricted;
-      results.replaceChildren();
-      for (const place of search(query.value)) {
-        addResult(results, place);
-      }
-      if (!results.childElementCount)
-        results.textContent = "No local matches. Try another park.";
+      renderLocal();
     }
-    function addResult(list: Element, place: Place, showCoordinates = false) {
+    function renderLocal() {
+      if (pin) return;
+      results.replaceChildren();
+      const places = search(query.value);
+      for (const place of places) addResult(results, place, places);
+      if (!results.childElementCount)
+        results.textContent = search.loading
+          ? "Loading places…"
+          : "No local matches. Try a place, postal code or coordinates.";
+    }
+    function addResult(list: Element, place: Place, places: Place[]) {
       const item = document.createElement("button");
       item.textContent = place.name;
-      if (place.detail || showCoordinates) {
+      const description = suggestionDetail(place, places);
+      if (description) {
         const detail = document.createElement("small");
-        detail.textContent = [
-          place.detail,
-          showCoordinates && coordinates(place),
-        ]
-          .filter(Boolean)
-          .join(" · ");
+        detail.textContent = description;
         item.append(detail);
       }
       item.onclick = () => inspect(place);
@@ -186,7 +186,9 @@ export function mountPlaces(
     }
     query.oninput = render;
     render();
+    const stop = search.onChange?.(renderLocal);
     panel.open(content, trigger, (reason) => {
+      stop?.();
       request?.abort();
       offer = undefined;
       buttons.clear();

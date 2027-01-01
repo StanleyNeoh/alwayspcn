@@ -50,9 +50,13 @@ export interface Preferences {
   save(value: Settings): void;
   onRestore(callback: (value: Settings) => void): () => void;
 }
+export interface ToolButton {
+  trigger: HTMLButtonElement;
+  placement: HTMLLabelElement;
+}
 type Mount<T> = (
   plugin: T,
-  trigger: HTMLButtonElement,
+  button: ToolButton,
   preferences: Preferences,
 ) => () => void;
 interface Platform<T> {
@@ -104,10 +108,18 @@ export function openWorkspace<T>(
   menu.className = "workspace-options";
   const shortcuts = document.createElement("nav");
   shortcuts.className = "shortcuts";
-  shortcuts.ariaLabel = "Shortcuts";
+  shortcuts.ariaLabel = "Map buttons";
   const mounted = new Map<string, () => void>();
   let render: Mount<T> | undefined;
-  const buttons = new Map<string, HTMLButtonElement>();
+  const buttons = new Map<string, ToolButton>();
+  function registerButton(id: string) {
+    const trigger = document.createElement("button");
+    const placement = document.createElement("label");
+    placement.className = "button-placement";
+    const button = { trigger, placement };
+    buttons.set(id, button);
+    return button;
+  }
   const listeners = new Map<string, (value: Settings) => void>();
   let settings: Record<string, Settings> = {};
   let save = () => {};
@@ -128,7 +140,7 @@ export function openWorkspace<T>(
     for (const [key, dispose] of mounted) {
       if (enabled.includes(key)) continue;
       mounted.delete(key);
-      buttons.get(key)?.remove();
+      buttons.get(key)?.trigger.remove();
       buttons.delete(key);
       listeners.delete(key);
       try {
@@ -151,19 +163,21 @@ export function openWorkspace<T>(
         )
           continue;
         try {
-          const trigger = document.createElement("button");
           mounted.set(
             plugin.id,
-            render(activate(plugin, manifest), trigger, preferences(plugin.id)),
+            render(
+              activate(plugin, manifest),
+              registerButton(plugin.id),
+              preferences(plugin.id),
+            ),
           );
-          buttons.set(plugin.id, trigger);
-          shortcuts.append(trigger);
         } catch {
+          buttons.delete(plugin.id);
           console.warn("Plugin unavailable", plugin.id);
         }
       }
   }
-  const panel = createPanel(root);
+  const panel = createPanel(root, () => toolbar.querySelector("button"));
   const platform: Platform<T> = {
     toolbar,
     menu,
@@ -186,6 +200,7 @@ export function openWorkspace<T>(
   root.append(toolbar);
   return {
     update,
+    registerButton,
     toolbar,
     menu,
     restore(values: Record<string, Settings>, persist: () => void) {
@@ -194,16 +209,10 @@ export function openWorkspace<T>(
       for (const [id, listener] of listeners) listener(settings[id] ?? {});
       return settings;
     },
-    arrange(pins: string[], limit: number, overflow: HTMLElement) {
-      const ordered = [...new Set([...pins, ...buttons.keys()])].filter((id) =>
-        buttons.has(id),
-      );
-      for (const [index, id] of ordered.entries()) {
-        const button = buttons.get(id)!;
-        if (index < limit && pins.includes(id)) shortcuts.append(button);
-        else overflow.append(button);
-      }
-      return ordered;
+    arrange(pins: string[], limit: number) {
+      const shown = pins.filter((id) => buttons.has(id)).slice(0, limit);
+      shortcuts.replaceChildren(...shown.map((id) => buttons.get(id)!.trigger));
+      return { shown, buttons };
     },
     panel: platform.panel,
     close() {

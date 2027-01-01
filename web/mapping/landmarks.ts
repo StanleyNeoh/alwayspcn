@@ -1,9 +1,22 @@
 export type Place = {
   name: string;
   detail?: string;
+  postcode?: string;
+  address?: string;
+  aliases?: string;
   center: [number, number];
   source: string;
 };
+
+export function placeDetail(place: Place) {
+  return [
+    place.detail,
+    place.address,
+    place.postcode && !place.name.endsWith(place.postcode) && place.postcode,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
 const points: [string, number, number][] = [
   ["East Coast Park", 103.9126, 1.3008],
   ["Gardens by the Bay", 103.8636, 1.2816],
@@ -72,7 +85,14 @@ export function coordinates({ center: [lng, lat] }: Place) {
 }
 
 export function sameLabel(a: Place, b: Place) {
-  return a.name === b.name && a.detail === b.detail;
+  return a.name === b.name && placeDetail(a) === placeDetail(b);
+}
+
+export function suggestionDetail(place: Place, results: Place[]) {
+  const ambiguous = results.some((p) => p !== place && sameLabel(place, p));
+  return [placeDetail(place), ambiguous && coordinates(place)]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 export function photonResults(features: unknown[]) {

@@ -5,12 +5,20 @@
 ## Plan a trip
 
 1. Choose **Plan route**. The bicycle is selected initially. Choose the footprints to walk.
-2. Pick **From** and **To**. Type a station, road, landmark or `latitude, longitude`. Choose a suggestion or press Enter. You can also tap the map. The active field has a green outline. The crosshair beside **From** requests your location.
+2. Pick **From** and **To**. Enter a place, address, six-digit Singapore postal code or `latitude, longitude`. Choose a suggestion or press Enter. You can also tap the map. The active field has a green outline. The crosshair beside **From** requests your location.
 3. Compare the routes under the stops. Tap a result to see it on the map.
 
 Try **Marina Barrage** to **West Coast Park** to compare three cycling routes on the starter map with the default road penalties. You can also start from **Search places**, select your destination and choose **Directions**.
 
+**Locate me** shows your position once. On a phone or laptop you can tap it again to update the pin. The planner does not track your progress, give turn-by-turn directions or reroute as you move.
+
 [From and To on a phone](screenshots/from-to-mobile.png) · [Route choices](screenshots/route-mobile.png)
+
+### Find an address or place
+
+Try `560123` or `Blk 123 AMK Ave 6` for your start and `AMK Hub` for your destination. **Search places**, **From**, **To** and intermediate stops use the same local search. It accepts leading zeroes such as `098585`, familiar names such as `Vivo City`, station codes such as `NS17` and categories such as `supermarket Bishan`. Nearby branches appear first among otherwise similar matches. Check the address and postal code under each result.
+
+Coverage depends on OpenStreetMap. A building pin may be some distance from the entrance. When a place is missing, try a nearby landmark or tap the map. The full catalogue comes with **Map layers**. You can hide paths while keeping that tool enabled. With the tool disabled or its data unavailable, the built-in landmarks and coordinates still work.
 
 ### Change the stops
 
@@ -45,7 +53,7 @@ Settings stay on the device. All sliders range from 0.10× to 5.00× in steps of
 
 ## Inspect connectors
 
-Open **Map legend** at the bottom left to see the colours and line styles for the enabled layers at this zoom. Sources that share a style appear together. Choose **Manage layers** or open **Layers** to change what you see. [See the legend on a phone](screenshots/legend-mobile.png).
+Open **Map legend** at the bottom left to see the colours and line styles for the enabled layers at this zoom. Sources that share a style appear together. Choose **Manage layers** or open **Map layers** to change what you see. [See the legend on a phone](screenshots/legend-mobile.png).
 
 **Everyday** starts with park connectors, connector loops, reviewed existing sections, the Round Island Route and the Rail Corridor. It also shows LTA cycling paths, OSM cycleways and URA existing cycling. Zoom in to see park tracks. Where the community guide is available, its paths, corridors, reported closures and diversions are included.
 
@@ -57,7 +65,15 @@ Some layers show future projects, conflicting records and community reports. The
 
 Select a line and choose **Segment link** to share the map view and the segment in that release. After the release changes the view can still open, but the segment may need to be selected again. **Search places → More search options → Map link** shares the current view. Select a local result for its **Place link**. These links do not include a planned trip.
 
-Use **Menu** for map style, account and plugin settings. Signed-in users can sync workspace preferences. Trip inputs stay in the open planner and road penalties stay on the device.
+## Choose your map tools
+
+On the web, sign in and open **Menu → Plugins**. The **Enabled** switch adds or removes each tool from your workspace. Select an enabled tool’s name to open its panel.
+
+- **On map** gives the tool a button on the map. If both spaces are in use, choose which button to replace. The displaced tool stays enabled in **Menu**.
+- **Menu only** keeps the tool in **Menu** and frees its map button. You can change this in **Plugins** or in the tool’s own panel under **Map layers → Appearance**, **Plan route → Route settings** or **Rainfall**.
+- **Plugins** manages the other tools. It can have a map button too. It always stays available through **Menu**.
+
+Hiding a layer changes what is drawn on the map. It leaves the tool available. Signed-in users can sync workspace preferences. Trip inputs stay in the open planner and road penalties stay on the device.
 
 ## Get the mobile apps
 

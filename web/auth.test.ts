@@ -98,18 +98,30 @@ test("Google uses the application origin for callbacks and cancellation leaves g
     },
     [],
   );
-  const response = await google.handle(
-    new Request("http://localhost/api/auth/sign-in/social", {
-      method: "POST",
-      headers: { origin, "content-type": "application/json" },
-      body: JSON.stringify({
-        provider: "google",
-        callbackURL: origin + "/auth-return",
-        errorCallbackURL: origin + "/auth-return",
-        disableRedirect: true,
-      }),
-    }),
+  const session = await google.handle(
+    new Request("http://localhost/api/session"),
   );
+  expect(await session.json()).toMatchObject({
+    google: true,
+    authOrigin: origin,
+  });
+  const start = (site: string) =>
+    google.handle(
+      new Request("http://localhost/api/auth/sign-in/social", {
+        method: "POST",
+        headers: { origin: site, "content-type": "application/json" },
+        body: JSON.stringify({
+          provider: "google",
+          callbackURL: site + "/auth-return",
+          errorCallbackURL: site + "/auth-return",
+          disableRedirect: true,
+        }),
+      }),
+    );
+  const wrongSite = await start("https://example2.org");
+  expect(wrongSite.status).toBe(403);
+  expect(wrongSite.headers.has("set-cookie")).toBeFalse();
+  const response = await start(origin);
   expect(response.status).toBe(200);
   const url = new URL((await response.json()).url);
   expect(url.hostname).toBe("accounts.google.com");
