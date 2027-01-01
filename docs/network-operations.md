@@ -45,6 +45,8 @@ uv run --python 3.12 pipelines/check_coverage.py --directory data/singapore --gu
 
 `--require-indexed` requires a line-for-line match against the imported guide, including its source digest. The proximity report separately samples the guide’s PCN and cycling lines at 10 m intervals in Singapore’s SVY21 projection and measures distance to NParks, LTA and OSM connector or cycleway lines. A nearby parallel path or crossing can match. Neither proximity nor a matching geometry establishes travel access.
 
+To [compare the displayed path layers](../web/pcn/README.md#layer-overlap) after a refresh, run `uv run --python 3.12 pipelines/check_coverage.py --layers`. This reads the published indexes and works without a guide export.
+
 ## Monitoring and recovery
 
 Inspect `.temp/network/refresh-status.json` and the refresh exit code. The report records UTC run time, per-source states, errors and the active digest. Keep logs private. Files are written beside the target then renamed atomically. A new directory must contain all seven public inputs before activation. Later runs can advance independently successful sources and retain the last good version of a failing source. A malformed file, unexpected schema, regressed timestamp or large drop in coverage triggers review.

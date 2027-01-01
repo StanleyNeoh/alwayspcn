@@ -5,14 +5,14 @@
 #   "numpy>=2,<3","pyproj==3.8.0",
 # ]
 # ///
-"""Audit a local guide against indexed lines and independent public datasets."""
+"""Check a local guide export or compare path layers in a Singapore release."""
 
 import argparse
 import gzip
 import json
 import sqlite3
 import sys
-from collections import Counter
+from collections import Counter, defaultdict
 from contextlib import closing
 from pathlib import Path
 
@@ -22,6 +22,7 @@ from pyproj import Transformer
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from pipelines.network.layers import GUIDE_GROUPS, guide_lines
+from pipelines.network.overlap import compare
 from pipelines.network.sources import digest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -47,6 +48,42 @@ def rows(root, record, kinds=None):
         for ident, kind, geometry in db.execute("SELECT id,kind,geometry FROM paths"):
             if not kinds or kind in kinds:
                 yield ident, kind, shapely.from_geojson(geometry)
+
+
+def layer_coverage(root):
+    manifest = json.loads((root / "current.json").read_bytes())
+    records = manifest["sources"]
+    # Ordinary paths in Everyday. Plans, streets, closures and diversions
+    # cannot substitute for a path. Compare OSM connectors as an extra target.
+    paths = {
+        "",
+        "park",
+        "loop",
+        "existing",
+        "RIR",
+        "RAIL CORRIDOR",
+        "lta",
+        "EXISTING",
+        "osm-cycle",
+        "guide-pcn",
+        "guide-park",
+        "guide-cycle",
+        "guide-rail",
+        "guide-island",
+        "guide-east",
+    }
+    groups = defaultdict(list)
+    for key in ("tracks", "loop", "connectors", "lta", "cycling", "osm", "guide"):
+        if key == "guide" and key not in records:
+            continue
+        for _, kind, line in rows(root, records[key], paths | {"osm-pcn"}):
+            groups[kind].append(line)
+    reference = paths.intersection(groups)
+    return {
+        "release": manifest["version"],
+        "referenceGroups": sorted(reference),
+        "layers": compare({k: project(v) for k, v in groups.items()}, reference),
+    }
 
 
 def audit(root, source):
@@ -128,7 +165,14 @@ def audit(root, source):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--directory", type=Path, default=ROOT / ".temp/network")
+    parser.add_argument(
+        "--directory", type=Path, help="Published Singapore data directory"
+    )
+    parser.add_argument(
+        "--layers",
+        action="store_true",
+        help="Compare path vertices and line lengths without requiring a guide export",
+    )
     parser.add_argument(
         "--guide",
         type=Path,
@@ -140,8 +184,13 @@ def main():
         help="Exit nonzero if any guide line is missing or different",
     )
     args = parser.parse_args()
+    if args.layers and (args.guide or args.require_indexed):
+        parser.error("--layers cannot be combined with --guide or --require-indexed")
+    root = args.directory or ROOT / ".temp/network"
+    if args.layers and args.directory is None and not (root / "current.json").exists():
+        root = ROOT / "data/singapore"
     try:
-        result = audit(args.directory, args.guide)
+        result = layer_coverage(root) if args.layers else audit(root, args.guide)
     except (ValueError, KeyError, OSError, sqlite3.Error) as exc:
         parser.exit(1, f"Could not verify coverage: {exc}\n")
     print(json.dumps(result, indent=2))

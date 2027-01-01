@@ -320,6 +320,10 @@ class GuestMap(unittest.TestCase):
         data = self.connector()
         data["metadata"]["sources"]["tracks"]["counts"] = {
             "": 1,
+            "park": 1,
+            "osm-pcn": 1,
+            "loop": 1,
+            "EXISTING": 1,
             "PLANNED": 1,
             "CONFLICT": 1,
             "roads": 1,
@@ -332,6 +336,24 @@ class GuestMap(unittest.TestCase):
             self.page.get_by_role("heading", name="Map layers", exact=True)
         ).to_be_visible()
         selector = self.page.get_by_role("combobox", name="Show", exact=True)
+        expect(selector).to_have_value("Everyday")
+        self.page.get_by_text("Connectors & paths", exact=True).click()
+        expect(self.page.get_by_label("Park tracks", exact=True)).to_be_checked()
+        osm = self.page.get_by_label("OSM connectors", exact=True)
+        expect(osm).not_to_be_checked()
+        osm.check()
+        expect(selector).to_have_value("")
+        selector.select_option(label="Everyday")
+        expect(osm).not_to_be_checked()
+        self.page.get_by_text("Loops & corridors", exact=True).click()
+        expect(self.page.get_by_label("Connector loops", exact=True)).to_be_checked()
+        self.page.get_by_text("Plans & access", exact=True).click()
+        expect(
+            self.page.get_by_label("URA existing cycling", exact=True)
+        ).to_be_checked()
+        expect(
+            self.page.get_by_label("URA planned cycling", exact=True)
+        ).not_to_be_checked()
         selector.select_option(label="Plans")
         expect(
             self.page.get_by_text(

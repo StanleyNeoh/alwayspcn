@@ -41,7 +41,9 @@ Settings stay on the device. All sliders range from 0.10× to 5.00× in steps of
 
 ## Inspect connectors
 
-Use **Layers** or the key at the bottom of the map. Green marks park connectors and blue marks cycling paths in the everyday view. Choose a preset, expand a category to change individual layers, or tap a line to see its source and available details. Zoom in to see street and park-track detail. **Data sources** lists dates, licences and sources. An orange dot on Layers indicates a data issue.
+Open **Layers** or tap the key at the bottom of the map. **Everyday** is the starting view. It shows park connectors, connector loops, reviewed existing sections, the Round Island Route and the Rail Corridor. It also shows LTA cycling paths, OSM cycleways and URA existing cycling. Zoom in to see park tracks. Where the community guide is available, its paths, corridors, reported closures and diversions are included.
+
+Your saved layer choices take priority. Select **Everyday** to return to the defaults. To compare the [overlapping connector sources](../web/pcn/README.md#layer-overlap), expand **Connectors & paths** and turn on **OSM connectors**. Tap a line for its source and details. **Data sources** lists dates, licences and sources. An orange dot on Layers indicates a data issue.
 
 Some layers show future projects, conflicting records and community reports. The optional **Community** layer needs a [local guide import](network-operations.md#community-map). Closures and diversions are dated reports. The routing graph uses separate OpenStreetMap access and connectivity information. It cannot check live closures. Follow current signs and check conditions before travelling.
 

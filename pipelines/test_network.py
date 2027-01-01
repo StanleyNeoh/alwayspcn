@@ -6,12 +6,54 @@ from pathlib import Path
 
 import pytest
 from defusedxml.common import DefusedXmlException
+from shapely import LineString, MultiLineString
 
 from pipelines.bundle import bundle
 from pipelines.network import layers, publish, sources, streets
+from pipelines.network.overlap import compare
 
 ROOT = Path(__file__).parents[1]
 POINTS = [[103.8, 1.23], [103.9, 1.34]]
+
+
+def test_overlap_counts_distinct_vertices_and_the_union_of_other_groups():
+    lines = {
+        "path": [
+            LineString([(0, 0), (20, 0)]),
+            LineString([(20, 0), (80, 0)]),
+        ],
+        "west": [LineString([(40, 0), (0, 0)])],
+        "east": [LineString([(35, 0), (80, 0)])],
+    }
+    result = json.loads(json.dumps(compare(lines, {"west", "east"})))
+    path = result["path"]
+    assert path["distinctVertices"] == 3
+    assert path["sharedVertices"] == 2
+    assert path["within15m"] == {
+        "vertices": 3,
+        "verticesByGroup": {"west": 2, "east": 2},
+        "fullFeatures": 2,
+        "outsideMetres": 0,
+    }
+    # A comparison target must not fill gaps in the reference groups.
+    assert result["west"]["within5m"]["outsideMetres"] == 30
+
+
+def test_nearby_endpoints_do_not_hide_gaps_or_disconnected_parts():
+    lines = {
+        "loop": [MultiLineString([[(0, 0), (100, 0)], [(0, 40), (100, 40)]])],
+        "crossings": [
+            LineString([(0, -10), (0, 10)]),
+            LineString([(100, -10), (100, 10)]),
+            LineString([(0, 50), (100, 50)]),
+        ],
+    }
+    result = compare(lines, set(lines))["loop"]
+    assert result["within5m"]["vertices"] == 2
+    assert result["within5m"]["outsideMetres"] == 190
+    assert result["within15m"]["vertices"] == 4
+    assert result["within15m"]["fullFeatures"] == 0
+    assert result["within15m"]["outsideMetres"] == 70
 
 
 def collection(*features):

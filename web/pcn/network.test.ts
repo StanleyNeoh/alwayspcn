@@ -5,6 +5,64 @@ import { paths, osmFile } from "./files";
 import { publication, freshness } from "../publication";
 
 const root = resolve(import.meta.dir, "../../data/singapore");
+
+test("Everyday requests paths and corridors, with OSM connectors available on demand", async () => {
+  const bundled = [
+    "",
+    "lta",
+    "park",
+    "osm-cycle",
+    "loop",
+    "RIR",
+    "RAIL CORRIDOR",
+    "existing",
+    "EXISTING",
+  ];
+  const guide = [
+    "guide-pcn",
+    "guide-cycle",
+    "guide-park",
+    "guide-rail",
+    "guide-island",
+    "guide-east",
+    "closed",
+    "diversion",
+  ];
+  const layer = pcn.contribute(async (query) => {
+    expect(JSON.parse(query.get("groups")!)).toEqual([...bundled, ...guide]);
+    return Response.json({
+      metadata: {
+        version: "v1",
+        schema: "pcn.v1",
+        freshness: "fresh",
+        missing: [],
+        overview: true,
+        sources: Object.fromEntries(
+          Object.entries(publication(root).sources)
+            .filter(([id]) => id !== "routing")
+            .map(([id, { counts }]) => [id, { counts, freshness: "fresh" }]),
+        ),
+      },
+      features: [],
+    });
+  }, {});
+  const pub = await layer.load(
+    [103.81, 1.28, 103.95, 1.4],
+    new AbortController().signal,
+    layer.initialGroups,
+  );
+  expect(pub!.groups.filter((g) => g.visible).map((g) => g.id)).toEqual(
+    bundled,
+  );
+  expect(pub!.groups.find((g) => g.id === "park")?.zoomIn).toBeTrue();
+  expect(pub!.groups.find((g) => g.id === "osm-pcn")?.visible).toBeFalse();
+  const presets = pub!.presets!.options;
+  expect(presets.find((p) => p.label === "Everyday")!.ids).toEqual(bundled);
+  expect(presets.find((p) => p.label === "Connectors")!.ids).not.toContain(
+    "osm-pcn",
+  );
+});
+
 test("freshness uses successful checks and absolute graph expiry", () => {
   const { sources } = publication(root);
   const now = Date.parse(sources.tracks.checked);

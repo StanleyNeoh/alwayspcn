@@ -6,6 +6,33 @@ Use **Layers** to choose a preset or expand a category and select individual gro
 
 Map visibility, government planning status and community reports do not establish whether a path can be used. [Directions](../routing/README.md) checks the independent routing graph. An unknown access value stays unknown.
 
+## Layer overlap
+
+All ten path groups tested in the [29 December 2026 starter](../../data/README.md) contain sections more than 15 m from the other Everyday paths. **Everyday** keeps the complete URA existing cycling layer. **OSM connectors** overlap substantially with connector loops and park tracks, so they are off in **Everyday** and **Connectors**. To see the OSM connector network, enable **Layers → Connectors & paths → OSM connectors**. This changes only the display.
+
+Each row compares one group with the other Everyday path groups at full detail. OSM connectors are a comparison target only. Streets, plans, closures and diversions are excluded. **Shared** counts distinct vertices with exactly matching coordinates in another group. The percentages count distinct vertices within the stated distance of any other path line, including between its vertices. The last column measures the length of the original lines outside the combined 15 m buffers.
+
+| Group | Distinct vertices | Shared | Within 5 m | Within 15 m | Outside 15 m (km) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Park connectors | 55,338 | 13,808 | 62.5% | 78.3% | 18.15 |
+| Connector loops | 30,784 | 19,098 | 92.1% | 97.0% | 15.39 |
+| Reviewed PCN · existing | 430 | 13 | 97.0% | 97.9% | 0.27 |
+| Park tracks | 234,168 | 7,303 | 21.5% | 34.9% | 387.55 |
+| LTA cycling paths | 29,064 | 266 | 86.5% | 94.7% | 29.70 |
+| URA existing cycling | 38,100 | 309 | 82.2% | 93.8% | 20.71 |
+| OSM cycleways | 28,972 | 0 | 68.3% | 81.0% | 96.88 |
+| Round Island Route | 14,269 | 47 | 33.2% | 51.3% | 72.18 |
+| Rail Corridor | 603 | 1 | 77.1% | 84.2% | 4.10 |
+| OSM connectors | 18,543 | 324 | 77.4% | 89.8% | 46.21 |
+
+For example, 13,726 OSM connector vertices are within 15 m of connector loops and 10,383 are within 15 m of park tracks. The sets intersect. Across all comparison groups, 16,653 of 18,543 vertices qualify, but only 1,487 of 1,895 OSM features stay within 15 m along their entire length. Nearby paths can run in parallel or cross at different levels.
+
+Run the [coverage check](../../pipelines/check_coverage.py) from the project root to repeat the comparison. It projects the indexed geometry to Singapore SVY21 metres and reports counts for each pair of groups as well as their union. The empty group ID denotes NParks park connectors. Without `--directory`, the layer check uses the local release in `.temp/network` including any imported guide paths, or the starter if there is no local manifest.
+
+```sh
+uv run --python 3.12 pipelines/check_coverage.py --layers --directory data/singapore
+```
+
 ## Data contract
 
 The plugin reads [published Singapore indexes](../../docs/network-operations.md) through its dataset reader. The default server needs no database service. Versions, freshness and attribution come from the same release as the features.
