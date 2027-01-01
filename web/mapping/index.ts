@@ -120,9 +120,11 @@ export const mapping: WorkspacePlugin<MapContribution> = {
     const north = surface.querySelector<HTMLButtonElement>(".north")!;
     const [plus, minus] =
       surface.querySelectorAll<HTMLButtonElement>(".zoom button");
-    plus.onclick = () => map.zoomIn();
-    minus.onclick = () => map.zoomOut();
-    north.onclick = () => map.resetNorthPitch();
+    // Button-driven changes release follow just like gestures and keys.
+    plus.onclick = (originalEvent) => map.zoomIn({}, { originalEvent });
+    minus.onclick = (originalEvent) => map.zoomOut({}, { originalEvent });
+    north.onclick = (originalEvent) =>
+      map.resetNorthPitch({}, { originalEvent });
     function reflectView() {
       const bearing = map.getBearing();
       north.querySelector("svg")!.style.transform = `rotate(${-bearing}deg)`;

@@ -136,7 +136,7 @@ export function routeResults(
   const hint = document.createElement("small");
   hint.className = "navigation-hint";
   hint.textContent = navigate
-    ? "Uses your location on this device. Keep this tab visible."
+    ? "Uses location and compass on this device. Keep this tab visible."
     : "Live navigation needs a secure browser with location access.";
   root.replaceChildren(heading, comparison, legend, start, hint, footer);
   select(0);

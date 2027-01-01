@@ -3,7 +3,7 @@ import { authorizedServices, library, type Manifest } from "./plugins";
 import { catalog as stock } from "./catalog";
 
 test("only routing receives the optional navigation services in the stock workspace", () => {
-  const services = { speech: () => {}, wakeLock: () => {} };
+  const services = { speech: () => {}, wakeLock: () => {}, compass: () => {} };
   for (const item of stock)
     expect(authorizedServices(item, services)).toEqual(
       item.id === "routing" ? services : {},

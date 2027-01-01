@@ -7,6 +7,7 @@
 import hashlib
 import io
 import json
+import math
 import os
 import subprocess
 import time
@@ -461,6 +462,267 @@ class SingaporePlanner(unittest.TestCase):
         expect(self.field("From")).to_have_value("Gardens by the Bay")
         expect(page.locator(".comparison")).to_contain_text("7.4 km")
         self.assertEqual(len(self.requests), 1)
+        self.assertFalse(self.errors)
+
+    def compass(self, permission="granted"):
+        self.page.evaluate(
+            """(permission) => {
+          window.sensorRequests = [];
+          Object.defineProperty(DeviceOrientationEvent, 'requestPermission', {
+            configurable: true,
+            value(absolute) {
+              sensorRequests.push([absolute, navigator.userActivation.isActive]);
+              return new Promise(resolve => {
+                window.allowSensor = () => resolve('granted');
+                if (permission !== 'pending') resolve(permission);
+              });
+            }
+          });
+          window.orient = (type, angles) =>
+            dispatchEvent(Object.assign(new Event(type), angles));
+          window.face = degrees => orient('deviceorientationabsolute', {
+            absolute: true, alpha: (360 - degrees) % 360, beta: 0, gamma: 0
+          });
+          window.mapBearing = () =>
+            -parseFloat(document.querySelector('.north svg').style.transform.slice(7));
+          window.markerBearing = () => {
+            const marker = document.querySelector('.moving-position');
+            const matrix = new DOMMatrix(getComputedStyle(marker).transform);
+            return Math.atan2(matrix.b, matrix.a) * 180 / Math.PI;
+          };
+        }""",
+            permission,
+        )
+
+    def test_live_compass_follows_stationary_turns_and_respects_manual_view(self):
+        page = self.open(1280)
+        panel = self.watch()
+        self.compass()
+        self.plan_trip()
+        self.assertEqual(page.evaluate("sensorRequests"), [])
+        self.click("Start navigation")
+        page.wait_for_function("watches.length === 1")
+        self.assertEqual(page.evaluate("sensorRequests"), [[True, True]])
+        page.evaluate("fix(103.8636, 1.2816);face(90)")
+        expect(panel).to_contain_text("Facing E")
+        page.wait_for_function(
+            "Math.abs(mapBearing() - 90) < 1 && Math.abs(markerBearing()) < 1"
+        )
+        marker = page.get_by_role("img", name="Live location")
+        anchor = marker.bounding_box()
+        traffic = []
+        page.on("request", lambda req: traffic.append(req.url))
+        page.evaluate("face(310)")
+        page.wait_for_function(
+            "Math.abs(mapBearing() + 50) < 1 && Math.abs(markerBearing()) < 1"
+        )
+        expect(panel).to_contain_text("Facing NW")
+        expect(panel).to_contain_text("7.4 km")
+        for axis in ("x", "y"):
+            self.assertAlmostEqual(anchor[axis], marker.bounding_box()[axis], delta=2)
+        page.get_by_role("button", name="Reset north", exact=False).click()
+        expect(panel.get_by_role("button", name="Recenter")).to_be_visible()
+        page.evaluate("face(60)")
+        page.wait_for_function("Math.abs(markerBearing() - 60) < 1")
+        self.assertAlmostEqual(page.evaluate("mapBearing()"), 0, delta=1)
+        self.click("Recenter")
+        page.wait_for_function(
+            "Math.abs(mapBearing() - 60) < 1 && Math.abs(markerBearing()) < 1"
+        )
+        self.click("Zoom in")
+        expect(panel.get_by_role("button", name="Recenter")).to_be_visible()
+        for axis in ("x", "y"):
+            self.assertAlmostEqual(anchor[axis], marker.bounding_box()[axis], delta=2)
+        page.mouse.move(800, 350)
+        page.mouse.down(button="right")
+        page.mouse.move(1000, 400, steps=12)
+        page.mouse.up(button="right")
+        page.wait_for_function("Math.abs(mapBearing() - 60) > 5")
+        page.wait_for_timeout(500)
+        bearing = page.evaluate("mapBearing()")
+        page.evaluate("fix(103.86375, 1.28184); face(15)")
+        expect(panel).to_contain_text("Facing N")
+        self.assertAlmostEqual(page.evaluate("mapBearing()"), bearing, delta=1)
+        self.click("Recenter")
+        page.wait_for_function(
+            "Math.abs(mapBearing() - 15) < 1 && Math.abs(markerBearing()) < 1"
+        )
+        for axis in ("x", "y"):
+            self.assertAlmostEqual(anchor[axis], marker.bounding_box()[axis], delta=2)
+        self.assertEqual(traffic, [])
+        self.click("End navigation")
+        page.evaluate("face(160)")
+        expect(marker).to_have_count(0)
+        self.assertFalse(self.errors)
+
+    def test_live_compass_wheel_zoom_stays_put_through_an_automatic_reroute(self):
+        page = self.open(1280)
+        panel = self.watch()
+        self.compass()
+        self.plan_trip()
+        self.click("Start navigation")
+        page.wait_for_function("watches.length === 1")
+        page.evaluate("fix(103.8636,1.2816,6,9000);face(90)")
+        page.wait_for_function("Math.abs(mapBearing() - 90) < 1")
+        page.mouse.move(860, 370)
+        page.mouse.wheel(0, -120)
+        expect(panel.get_by_role("button", name="Recenter")).to_be_visible()
+        # A new route must not fit the bounds or resume following the device.
+        page.evaluate("fix(103.8881,1.2912,6,5000);fix(103.8881,1.2912);face(210)")
+        expect(panel).to_contain_text("2.9 km")
+        expect(panel).to_contain_text("Facing SW")
+        marker = page.get_by_role("img", name="Live location")
+        page.wait_for_function("Math.abs(markerBearing() - 120) < 1")
+        expect(marker).not_to_be_in_viewport()
+        self.assertAlmostEqual(page.evaluate("mapBearing()"), 90, delta=1)
+        self.click("Recenter")
+        page.wait_for_function(
+            "Math.abs(mapBearing() + 150) < 1 && Math.abs(markerBearing()) < 1"
+        )
+        expect(marker).to_be_in_viewport()
+        self.click("End navigation")
+        self.assertFalse(self.errors)
+
+    def test_live_compass_pinch_rotate_pan_and_recenter_from_collapsed_panel(self):
+        page = self.open(390)
+        panel = self.watch()
+        self.compass()
+        self.plan_trip()
+        self.click("Start navigation")
+        page.wait_for_function("watches.length === 1")
+        page.evaluate("fix(103.863846,1.281996);face(15)")
+        page.wait_for_function("Math.abs(mapBearing() - 15) < 1")
+        page.evaluate("""() => {
+          const mid = selector => {
+            const rect = document.querySelector(selector).getBoundingClientRect();
+            return [rect.x + rect.width/2, rect.y + rect.height/2];
+          };
+          window.markerPoint = () => mid('.moving-position');
+          window.scaleCheck = () => {
+            const [x,y] = mid('.sketch-point.origin');
+            const [a,b] = markerPoint();
+            return Math.hypot(a-x,b-y);
+          };
+        }""")
+        x, y = page.evaluate("markerPoint()")
+        distance = page.evaluate("scaleCheck()")
+        client = page.context.new_cdp_session(page)
+        self.addCleanup(client.detach)
+
+        def fingers(fraction):
+            radians = math.radians(60 * fraction)
+            radius = 40 + 46 * fraction
+            client.send(
+                "Input.dispatchTouchEvent",
+                {
+                    "type": "touchStart" if fraction == 0 else "touchMove",
+                    "touchPoints": [
+                        {
+                            "id": i,
+                            "x": x + 45 * fraction + sign * radius * math.cos(radians),
+                            "y": y + sign * radius * math.sin(radians),
+                        }
+                        for i, sign in enumerate([-1, 1], 1)
+                    ],
+                },
+            )
+
+        fingers(0)
+        for i in range(1, 13):
+            fingers(i / 12)
+            if i == 6:
+                page.evaluate("face(100)")
+        client.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+        expect(panel.get_by_role("button", name="Recenter")).to_be_visible()
+        page.wait_for_function("scaleCheck() > " + str(distance * 1.35))
+        page.wait_for_timeout(650)
+        manual = page.evaluate("mapBearing()")
+        self.assertGreater(abs(manual - 15), 20)
+        self.assertGreater(abs(page.evaluate("markerPoint()[0]") - x), 20)
+        page.evaluate("face(180)")
+        page.wait_for_function(
+            "Math.abs(Math.abs(markerBearing()+mapBearing()) - 180) < 1"
+        )
+        self.assertAlmostEqual(page.evaluate("mapBearing()"), manual, delta=1)
+        self.click("Collapse")
+        self.click("Recenter")
+        page.wait_for_function(
+            "Math.abs(Math.abs(mapBearing())-180)<1 && Math.abs(markerBearing()) < 1"
+        )
+        self.assertAlmostEqual(page.evaluate("scaleCheck()"), distance, delta=2)
+        self.click("Restore")
+        page.wait_for_function("Math.abs(markerPoint()[1] - " + str(y) + ") < 2")
+        self.assertAlmostEqual(page.evaluate("markerPoint()[0]"), x, delta=2)
+        expect(panel).to_contain_text("Facing S")
+        # Resetting north while facing south must rotate around the user,
+        # otherwise the bottom sheet can swallow the position marker.
+        page.get_by_role("button", name="Reset north", exact=False).click()
+        page.wait_for_function("Math.abs(mapBearing()) < 1")
+        self.assertAlmostEqual(page.evaluate("markerPoint()[1]"), y, delta=2)
+        self.assertAlmostEqual(abs(page.evaluate("markerBearing()")), 180, delta=1)
+        self.assertFalse(self.errors)
+
+    def test_live_compass_webkit_rotation_pause_and_cleanup(self):
+        page = self.open(320)
+        panel = self.watch()
+        self.compass()
+        self.plan_trip()
+        self.click("Start navigation")
+        page.wait_for_function("watches.length === 1")
+        page.evaluate("""fix(103.8636,1.2816);
+            orient('deviceorientation',{absolute:false,alpha:270})""")
+        expect(panel).to_contain_text("Moving E")
+        page.evaluate(
+            """orient('deviceorientation',{webkitCompassHeading:0,webkitCompassAccuracy:8})"""
+        )
+        expect(panel).to_contain_text("Facing N")
+        page.evaluate("""Object.defineProperty(screen.orientation,'angle',{value:90,configurable:true});
+            screen.orientation.dispatchEvent(new Event('change'))""")
+        page.wait_for_function("Math.abs(mapBearing() - 90) < 1")
+        expect(panel).to_contain_text("Facing E")
+        page.evaluate("visible(false);face(180);visible(true);fix(103.8636,1.2816)")
+        expect(panel).to_contain_text("Moving E")
+        self.assertEqual(page.evaluate("sensorRequests.length"), 1)
+        page.evaluate("""orient('deviceorientation',{webkitCompassHeading:180,webkitCompassAccuracy:5});
+            orient('deviceorientationabsolute',{absolute:true,alpha:null})""")
+        expect(panel).to_contain_text("Facing W")
+        page.evaluate(
+            "orient('deviceorientation',{webkitCompassHeading:100,webkitCompassAccuracy:-1})"
+        )
+        expect(panel).to_contain_text("Moving E")
+        page.evaluate("face(90);fix(103.9126,1.3008)")
+        expect(panel).to_contain_text("You’ve arrived")
+        page.evaluate("face(130)")
+        expect(page.locator(".moving-position")).to_have_count(0)
+        expect(panel).not_to_contain_text("Facing")
+        self.assertFalse(self.errors)
+
+    def test_live_compass_permission_denied_and_late_authorization(self):
+        page = self.open(390)
+        panel = self.watch()
+        self.compass("denied")
+        self.plan_trip()
+        self.click("Start navigation")
+        page.wait_for_function("watches.length === 1")
+        page.evaluate("fix(103.8636,1.2816);face(240)")
+        expect(panel).to_contain_text("Moving E")
+        expect(panel).to_contain_text("Turn right")
+        page.evaluate("""watches[0].good({coords:{longitude:103.8636, latitude:1.2816,
+            speed:0, heading:0, accuracy:5}, timestamp:Date.now()})""")
+        expect(panel.locator(".nav-direction")).to_be_empty()
+        expect(page.locator(".moving-position.has-heading")).to_have_count(0)
+        # Stopping should not snap the map back to north at every junction.
+        self.assertAlmostEqual(page.evaluate("mapBearing()"), 85, delta=1)
+        self.click("End navigation")
+        self.compass("pending")
+        self.click("Start navigation")
+        page.wait_for_function("watches.length === 2")
+        page.evaluate("fix(103.8636,1.2816)")
+        self.click("End navigation")
+        page.evaluate("allowSensor()")
+        page.evaluate("face(90)")
+        expect(panel).to_have_count(0)
+        expect(page.locator(".moving-position")).to_have_count(0)
         self.assertFalse(self.errors)
 
     def test_live_navigation_pauses_and_ignores_unreliable_or_late_location(self):

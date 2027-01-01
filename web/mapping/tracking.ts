@@ -88,12 +88,13 @@ export function trackPosition(
   map: Map,
   panel: HTMLElement,
   streets: LocalStreets,
-  onPan: () => void,
+  onManualView: () => void,
   switchView: () => void,
 ): ReturnType<ToolSketch["track"]> {
   const container = map.getContainer();
   const previous = {
     center: map.getCenter(),
+    padding: map.getPadding(),
     zoom: map.getZoom(),
     pitch: map.getPitch(),
     bearing: map.getBearing(),
@@ -146,60 +147,97 @@ export function trackPosition(
   dot.className = "moving-position";
   dot.role = "img";
   dot.ariaLabel = "Live location";
-  const marker = new Marker({ element: dot, rotationAlignment: "map" });
+  const marker = new Marker({
+    element: dot,
+    rotationAlignment: "map",
+    pitchAlignment: "viewport",
+  });
   let point: Point | undefined;
+  let bearing: number | undefined;
   let following = true;
   let first = true;
-  function center() {
-    if (!following || !point || removed) return;
+  // Move the camera's pivot into the exposed map. With a one-off offset,
+  // resetting north or zooming can swing the marker underneath the panel.
+  function visibleArea() {
     const sheet = panel.getBoundingClientRect();
     const view = container.getBoundingClientRect();
     const bottomSheet = sheet.width > view.width * 0.75;
-    // Center in the exposed portion of the map, outside the tool panel.
+    return {
+      top: 0,
+      right: 0,
+      left: bottomSheet ? 0 : Math.max(0, sheet.right - view.left),
+      bottom: bottomSheet ? Math.max(0, view.bottom - sheet.top) : 0,
+    };
+  }
+  let padding = visibleArea();
+  function center(turning = false) {
+    if (!following || !point || removed) return;
     map.easeTo({
       center: point,
-      zoom: first ? Math.max(16.5, map.getZoom()) : map.getZoom(),
-      offset: bottomSheet
-        ? [0, -(view.bottom - sheet.top) / 2]
-        : [(sheet.right - view.left) / 2, 0],
-      duration: first ? 0 : 300,
+      padding,
+      zoom: 16.5,
+      pitch: 0,
+      // Hold the last angle when the GPS course drops out at a stop.
+      bearing: bearing ?? (first ? 0 : map.getBearing()),
+      // The compass already interpolates angles on animation frames.
+      duration: first || turning ? 0 : 300,
     });
     first = false;
   }
-  const pan = map.on("movestart", (event) => {
-    if (!following || !event.originalEvent) return;
+  function manualView() {
     following = false;
-    onPan();
+    onManualView();
+  }
+  // A single wheel tick may be applied on a later frame, without an
+  // originalEvent on movestart. Release follow before the zoom starts.
+  const wheel = map.on("wheel", ({ originalEvent }) => {
+    if (originalEvent.deltaY) manualView();
   });
-  const resize = new ResizeObserver(center);
+  const manual = map.on("movestart", ({ originalEvent }) => {
+    if (
+      !originalEvent ||
+      originalEvent.type === "resize" ||
+      originalEvent.type === "orientationchange"
+    )
+      return;
+    manualView();
+  });
+  const resize = new ResizeObserver(() => {
+    padding = visibleArea();
+    center();
+  });
   resize.observe(panel);
   resize.observe(container);
   return {
     update(at, heading) {
+      const turning = at === point;
       point = at;
+      bearing = heading?.bearing;
       if (!point) {
         marker.remove();
         return;
       }
-      dot.classList.toggle(
-        "has-heading",
-        heading != null && Number.isFinite(heading),
-      );
-      marker.setLngLat(point).setRotation(heading ?? 0);
+      dot.classList.toggle("has-heading", bearing !== undefined);
+      dot.classList.toggle("has-compass", heading?.source === "compass");
+      if (!turning) marker.setLngLat(point);
+      marker.setRotation(bearing ?? 0);
       if (!dot.isConnected) marker.addTo(map);
-      center();
+      center(turning);
     },
     follow(enabled) {
       following = enabled;
       first = true;
-      center();
+      if (enabled) center();
+      // Route overview and arrival fit their own bounds around the sheet.
+      else map.setPadding(previous.padding);
     },
     remove() {
       if (removed) return;
       removed = true;
       following = false;
       resize.disconnect();
-      pan.unsubscribe();
+      wheel.unsubscribe();
+      manual.unsubscribe();
       load.unsubscribe();
       move.unsubscribe();
       marker.remove();

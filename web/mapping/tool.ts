@@ -107,14 +107,14 @@ export function mountTool(
         },
         center: () => map.getCenter().toArray(),
         search,
-        track(streets, onPan) {
+        track(streets, onManualView) {
           tracked?.remove();
           panel.restore();
           tracked = trackPosition(
             map,
             content.closest("dialog")!,
             streets,
-            onPan,
+            onManualView,
             switchTrackingView,
           );
           return tracked;

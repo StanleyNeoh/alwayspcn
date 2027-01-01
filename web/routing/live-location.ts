@@ -65,7 +65,7 @@ export function watchLocation(
     }
     function update({ coords, timestamp }: GeolocationPosition) {
       if (id !== generation || timestamp < last) return;
-      const { longitude, latitude, accuracy, heading } = coords;
+      const { longitude, latitude, accuracy, heading, speed } = coords;
       const age = Date.now() - timestamp;
       if (
         ![longitude, latitude, accuracy, age].every(Number.isFinite) ||
@@ -102,8 +102,12 @@ export function watchLocation(
         point: [longitude, latitude],
         accuracy,
         heading:
-          heading !== null && Number.isFinite(heading) && heading >= 0
-            ? heading
+          speed !== 0 &&
+          heading !== null &&
+          Number.isFinite(heading) &&
+          heading >= 0 &&
+          heading <= 360
+            ? heading % 360
             : null,
         time: timestamp,
       });

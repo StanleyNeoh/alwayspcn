@@ -1,7 +1,9 @@
 import { createPanel, type Panel } from "./panel";
 import { authorizedServices, type Manifest } from "./plugins";
+import { watchCompass } from "./compass";
 export type BrowserServices = {
   location?: Geolocation;
+  compass?: typeof watchCompass;
   speech?: () => SpeechSynthesis | undefined;
   wakeLock?: () => Promise<WakeLockSentinel> | undefined;
 };
@@ -42,6 +44,7 @@ function activate<T>(plugin: DatasetPlugin<T>, manifest: Manifest) {
       get location() {
         return navigator.geolocation;
       },
+      compass: watchCompass,
       speech: () => window.speechSynthesis,
       wakeLock: () => navigator.wakeLock?.request("screen"),
     }),

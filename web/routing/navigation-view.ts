@@ -17,6 +17,7 @@ import {
   type IconNode,
 } from "lucide";
 import { icon } from "../icons";
+import type { Heading } from "../mapping/contract";
 import type { Mode } from "./graph";
 import type { Cue, guidance } from "./guidance";
 import { distanceLabel } from "./stops";
@@ -51,7 +52,10 @@ export function navigationView(
   panel.className = "live-navigation";
   panel.ariaLabel = "Live navigation";
   panel.innerHTML = `
-    <div class="nav-header"><span></span><button aria-label="Voice guidance" hidden></button></div>
+    <div class="nav-header">
+      <div><span></span><small class="nav-direction"></small></div>
+      <button aria-label="Voice guidance" hidden></button>
+    </div>
     <div class="nav-cue">
       <div class="nav-arrow"></div>
       <div class="nav-prompt">
@@ -73,6 +77,7 @@ export function navigationView(
   const dialog = root.closest("dialog")!;
   dialog.scrollTop = 0;
   const label = panel.querySelector<HTMLElement>(".nav-header span")!;
+  const direction = panel.querySelector<HTMLElement>(".nav-direction")!;
   const audio = panel.querySelector<HTMLButtonElement>(".nav-header button")!;
   const voice = voiceGuidance(audio, signal, speech);
   const arrow = panel.querySelector<HTMLElement>(".nav-arrow")!;
@@ -83,6 +88,12 @@ export function navigationView(
   const stats = panel.querySelector<HTMLElement>(".nav-stats")!;
   const [time, distance, arrival] = stats.querySelectorAll("b");
   const camera = panel.querySelector<HTMLButtonElement>(".nav-camera")!;
+  const recenter = document.createElement("button");
+  recenter.className = "nav-recenter";
+  recenter.title = recenter.ariaLabel = "Recenter";
+  recenter.append(icon(LocateFixed, 19));
+  recenter.onclick = () => camera.click();
+  dialog.querySelector(".panel-bar")!.append(recenter);
   const reroute = panel.querySelector<HTMLButtonElement>(".nav-reroute")!;
   const end = panel.querySelector<HTMLButtonElement>(".nav-end")!;
   end.onclick = close;
@@ -110,6 +121,10 @@ export function navigationView(
     stats.hidden = dismount.hidden = reroute.hidden = true;
   }
   function follow(enabled: boolean) {
+    recenter.hidden = enabled;
+    camera.title = enabled
+      ? "Show the whole route"
+      : "Restore position, heading and zoom";
     camera.replaceChildren(
       icon(enabled ? RouteIcon : LocateFixed, 18),
       enabled ? "Overview" : "Recenter",
@@ -131,10 +146,12 @@ export function navigationView(
     follow,
     remove() {
       delete dialog.dataset.guidance;
+      recenter.remove();
       panel.remove();
     },
     waiting(title: string, message: string) {
       voice.reset();
+      direction.textContent = "";
       label.replaceChildren(icon(LocateOff, 18), "Live navigation");
       display(LocateFixed, title, message, "", true);
     },
@@ -143,6 +160,22 @@ export function navigationView(
         icon(cycling ? Bike : Footprints),
         "Live · ±" + Math.ceil(metres) + " m",
       );
+    },
+    direction(heading?: Heading) {
+      let text = "";
+      if (heading) {
+        const angle = Math.round(heading.bearing) % 360;
+        const cardinal = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][
+          Math.round(angle / 45) % 8
+        ];
+        text =
+          (heading.source === "compass" ? "Facing " : "Moving ") +
+          cardinal +
+          " · " +
+          angle +
+          "°";
+      }
+      if (direction.textContent !== text) direction.textContent = text;
     },
     off(gap: number, busy: boolean, error?: string, joining = false) {
       const title = joining ? "Join the route" : "Off route";
@@ -207,7 +240,8 @@ export function navigationView(
         "Navigation ended",
       );
       display(arrived ? Flag : LocateOff, title, explanation, "", !arrived);
-      audio.hidden = camera.hidden = true;
+      direction.textContent = "";
+      audio.hidden = camera.hidden = recenter.hidden = true;
       end.textContent = arrived ? "Done" : "Back to route";
       end.focus({ preventScroll: true });
     },

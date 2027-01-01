@@ -36,6 +36,13 @@
         gap: 8px;
         align-items: center;
       }
+      .nav-direction:not(:empty) {
+        display: block;
+        margin-top: 1px;
+        color: var(--sub);
+        font-size: 12px;
+        font-weight: 650;
+      }
       button {
         margin-left: auto;
         border-radius: 50%;
@@ -165,8 +172,17 @@
   }
 }
 .mapping .workspace-panel[open]:has(.live-navigation) {
-  .panel-bar button:nth-child(2) {
+  .panel-bar button:nth-child(2),
+  &:not([data-size="collapsed"]) .nav-recenter {
     display: none !important;
+  }
+  .nav-recenter {
+    order: -1;
+    color: var(--forest);
+    background: var(--active);
+  }
+  &[data-size="collapsed"]:has(.nav-recenter:not([hidden]))::before {
+    width: calc(100% - 132px);
   }
   &[data-size="collapsed"]::before {
     content: attr(data-guidance);

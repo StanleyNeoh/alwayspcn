@@ -61,6 +61,8 @@ export interface LinePlugin {
 }
 
 export type Point = [number, number];
+/** Clockwise from north. A device can face away from its direction of travel. */
+export type Heading = { bearing: number; source: "compass" | "course" };
 export interface SketchStroke {
   color: string;
   lines: Point[][];
@@ -77,12 +79,12 @@ export interface Sketch {
 }
 export interface ToolSketch extends Sketch {
   buttonPlacement: HTMLElement;
-  /** Display a moving point supplied by the tool. Panning releases the camera. */
+  /** Follow a moving point and bearing until the user adjusts the camera. */
   track(
     streets: LocalStreets,
-    onPan: () => void,
+    onManualView: () => void,
   ): {
-    update(at?: Point, heading?: number | null): void;
+    update(at?: Point, heading?: Heading): void;
     follow(enabled: boolean): void;
     remove(): void;
   };

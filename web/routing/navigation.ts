@@ -1,4 +1,4 @@
-import type { ToolSketch } from "../mapping/contract";
+import type { Heading, ToolSketch } from "../mapping/contract";
 import { activePath, coverage } from "./coverage";
 import { navigationDevice } from "./device";
 import { guidance, separation, type Route } from "./guidance";
@@ -39,7 +39,8 @@ export function startNavigation(
   );
   let device: ReturnType<typeof navigationDevice>;
   let display: ReturnType<ToolSketch["track"]> | undefined;
-  let following = true;
+  let camera: "follow" | "overview" | "manual" = "follow";
+  let facing: number | null = null;
   let match = guidance(route, input.mode);
   let viaOffset = 0;
   let latest: Fix | undefined;
@@ -56,6 +57,20 @@ export function startNavigation(
   let drawn: number | undefined;
   let busy = false;
   let expires = Infinity;
+
+  // A turn in place only changes the marker and camera. It must never
+  // advance a waypoint, repeat a voice cue or cause a route calculation.
+  function showPosition() {
+    if (!latest || tracking.signal.aborted || document.hidden) return;
+    const heading: Heading | undefined =
+      facing !== null
+        ? { bearing: facing, source: "compass" }
+        : latest.heading !== null
+          ? { bearing: latest.heading, source: "course" }
+          : undefined;
+    display?.update(latest.point, heading);
+    view.direction(heading);
+  }
 
   function waiting(title: string, detail: string) {
     latest = off = undefined;
@@ -76,7 +91,7 @@ export function startNavigation(
       return;
     }
     latest = fix;
-    display?.update(fix.point, fix.heading);
+    showPosition();
     view.accuracy(fix.accuracy);
     const state = match(fix.point, fix.accuracy, fix.time);
     if (state.status === "arrived") {
@@ -156,7 +171,7 @@ export function startNavigation(
       off = undefined;
       view.resetVoice();
       map.draw(route.stops, coverage(route, input.mode === "cycling").strokes);
-      if (!following) map.fit(route.geometry);
+      if (camera === "overview") map.fit(route.geometry);
       update(latest);
     } catch (error) {
       attempt.error =
@@ -169,16 +184,17 @@ export function startNavigation(
 
   view.reroute.onclick = () => void reroute();
   view.camera.onclick = () => {
-    following = !following;
-    view.follow(following);
-    display?.follow(following);
-    if (!following) map.fit(route.geometry);
+    camera = camera === "follow" ? "overview" : "follow";
+    view.follow(camera === "follow");
+    display?.follow(camera === "follow");
+    if (camera === "overview") map.fit(route.geometry);
   };
   async function prepare() {
     try {
       device = navigationDevice(read, version, session.signal);
       display = map.track(device.streets, () => {
-        following = false;
+        if (tracking.signal.aborted || camera === "manual") return;
+        camera = "manual";
         view.follow(false);
       });
       expires = Date.parse(await device.ready);
@@ -200,6 +216,10 @@ export function startNavigation(
     }
   }
   window.addEventListener("pagehide", close, { signal: session.signal });
+  services.compass?.((bearing) => {
+    facing = bearing;
+    showPosition();
+  }, tracking.signal);
   void prepare();
   return () => {
     tracking.abort();

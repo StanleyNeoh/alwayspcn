@@ -299,10 +299,27 @@
       0 2px 7px #19375b66;
     pointer-events: none;
     z-index: 1;
+    &.has-compass::after {
+      content: "";
+      position: absolute;
+      width: 88px;
+      height: 88px;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      background: radial-gradient(
+        circle,
+        transparent 16px,
+        #0863d14d 17px,
+        #0863d100 44px
+      );
+      clip-path: polygon(50% 50%, 14% 0, 86% 0);
+    }
     &.has-heading::before {
       content: "";
       position: absolute;
-      top: -16px;
+      top: -18px;
+      z-index: 1;
       left: 50%;
       transform: translateX(-50%);
       border: 7px solid transparent;
