@@ -19,9 +19,11 @@ import type { Read } from "./load";
 import { MAX_STOPS, directionsRequest, fieldName } from "./stops";
 import { stopInput } from "./stop-input";
 import { routeResults } from "./route-results";
+import { startNavigation } from "./navigation";
 import type { Mode } from "./graph";
 import { penaltyEditor } from "./penalty-editor";
 import "./directions.css";
+import "./navigation.css";
 
 function control(name: string, shape: IconNode, run: () => void, text = false) {
   const button = document.createElement("button");
@@ -75,6 +77,7 @@ export function directions(
   let recovery = interrupted();
   let retry = false;
   let restoreRoute: (() => void) | undefined;
+  let endNavigation: (() => void) | undefined;
   server.checked = consent();
   const cycling = control("Cycling", Bike, () => switchMode("cycling"), true);
   const walking = control(
@@ -140,7 +143,7 @@ export function directions(
     });
   }
   function selected(point: Point, name?: string, keyboard = false) {
-    if (active === -1 || !settings.hidden) return;
+    if (endNavigation || active === -1 || !settings.hidden) return;
     if (name) names.set(point, name);
     points[active] = point;
     const next = points.findIndex((p) => !p);
@@ -198,6 +201,8 @@ export function directions(
   }
 
   function reset() {
+    endNavigation?.();
+    endNavigation = undefined;
     clearTimeout(timer);
     controller?.abort();
     controller = undefined;
@@ -268,8 +273,36 @@ export function directions(
       if (signal.aborted) return;
       feedback.textContent = "";
       cancel.hidden = true;
-      restoreRoute = routeResults(results, map, data, pins, mode, () =>
-        adjust.click(),
+      const location = services.location;
+      restoreRoute = routeResults(
+        results,
+        map,
+        data,
+        pins,
+        mode,
+        () => adjust.click(),
+        location?.watchPosition
+          ? (route, restore) => {
+              if (endNavigation) return;
+              endNavigation = startNavigation(
+                root,
+                map,
+                {
+                  read,
+                  services: { ...services, location },
+                  version: data.graph.version,
+                  route,
+                  input,
+                  destination: names.get(pins.at(-1)!),
+                },
+                () => {
+                  endNavigation?.();
+                  endNavigation = undefined;
+                  restore();
+                },
+              );
+            }
+          : undefined,
       );
     } catch (error) {
       if (signal.aborted) return;
@@ -285,6 +318,7 @@ export function directions(
   render(0);
   if (destination) map.fit([destination]);
   return () => {
+    endNavigation?.();
     stopWatching?.();
     clearTimeout(timer);
     controller?.abort();

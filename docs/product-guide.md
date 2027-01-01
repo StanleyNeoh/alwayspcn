@@ -10,7 +10,7 @@
 
 Try **Marina Barrage** to **West Coast Park** to compare three cycling routes on the starter map with the default road penalties. You can also start from **Search places**, select your destination and choose **Directions**.
 
-**Locate me** shows your position once. On a phone or laptop you can tap it again to update the pin. The planner does not track your progress, give turn-by-turn directions or reroute as you move.
+**Locate me** shows your position once. Tap again to update the pin. Continuous location updates begin when you choose **Start navigation**.
 
 [From and To on a phone](screenshots/from-to-mobile.png) · [Route choices](screenshots/route-mobile.png)
 
@@ -23,6 +23,20 @@ Coverage depends on OpenStreetMap. A building pin may be some distance from the 
 ### Change the stops
 
 Select a field to replace it. Use the double arrow to reverse the trip. **Add stop** inserts a waypoint before the destination. Move or remove intermediate stops with their arrows and ×. The circular arrow clears the trip. On a small screen, use the down arrow to collapse the panel and see more of the map.
+
+## Navigate on the web
+
+1. Open the site on your phone or laptop over HTTPS, or use localhost for development. In **Plan route**, use the crosshair beside **From** to start where you are. Set your destination and pick a route.
+2. Select **Start navigation** and allow location. Keep the screen on and the tab visible. The app requests a screen wake lock where available. Switching tabs pauses tracking and returning resumes it.
+3. Follow the next turn and distance. The blue dot shows your position and the grey line shows where you’ve been. The panel estimates time left, remaining distance and arrival time using the planner’s walking and riding speeds. **Walk your bike** marks dismount sections.
+4. Select **Overview** or drag the map to look around. **Recenter** follows you again. On a phone, collapse the panel to keep the next instruction visible with more room for the map. The speaker button appears when a local English voice is available. Spoken directions start muted.
+5. **End navigation** returns to your selected route. Closing the panel also stops location updates. At the end of the mapped path, tracking stops automatically. If the destination pin is over 25 m away, check how to reach it from the path.
+
+[See the next turn on a phone](screenshots/navigation-mobile.png) during a simulated trip from Gardens by the Bay to East Coast Park.
+
+If your start is away from the mapped path, **Join the route** shows the gap. Check for a safe way to reach it. If you leave the route, the app waits for several seconds of accurate readings before recalculating. **Reroute now** requests an immediate calculation. Rerouting keeps your mode, road penalties, destination and any remaining waypoints. If a new route is unavailable, the previous line stays visible.
+
+Directions come from mapped paths and junctions. Some have no names. Nearby paths, buildings and bridges can confuse positioning. Follow local signs and check crossings, closures and diversions yourself.
 
 ## Compare routes
 
@@ -81,7 +95,8 @@ On the web, open **Menu → Mobile apps** or visit [the local apps section](http
 
 ## Privacy and connectivity
 
-- Place suggestions and route calculation run on your device by default. The app retrieves map data, so tile and viewport requests can reveal the area being viewed. An external place provider, when explicitly used, receives the search.
+- Place suggestions and route calculation run on your device by default. While planning, tile and map layer requests can reveal the area being viewed. An external place provider, when explicitly used, receives the search.
+- Live navigation switches to a simplified map drawn from the downloaded Singapore routing graph. It can fetch that public graph at startup. The app keeps live positions and reroutes on your device, including when the original route was calculated on the server. It does not save a journey history.
 - The first calculation needs a graph download. An already loaded app can reuse a valid cached graph during a connection failure. Expired or withdrawn releases are rejected. A complete offline map is unavailable.
 - In **Route settings**, open **Calculation** on web and enable **Calculate on server** to opt in. Only the separate calculate button sends the stops, travel mode and penalties. The choice persists on that device. Turn it off to return to automatic local calculation.
 
@@ -93,5 +108,8 @@ On the web, open **Menu → Mobile apps** or visit [the local apps section](http
 | Stop is too far away | Move it to a nearby accessible path. Each stop must match an eligible segment within 250 m. |
 | No alternative | Adjust the road penalties or move a waypoint. Some areas have only one viable connection. |
 | Calculation interrupted | Retry locally. A slow device can use server calculation with permission. |
+| Location blocked | Allow location in your browser and device settings, then start navigation again. |
+| Waiting for better accuracy | Enable precise location or move into the open. Guidance pauses when reported uncertainty exceeds 50 m. Some laptops can only provide a coarse position. |
+| Local map unavailable | Reconnect and calculate a new route to get a matching, unexpired graph. |
 | Stale or missing layers | Open **Data sources**. Check the connection and the [refresh status](network-operations.md#monitoring-and-recovery). |
 | Blank map | Enable WebGL 2, check tile connectivity and reload. |

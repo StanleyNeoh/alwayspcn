@@ -1,6 +1,6 @@
 # AlwaysPCN
 
-AlwaysPCN is a map and route planner for walking and cycling in Singapore.
+AlwaysPCN is a map, route planner and navigation app for walking and cycling in Singapore.
 
 ## Language
 
@@ -72,10 +72,16 @@ A **Plugin** that supplies the interactive map, its controls and the display of 
 _Avoid_: Basemap provider, map shell
 
 **Routing Plugin**:
-A **Plugin** that plans a journey and compares routes for a **Travel Mode**.
+A **Plugin** that plans a journey and compares routes for a **Travel Mode**. On the web it also provides **Live Navigation**.
 _Avoid_: Routing engine, mapping plugin
 
 ## Routing
+
+**Live Navigation**:
+Guidance along a selected route using the device’s changing location. The web app shows the next turn, remaining distance and estimated arrival while the tab is visible.
+
+**Rerouting**:
+Calculating a replacement route from the current location through the remaining **Waypoints** to the destination. During **Live Navigation**, the device performs this calculation.
 
 **Travel Mode**:
 The way someone travels, which determines which paths they may use.

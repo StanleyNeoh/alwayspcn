@@ -77,7 +77,21 @@ export interface Sketch {
 }
 export interface ToolSketch extends Sketch {
   buttonPlacement: HTMLElement;
+  /** Display a moving point supplied by the tool. Panning releases the camera. */
+  track(
+    streets: LocalStreets,
+    onPan: () => void,
+  ): {
+    update(at?: Point, heading?: number | null): void;
+    follow(enabled: boolean): void;
+    remove(): void;
+  };
 }
+/** A fully on-device background. Live viewport bounds must stay local. */
+export type LocalStreets = (
+  bounds: [number, number, number, number],
+  zoom: number,
+) => Promise<FeatureCollection<LineString, { kind: string; name?: string }>>;
 export interface MapTool {
   id: string;
   name: string;

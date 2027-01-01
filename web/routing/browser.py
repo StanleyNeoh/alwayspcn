@@ -43,6 +43,7 @@ def fixture():
                 ],
                 "xy": [103.8636, 1.2816, 103.9126, 1.3008, 103.88, 1.308],
                 "links": [0, 1, 5800, 15, 1, 0, 2, 3500, 31, 2, 2, 1, 3900, 31, 3],
+                "names": {"1": "Coast Road", "3": "East Park Connector"},
             },
         }
     )
@@ -339,6 +340,359 @@ class SingaporePlanner(unittest.TestCase):
         expect(page.get_by_text("Plugins", exact=True)).to_be_visible()
         self.assertFalse(self.errors)
 
+    def plan_trip(self):
+        for label, place in [("From", "Gardens by the Bay"), ("To", "East Coast Park")]:
+            field = self.field(label)
+            field.fill(place)
+            field.press("Enter")
+        expect(self.page.locator(".comparison")).to_contain_text("7.4 km")
+
+    def test_live_navigation_on_a_phone(self):
+        page = self.open(320)
+        page.context.grant_permissions(["geolocation"])
+
+        def move(lng, lat):
+            page.context.set_geolocation(
+                {"longitude": lng, "latitude": lat, "accuracy": 5}
+            )
+
+        move(103.8636, 1.2816)
+        self.plan_trip()
+        marker = page.get_by_role("img", name="Live location")
+        expect(marker).to_have_count(0)
+        self.click("Start navigation")
+        panel = page.get_by_role("region", name="Live navigation")
+        expect(panel).to_contain_text("Turn right")
+        expect(panel).to_contain_text("East Park Connector")
+        expect(panel).to_contain_text("3.5 km")
+        expect(marker).to_be_in_viewport()
+        expect(self.field("To")).not_to_be_visible()
+        expect(page.get_by_role("button", name="Add stop")).not_to_be_visible()
+        expect(page.get_by_role("button", name="Expand")).not_to_be_visible()
+        self.assertLess(marker.bounding_box()["y"], panel.bounding_box()["y"])
+        expect(page.get_by_role("button", name="End navigation")).to_be_in_viewport()
+        self.assertTrue(panel.evaluate("el => el.scrollWidth <= el.clientWidth"))
+        move(103.8718, 1.2948)
+        expect(panel).to_contain_text("5.7 km")
+        self.click("Overview")
+        self.click("Recenter")
+        move(103.88, 1.308)
+        expect(panel).to_contain_text("3.9 km")
+        move(103.9126, 1.3008)
+        expect(panel).to_contain_text("You’ve arrived")
+        expect(marker).to_have_count(0)
+        self.click("Done")
+        expect(self.field("To")).to_have_value("East Coast Park")
+        expect(page.locator(".comparison")).to_contain_text("7.4 km")
+        self.assertEqual([r.method for r in self.requests], ["GET"])
+        self.assertFalse(self.errors)
+
+    def watch(self):
+        # Keep references to old callbacks so we can exercise late delivery.
+        self.page.evaluate("""() => {
+          window.watches = [];
+          window.stopped = [];
+          window.locks = 0;
+          Object.defineProperty(navigator, "wakeLock", {value: {
+            async request() {
+              locks++;
+              return {async release(){locks--}};
+            }
+          }});
+          Object.assign(navigator.geolocation, {
+            watchPosition(good, bad, options) {
+              watches.push({good, bad, options});
+              return watches.length - 1;
+            },
+            clearWatch(id) { stopped.push(id) },
+          });
+          window.fix = (longitude, latitude, accuracy = 6, age = 0, index = -1) =>
+            watches.at(index).good({
+              coords:{longitude,latitude,accuracy,heading:85},timestamp:Date.now()-age
+            });
+          window.visible = (yes) => {
+            Object.defineProperty(document, 'hidden', {configurable:true, value:!yes});
+            document.dispatchEvent(new Event('visibilitychange'));
+          };
+        }""")
+        return self.page.get_by_role("region", name="Live navigation")
+
+    def test_live_laptop_reroutes_locally_and_follows_until_panned(self):
+        page = self.open(1280)
+        panel = self.watch()
+        self.plan_trip()
+        self.assertEqual(page.evaluate("watches.length"), 0)
+        self.click("Start navigation")
+        page.wait_for_function("watches.length === 1")
+        self.assertTrue(page.evaluate("watches[0].options.enableHighAccuracy"))
+        page.evaluate("fix(103.8636,1.2816,6,9000)")
+        marker = page.get_by_role("img", name="Live location")
+        expect(marker).to_be_in_viewport()
+        self.assertGreater(marker.bounding_box()["x"], panel.bounding_box()["width"])
+        expect(panel).to_contain_text("7.4 km")
+        traffic = []
+        page.on("request", lambda r: traffic.append(r.url))
+        page.mouse.move(900, 270)
+        page.mouse.down()
+        page.mouse.move(1040, 280, steps=10)
+        page.mouse.up()
+        self.click("Recenter")
+        # A single bad fix must not discard a selected route.
+        page.evaluate("fix(103.8881,1.2912,6,8000)")
+        expect(panel).to_contain_text("Off route")
+        page.evaluate("fix(103.8636,1.2816,6,7000)")
+        expect(panel).to_contain_text("7.4 km")
+        # Two accurate fixes on the street alternative prompt a local reroute.
+        page.evaluate("fix(103.8881,1.2912,6,5000)")
+        page.evaluate("fix(103.8881,1.2912)")
+        expect(panel).to_contain_text("2.9 km")
+        expect(panel).to_contain_text("Destination ahead")
+        self.click("Overview")
+        self.expect_route_colors(False, connector=False, walk=False)
+        self.click("Recenter")
+        expect(marker).to_be_in_viewport()
+        page.mouse.click(700, 290)
+        self.assertEqual(traffic, [])
+        self.click("End navigation")
+        self.assertEqual(page.evaluate("[stopped,locks]"), [[0], 0])
+        page.evaluate("fix(103.9126,1.3008)")
+        expect(marker).to_have_count(0)
+        expect(panel).to_have_count(0)
+        expect(self.field("From")).to_have_value("Gardens by the Bay")
+        expect(page.locator(".comparison")).to_contain_text("7.4 km")
+        self.assertEqual(len(self.requests), 1)
+        self.assertFalse(self.errors)
+
+    def test_live_navigation_pauses_and_ignores_unreliable_or_late_location(self):
+        page = self.open(390)
+        panel = self.watch()
+        self.click("Walking")
+        self.plan_trip()
+        self.click("Start navigation")
+        page.wait_for_function("watches.length === 1")
+        marker = page.get_by_role("img", name="Live location")
+        page.evaluate("fix(103.9126,1.3008,5,45000)")
+        expect(panel).to_contain_text("Waiting for location")
+        page.evaluate("fix(103.9126,1.3008,350)")
+        expect(panel).to_contain_text("Waiting for better accuracy")
+        expect(marker).to_have_count(0)
+        page.evaluate("fix(103.8636,1.2816)")
+        expect(panel).to_contain_text("93 min")
+        page.evaluate("watches[0].bad({code:3})")
+        expect(panel).to_contain_text("Waiting for location")
+        expect(marker).to_have_count(0)
+        page.evaluate("fix(103.8636,1.2816)")
+        expect(marker).to_be_in_viewport()
+        page.evaluate("visible(false)")
+        self.assertEqual(page.evaluate("[stopped,locks]"), [[0], 0])
+        page.evaluate("fix(103.9126,1.3008)")
+        expect(panel).to_contain_text("Navigation paused")
+        expect(marker).to_have_count(0)
+        page.evaluate("visible(true)")
+        page.evaluate("fix(103.9126,1.3008,6,0,0)")
+        expect(panel).to_contain_text("Finding your location")
+        page.evaluate("fix(103.88,1.308)")
+        expect(panel).to_contain_text("3.9 km")
+        self.assertEqual(page.evaluate("locks"), 1)
+        self.click("Close panel")
+        self.assertEqual(page.evaluate("[stopped,locks]"), [[0, 1], 0])
+        page.evaluate("visible(false);visible(true);fix(103.8636,1.2816)")
+        self.assertEqual(page.evaluate("watches.length"), 2)
+        expect(marker).to_have_count(0)
+        self.assertFalse(self.errors)
+
+    def test_live_location_denied_then_retry_and_page_exit(self):
+        page = self.open(320)
+        panel = self.watch()
+        self.plan_trip()
+        self.click("Start navigation")
+        page.wait_for_function("watches.length === 1")
+        page.evaluate("watches[0].bad({code:1})")
+        expect(panel).to_contain_text("Location blocked")
+        self.assertEqual(page.evaluate("[stopped,locks]"), [[0], 0])
+        self.click("Back to route")
+        self.click("Start navigation")
+        page.wait_for_function("watches.length === 2")
+        page.evaluate("fix(103.8636,1.2816)")
+        expect(panel).to_contain_text("Turn right")
+        page.set_viewport_size({"width": 667, "height": 375})
+        page.wait_for_function("""() => {
+            const pin = document.querySelector('.moving-position')?.getBoundingClientRect();
+            const sheet = document.querySelector('dialog.workspace-panel').getBoundingClientRect();
+            return pin && pin.left > sheet.right && pin.right < innerWidth;
+        }""")
+        self.click("Overview")
+        self.click("Recenter")
+        self.click("Collapse")
+        expect(page.locator(".workspace-panel")).to_have_attribute(
+            "data-guidance", "Turn right · In 3.5 km"
+        )
+        self.click("Restore")
+        page.evaluate("window.dispatchEvent(new Event('pagehide'))")
+        self.assertEqual(page.evaluate("[stopped,locks]"), [[0, 1], 0])
+        expect(panel).to_have_count(0)
+        self.assertFalse(self.errors)
+
+    def test_live_guidance_distinguishes_mapped_path_from_pins(self):
+        page = self.open(390)
+        panel = self.watch()
+        for label, value in [("From", "1.2816,103.8629"), ("To", "1.3008,103.9133")]:
+            field = self.field(label)
+            field.fill(value)
+            field.press("Enter")
+        self.click("Start navigation")
+        page.wait_for_function("watches.length === 1")
+        page.evaluate("fix(103.8629,1.2816)")
+        expect(panel).to_contain_text("Join the route")
+        expect(panel).to_contain_text("78 m away")
+        page.evaluate("fix(103.8636,1.2816)")
+        expect(panel).to_contain_text("Turn right")
+        page.evaluate("fix(103.9126,1.3008)")
+        expect(panel).to_contain_text("End of route")
+        expect(panel).to_contain_text("78 m from the path")
+        self.assertEqual(page.evaluate("stopped"), [0])
+        self.assertFalse(self.errors)
+
+    def test_live_server_alternative_downloads_only_the_public_graph(self):
+        page = self.open(1280)
+        panel = self.watch()
+        self.click("Route settings")
+        page.get_by_text("Calculation", exact=True).click()
+        page.get_by_label("Calculate on server").check()
+        self.click("Done")
+        methods = []
+
+        def calculate(route):
+            methods.append(route.request.method)
+            if route.request.method == "GET":
+                self.assertEqual(
+                    parse_qs(urlsplit(route.request.url).query), {"compress": ["gzip"]}
+                )
+                return route.fallback()
+            request = route.request.post_data_json
+            stops = [request["origin"], request["destination"]]
+            route.fulfill(
+                json={
+                    "graph": {
+                        "version": self.graph["version"],
+                        "source": json.loads(self.graph["payload"])["source"],
+                    },
+                    "routes": [
+                        {
+                            "geometry": [stops[0], [103.88, 1.308], stops[1]],
+                            "stops": stops,
+                            "metres": 7400,
+                            "minutes": 30,
+                            "segments": [
+                                {"metres": 3500, "attributes": {"pcn": True}},
+                                {"metres": 3900, "attributes": {"pcn": True}},
+                            ],
+                        },
+                        {
+                            "geometry": stops,
+                            "stops": stops,
+                            "metres": 5800,
+                            "minutes": 24,
+                            "segments": [{"metres": 5800, "attributes": {"pcn": None}}],
+                        },
+                    ],
+                }
+            )
+
+        page.route("**/api/graph*", calculate)
+        for label, place in [("From", "Gardens by the Bay"), ("To", "East Coast Park")]:
+            field = self.field(label)
+            field.fill(place)
+            field.press("Enter")
+        self.click("Calculate on server")
+        alternative = page.locator(".comparison button").nth(1)
+        alternative.click()
+        self.assertEqual(methods, ["POST"])
+        self.click("Start navigation")
+        page.wait_for_function("watches.length === 1")
+        page.evaluate("fix(103.8636,1.2816,6,6000)")
+        expect(panel).to_contain_text("5.8 km")
+        page.evaluate("fix(103.88,1.308,6,5000);fix(103.88,1.308)")
+        expect(panel).to_contain_text("3.9 km")
+        self.click("End navigation")
+        expect(alternative).to_have_attribute("aria-pressed", "true")
+        self.assertEqual(methods, ["POST", "GET"])
+        self.assertFalse(self.errors)
+
+    def test_live_reroute_retains_pending_waypoints_and_original_settings(self):
+        page = self.open(390)
+        panel = self.watch()
+        page.evaluate("""() => {
+          window.jobs = [];
+          const post = Worker.prototype.postMessage;
+          Worker.prototype.postMessage = function(...args) {
+            if (args[0]?.kind === "reroute") jobs.push(args[0].input);
+            return post.apply(this,args);
+          };
+        }""")
+        self.plan_trip()
+        for n, coords in enumerate(["1.308,103.88", "1.3044,103.8963"], 1):
+            self.click("Add stop")
+            field = self.field("Via " + str(n))
+            field.fill(coords)
+            field.press("Enter")
+            expect(page.locator(".comparison")).to_be_visible()
+        self.click("Start navigation")
+        page.wait_for_function("watches.length === 1")
+        page.evaluate("fix(103.88,1.308);fix(103.880326,1.307928)")
+        expect(panel).to_contain_text("Waypoint 2")
+        page.evaluate("fix(103.70,1.35)")
+        self.click("Reroute now")
+        expect(panel).to_contain_text("No mapped path within 250 m")
+        page.evaluate("fix(103.8881,1.2912)")
+        self.click("Reroute now")
+        expect(panel).to_contain_text("Distance left")
+        jobs = page.evaluate("jobs")
+        self.assertEqual(len(jobs), 2)
+        for job in jobs:
+            self.assertEqual(job["waypoints"], [[103.8963, 1.3044]])
+            self.assertEqual(job["destination"], [103.9126, 1.3008])
+            self.assertEqual(job["mode"], "cycling")
+            self.assertEqual(job["penalties"]["pcn"], 0.5)
+        self.click("End navigation")
+        expect(self.field("Via 1")).to_have_value("1.308, 103.88")
+        self.assertFalse(self.errors)
+
+    def test_live_voice_requires_a_local_voice_and_an_explicit_start(self):
+        page = self.open(320)
+        panel = self.watch()
+        page.evaluate("""() => {
+          window.spoken = [];
+          window.voices = [{lang:'en-US',localService:false}];
+          Object.defineProperty(window, 'speechSynthesis', {value:
+            Object.assign(new EventTarget(), {
+              getVoices: () => voices,
+              speak: (u) => spoken.push([u.text, u.voice.localService]), cancel: () => {},
+            })});
+          window.SpeechSynthesisUtterance = class { constructor(text) {this.text = text} };
+        }""")
+        self.plan_trip()
+        self.click("Start navigation")
+        page.wait_for_function("watches.length === 1")
+        page.evaluate("fix(103.8636,1.2816)")
+        voice = panel.get_by_role("button", name="Voice guidance")
+        expect(voice).to_be_hidden()
+        page.evaluate("""voices.push({lang:'en-SG',localService:true});
+            speechSynthesis.dispatchEvent(new Event('voiceschanged'))""")
+        expect(voice).to_be_in_viewport()
+        self.assertEqual(page.evaluate("spoken"), [])
+        self.click("Voice guidance")
+        page.evaluate("fix(103.864,1.282244);fix(103.864,1.282244)")
+        self.assertEqual(
+            page.evaluate("spoken"),
+            [["In 3.5 km, Turn right onto East Park Connector.", True]],
+        )
+        self.click("Voice guidance")
+        page.evaluate("fix(103.9126,1.3008)")
+        expect(panel).to_contain_text("You’ve arrived")
+        self.assertEqual(page.evaluate("[stopped,locks,spoken.length]"), [[0], 0, 1])
+        self.assertFalse(self.errors)
+
     def test_place_to_directions(self):
         page = self.open(390)
         self.click("Close panel")
@@ -492,7 +846,7 @@ class SingaporePlanner(unittest.TestCase):
         self.assertTrue(sent[0]["serverConsent"])
         if phone:
             expect(page.get_by_role("button", name="Expand")).to_be_visible()
-        expect(page.get_by_text("Start navigation")).to_have_count(0)
+        expect(page.get_by_role("button", name="Start navigation")).to_be_visible()
         rows = page.get_by_role("list", name="Route suggestions").get_by_role("button")
         expect(rows).to_have_count(3)
         expect(rows.first).to_have_attribute("aria-pressed", "true")

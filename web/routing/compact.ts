@@ -4,7 +4,7 @@ import type { Request, Edge, project } from "./solve";
 type Point = Request["origin"];
 
 export function compactNetwork(
-  { xy, links, pathTypes }: Graph["compact"],
+  { xy, links, pathTypes, names }: Graph["compact"],
   mode: Request["mode"],
   inputs: Point[],
   nodes: Record<string, Point>,
@@ -104,13 +104,27 @@ export function compactNetwork(
     add(i, a, links[i + 1], 1 - t);
   }
 
-  function describe(arc: number): Edge {
+  function describe(arc: number, index: number, path: number[]): Edge {
     const piece = arc >> 1,
       i = record[piece],
       reverse = arc & 1;
+    // A bend in a single path is different from a choice at a junction.
+    // The adjacency list already respects access and one-way restrictions.
+    const from = to[arc ^ 1];
+    const previousNode = index ? to[path[index - 1] ^ 1] : -1;
+    let junction = false;
+    for (let exit = head[from]; exit !== -1; exit = next[exit]) {
+      if (to[exit] !== previousNode && to[exit] !== to[arc]) {
+        junction = true;
+        break;
+      }
+    }
+    const name = names?.[links[i + 4]];
     return {
-      from: remember(to[arc ^ 1]),
+      from: remember(from),
       to: remember(to[arc]),
+      name: typeof name === "string" ? name : undefined,
+      junction,
       original: [String(links[i + reverse]), String(links[i + 1 - reverse])],
       metres: length[piece],
       dismount: mode === "cycling" && !!(links[i + 3] & 32),
@@ -173,12 +187,12 @@ export function compactNetwork(
     }
     throw failed(index, "No connected path for this travel mode.");
   }
-  function candidates(rates: number[]) {
+  function candidates(rates: number[], compare: boolean) {
     // Only discovery uses the penalty. Rank by the unmodified preference cost.
     const result = [];
     // First look for a close alternative within the planner's 20% window.
     // A large initial penalty can skip useful routes with a shared approach.
-    for (const factor of [1, 1.2, 1.5, 2]) {
+    for (const factor of compare ? [1, 1.2, 1.5, 2] : [1]) {
       const arcs: number[] = [];
       for (let index = 1; index < stops.length; index++) {
         for (const arc of leg(index, factor, rates)) arcs.push(arc);

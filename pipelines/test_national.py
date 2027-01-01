@@ -54,6 +54,20 @@ def test_mode_specific_return_paths_and_lineage(tmp_path):
     assert graph["links"][2] == pytest.approx(11.129, abs=0.005)
 
 
+def test_guidance_only_names_routable_ways(tmp_path):
+    graph = extract(
+        tmp_path,
+        [
+            ([1, 2, 3], {"name": "Example", "name:en": "Example Road"}),
+            ([3, 4], {"bridge:name": "Example Bridge"}),
+            ([4, 5], {}),
+            ([6, 7], {"name": "Unconnected Road"}),
+            ([5, 8], {"name": "Inaccessible", "access": "private"}),
+        ],
+    )
+    assert graph["names"] == {"1": "Example Road", "2": "Example Bridge"}
+
+
 def test_restrictions_and_grade_separation(tmp_path):
     graph = extract(
         tmp_path,

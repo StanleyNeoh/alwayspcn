@@ -2,11 +2,17 @@ import { Navigation2 } from "lucide";
 import { icon } from "../icons";
 import type { LocalSearch } from "./search";
 import type { mountPlaces } from "./places";
-import { LngLatBounds, Marker, type Map } from "maplibre-gl";
+import {
+  LngLatBounds,
+  Marker,
+  type Map,
+  type GeoJSONSource,
+} from "maplibre-gl";
 import type { Panel } from "../panel";
 import type { ToolButton } from "../shell";
-import type { MapTool, Point, SketchStroke } from "./contract";
+import type { MapTool, Point, SketchStroke, ToolSketch } from "./contract";
 import { sketchShape } from "./sketch";
+import { trackPosition } from "./tracking";
 
 export function mountTool(
   { trigger, placement }: ToolButton,
@@ -15,6 +21,7 @@ export function mountTool(
   tool: MapTool,
   register: ReturnType<typeof mountPlaces>,
   search: LocalSearch,
+  switchTrackingView: () => void,
 ) {
   trigger.className = "map-tool";
   trigger.title = trigger.ariaLabel = tool.name;
@@ -25,6 +32,7 @@ export function mountTool(
   let opened = false;
   function open(returnTo: HTMLElement, at?: Point, name?: string) {
     const content = document.createElement("section");
+    let tracked: ReturnType<ToolSketch["track"]> | undefined;
     content.className = "places map-sketch";
     content.ariaLabel = tool.name;
     panel.open(content, returnTo, () => {
@@ -34,10 +42,12 @@ export function mountTool(
       clear();
       preview(false);
       dispose();
+      tracked?.remove();
     });
     opened = true;
     const id = "sketch-" + tool.id;
     let markers: Marker[] = [];
+    let pins: (Point | undefined)[] = [];
     let strokes: SketchStroke[] = [];
     let previewing = false;
     function preview(active: boolean) {
@@ -97,6 +107,18 @@ export function mountTool(
         },
         center: () => map.getCenter().toArray(),
         search,
+        track(streets, onPan) {
+          tracked?.remove();
+          panel.restore();
+          tracked = trackPosition(
+            map,
+            content.closest("dialog")!,
+            streets,
+            onPan,
+            switchTrackingView,
+          );
+          return tracked;
+        },
         fit(points) {
           if (points.length === 1) {
             map.jumpTo({
@@ -107,27 +129,44 @@ export function mountTool(
           }
           const bounds = new LngLatBounds();
           points.forEach((point) => bounds.extend(point));
-          const phone = window.matchMedia("(max-width:720px)").matches;
-          if (phone) panel.restore();
+          const sheet = content.closest("dialog");
+          const bottomSheet =
+            !!sheet &&
+            sheet.offsetWidth > map.getContainer().clientWidth * 0.75;
+          if (bottomSheet) panel.restore();
           // Fit above the visible sheet, including credits and navigation below it.
           const visibleHeight =
-            content.closest("dialog")?.getBoundingClientRect().top ??
-            innerHeight;
+            sheet?.getBoundingClientRect().top ?? innerHeight;
           // The short-screen settings sheet can cover nearly the entire map.
           // Keep the camera stable until the itinerary is visible again.
-          if (phone && visibleHeight < 100) return;
+          if (bottomSheet && visibleHeight < 100) return;
           const padding = {
-            top: phone
+            top: bottomSheet
               ? Math.max(0, Math.min(52, Math.floor(visibleHeight) - 62))
               : 80,
-            left: phone ? 40 : content.offsetWidth + 84,
-            right: phone ? 60 : 108,
-            bottom: phone ? Math.ceil(innerHeight - visibleHeight) + 24 : 100,
+            left: bottomSheet ? 40 : content.offsetWidth + 84,
+            right: bottomSheet ? 60 : 108,
+            bottom: bottomSheet
+              ? Math.ceil(innerHeight - visibleHeight) + 24
+              : 100,
           };
           if (padding.top + padding.bottom >= innerHeight) padding.bottom = 50;
           map.fitBounds(bounds, { padding, animate: false, maxZoom: 18 });
         },
         draw(points, path = []) {
+          // Live progress updates the line repeatedly without moving the stops.
+          const source = map.getSource<GeoJSONSource>(id);
+          if (
+            source &&
+            path.length &&
+            pins.length === points.length &&
+            points.every((point, i) => point === pins[i])
+          ) {
+            strokes = path;
+            source.setData(sketchShape(path));
+            return;
+          }
+          pins = points.slice();
           clear();
           markers = points.flatMap((point, i) => {
             if (!point) return [];

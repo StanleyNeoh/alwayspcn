@@ -17,6 +17,8 @@ export type Edge = {
   to: string;
   metres: number;
   original: [string, string];
+  name?: string;
+  junction: boolean;
   pcn: boolean;
   dismount: boolean;
 };
@@ -33,7 +35,7 @@ export function project([lng, lat]: Point, [x, y]: Point, [u, v]: Point) {
   return { point, t, distance: Math.hypot(px - t * dx, py - t * dy) };
 }
 
-export function alternatives(
+function search(
   graph: Graph,
   {
     mode,
@@ -43,6 +45,7 @@ export function alternatives(
     penalties,
     tolerance = 0,
   }: Request,
+  compare: boolean,
 ) {
   const nodes: Record<string, Point> = {};
   function failed(leg: number, message: string) {
@@ -74,6 +77,8 @@ export function alternatives(
       return {
         metres: edge.metres,
         original: edge.original,
+        name: edge.name,
+        junction: edge.junction,
         attributes: details,
       };
     });
@@ -126,13 +131,17 @@ export function alternatives(
     routes.push(candidate);
   }
   const rates = rateTable(graph.compact.pathTypes, mode, penalties);
-  for (const { path, cost } of candidates(rates)) {
+  for (const { path, cost } of candidates(rates, compare)) {
     if (cost > limit || routes.length === 3) break;
     consider(path, cost);
   }
   return routes;
 }
 
+export function alternatives(graph: Graph, request: Request) {
+  return search(graph, request, true);
+}
+
 export function solve(graph: Graph, request: Request) {
-  return alternatives(graph, request)[0];
+  return search(graph, request, false)[0];
 }

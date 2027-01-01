@@ -18,6 +18,8 @@ A valid `singapore.v1` release has five government indexes plus separate `osm` s
 
 If an existing volume has the older four-field place catalogue, run the regular refresh after deploying the updated clients. The changed street processor rebuilds the catalogue even when the extract is unchanged. Check `sources.osm.placeCount` and `sources.osm.postcodeCount` in `current.json`. Before the refresh finishes, the updated clients can still search the names in an older catalogue.
 
+For live navigation on an existing volume, the regular refresh also rebuilds the routing graph with street names. Check for `sources.routing.processor` set to `national-guidance-v4` in `current.json`. A valid older graph supports unnamed directions until the refresh completes. An active navigation session keeps its original graph. Plan a new trip to pick up a replacement.
+
 API requests read the active manifest and switch to new content without a process restart. Open maps check for changes on movement and once a minute. A new route request revalidates the graph. Recalculate an existing route to use new data. An explicit graph download can still retrieve a retained, unexpired version by its digest. New calculations always use the active release.
 
 ## Daily checks

@@ -1,6 +1,30 @@
 import type { Point, SketchStroke } from "../mapping/contract";
 import { distanceLabel } from "./stops";
 
+/** Split at the matched point on the line, never at a noisy GPS reading.
+ * Draw the remaining route last so shared out-and-back sections stay visible. */
+export function activePath(
+  route: Parameters<typeof coverage>[0],
+  cycling: boolean,
+  { segment, point }: { segment: number; point: Point },
+): SketchStroke[] {
+  const next = coverage(
+    {
+      metres: route.metres,
+      segments: route.segments.slice(segment),
+      geometry: [point, ...route.geometry.slice(segment + 1)],
+    },
+    cycling,
+  );
+  return [
+    {
+      color: "#92a8a1",
+      lines: [[...route.geometry.slice(0, segment + 1), point]],
+    },
+    ...next.strokes,
+  ];
+}
+
 export function coverage(
   route: {
     metres: number;

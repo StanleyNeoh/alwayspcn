@@ -8,6 +8,9 @@ export type Read = (
 ) => Promise<Response>;
 // Public graph only. No trip coordinates are persisted or included in GET.
 let inMemory: Graph | undefined;
+export function currentGraph() {
+  if (inMemory && Date.parse(inMemory.expires) > Date.now()) return inMemory;
+}
 export async function load(
   read: Read,
   signal: AbortSignal,

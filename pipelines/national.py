@@ -172,6 +172,7 @@ def extract(path, *, connector_ways=frozenset()):
     indices = {}
     points = []
     segments = []
+    names = {}
 
     restricted = {}
     masks = {}
@@ -243,6 +244,11 @@ def extract(path, *, connector_ways=frozenset()):
                 flags &= 3
             if not flags:
                 return
+            label = (
+                t.get("name:en") or t.get("name") or t.get("bridge:name") or ""
+            ).strip()
+            if label and len(label) <= 120:
+                names[w.id] = label
             if (
                 w.id in connector_ways
                 or t.get("leisure") == "park_connector"
@@ -299,4 +305,8 @@ def extract(path, *, connector_ways=frozenset()):
             segments[i] = (a, b, d, flags & ~block, way)
     network = compact(points, segments)
     network["pathTypes"] = list(PATH_TYPES)
+    # One name per retained way, independent of the travel mode and the
+    # number of links. The existing link records already carry the way ID.
+    retained = set(network["links"][4::5])
+    network["names"] = {str(k): v for k, v in names.items() if k in retained}
     return {"compact": network}

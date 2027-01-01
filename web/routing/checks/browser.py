@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["playwright==1.66.0"]
 # ///
-"""Compare local, cached and opt-in server results on a running Singapore map."""
+"""Compare planning modes and follow a real route with simulated location."""
 
 import sys
 from urllib.parse import parse_qs, urlsplit
@@ -17,6 +17,14 @@ with sync_playwright() as p:
     browser = p.chromium.launch(args=["--enable-unsafe-swiftshader"])
     page = browser.new_page(viewport={"width": 1280, "height": 850})
     page.set_default_timeout(30000)
+    page.route(
+        "**/*",
+        lambda route: (
+            route.continue_() if route.request.url.startswith(base) else route.abort()
+        ),
+    )
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
     network = []
     page.on(
         "response",
@@ -61,9 +69,40 @@ with sync_playwright() as p:
     page.get_by_label("Calculate on server").check()
     click("Done")
     assert [(m, s) for m, s, q in network] == [("GET", 200)]
-    click("Calculate on server")
+    with page.expect_response("**/api/graph") as answer:
+        click("Calculate on server")
     assert results() == reference
     assert [(m, s) for m, s, q in network] == [("GET", 200), ("POST", 200)]
     assert network[0][2] == {"compress": ["gzip"]}
     print("Device, cached and opt-in server results agree.", reference, network)
+
+    geometry = answer.value.json()["routes"][0]["geometry"]
+    page.context.grant_permissions(["geolocation"])
+
+    def move(index):
+        lng, lat = geometry[index]
+        page.context.set_geolocation({"longitude": lng, "latitude": lat, "accuracy": 6})
+
+    move(0)
+    click("Start navigation")
+    navigation = page.get_by_role("region", name="Live navigation")
+    marker = page.get_by_role("img", name="Live location")
+    expect(marker).to_be_in_viewport(timeout=30000)
+    distance = navigation.locator(".nav-stats b").nth(1)
+    start = distance.inner_text()
+    requests = []
+    page.on("request", lambda req: requests.append(req.url))
+    page.context.set_offline(True)
+    move(len(geometry) // 2)
+    expect(distance).not_to_have_text(start)
+    click("Overview")
+    click("Recenter")
+    move(-1)
+    expect(navigation.get_by_role("button", name="Done")).to_be_visible()
+    expect(marker).to_have_count(0)
+    assert not requests, requests
+    assert not errors, errors
+    print(
+        "The real route updated and reached its destination offline with no new requests."
+    )
     browser.close()

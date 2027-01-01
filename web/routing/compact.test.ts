@@ -10,6 +10,27 @@ const trip: Request = {
   penalties: neutral,
 };
 
+test("navigation identifies the outgoing way and mode-eligible junctions after snapping", () => {
+  const network = sampleGraph(
+    [0, 1, 110, 15, 100, 1, 2, 110, 15, 101, 1, 3, 110, 3, 102],
+    [103, 1, 103.001, 1, 103.001, 1.001, 103.002, 1],
+  );
+  network.compact.names = { 100: "Start Street", 101: "Second Road" };
+  const inputs = {
+    ...trip,
+    origin: [103.0005, 1],
+    destination: [103.001, 1.0005],
+  } satisfies Request;
+  const ride = solve(network, inputs);
+  expect(ride.segments.map((part) => part.name)).toEqual([
+    "Start Street",
+    "Second Road",
+  ]);
+  expect(ride.segments[1].junction).toBe(false);
+  const walk = solve(network, { ...inputs, mode: "walking" });
+  expect(walk.segments[1].junction).toBe(true);
+});
+
 test("compact links snap to the path, omitting the approach from distance and geometry", () => {
   const route = solve(graph, trip);
   expect(route.metres).toBeCloseTo(660);

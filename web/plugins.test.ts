@@ -1,5 +1,14 @@
 import { expect, test } from "bun:test";
-import { library, type Manifest } from "./plugins";
+import { authorizedServices, library, type Manifest } from "./plugins";
+import { catalog as stock } from "./catalog";
+
+test("only routing receives the optional navigation services in the stock workspace", () => {
+  const services = { speech: () => {}, wakeLock: () => {} };
+  for (const item of stock)
+    expect(authorizedServices(item, services)).toEqual(
+      item.id === "routing" ? services : {},
+    );
+});
 
 function plugin(id: string, required: string[] = []): Manifest {
   return {

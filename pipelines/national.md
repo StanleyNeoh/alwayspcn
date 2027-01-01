@@ -13,6 +13,8 @@ The [network refresh](../docs/network-operations.md) builds the graph from the B
 
 A `routing.v1` graph for `singapore` requires `compact.xy` (longitude and latitude pairs), `compact.links` and `compact.pathTypes`. Each group of five link values gives the two zero-based point indices, approximate metres, flags and OSM way ID.
 
+The optional `compact.names` dictionary maps retained OSM way IDs to a label of at most 120 characters. The extractor prefers `name:en`, then `name`, then `bridge:name`. Names supply navigation prompts and local map labels. They have no effect on eligible links or cost.
+
 | Flag mask | Meaning |
 | --- | --- |
 | 1 and 2 | Walking forward and backward |

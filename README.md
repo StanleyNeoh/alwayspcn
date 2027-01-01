@@ -1,8 +1,8 @@
 # AlwaysPCN
 
-Plan a walk or ride in Singapore. Choose **Plan route**, fill **From** and **To** by search or map tap, then compare time, distance and the share of each route on park connectors.
+Plan a walk or ride in Singapore. Choose **Plan route**, fill **From** and **To** by search or map tap, then compare time, distance and the share of each route on park connectors. In a phone or laptop browser, select a route and choose **Start navigation** for [live directions](docs/product-guide.md#navigate-on-the-web).
 
-[Phone view](docs/screenshots/route-mobile.png) · [Using the planner](docs/product-guide.md) · [Deployment](docs/coolify.md) · [Data and refresh](docs/network-operations.md)
+[Phone view](docs/screenshots/route-mobile.png) · [Live navigation](docs/screenshots/navigation-mobile.png) · [Using the planner](docs/product-guide.md) · [Deployment](docs/coolify.md) · [Data and refresh](docs/network-operations.md)
 
 ![Three route suggestions and a colour-coded cycling route from Marina Barrage to West Coast Park](docs/screenshots/route-desktop.png)
 
@@ -31,7 +31,8 @@ Each refresh runs once. For daily updates, configure a [Coolify scheduled task](
 
 - Search locally by place, address, postal code or station code, enter `latitude, longitude` or tap the map. Choose cycling or walking. Routes calculate on the device by default.
 - Open **Route settings** for one multiplier per road or path type. A 1 km segment at 2.50× costs as much as 2.5 km at 1.00× when ranking routes. Displayed distance and time use the actual path.
-- Use **Map layers** to inspect the sources. Displaying a line cannot make it routable. Access, closures and diversions can change. Check local signs. Use the planner to compare routes before setting off. It has no turn-by-turn guidance.
+- For live directions, use HTTPS or localhost, allow location and keep the tab visible. The web app follows your progress, shows upcoming turns and recalculates on your device if you leave the route.
+- Use **Map layers** to inspect the sources. Displaying a line cannot make it routable. Access, closures and diversions can change. Check local signs.
 
 ## Development
 

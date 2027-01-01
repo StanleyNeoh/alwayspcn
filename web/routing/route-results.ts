@@ -1,8 +1,9 @@
-import { Check, ChevronDown, SlidersHorizontal } from "lucide";
+import { Check, ChevronDown, Navigation, SlidersHorizontal } from "lucide";
 import { icon } from "../icons";
 import type { Point, Sketch } from "../mapping/contract";
 import type { Mode } from "./graph";
 import type { Calculation } from "./execution";
+import type { Route } from "./guidance";
 import { coverage } from "./coverage";
 import { snappedStops, distanceLabel } from "./stops";
 
@@ -13,6 +14,7 @@ export function routeResults(
   pins: Point[],
   mode: Mode,
   settings: () => void,
+  navigate?: (route: Route, restore: () => void) => void,
 ) {
   const { routes, graph, cached } = data;
   const { source } = graph;
@@ -122,7 +124,21 @@ export function routeResults(
   const footer = document.createElement("div");
   footer.className = "route-note";
   footer.append(notice, details);
-  root.replaceChildren(heading, comparison, legend, footer);
+  const start = document.createElement("button");
+  start.className = "start-navigation";
+  start.append(icon(Navigation, 18), "Start navigation");
+  start.disabled = !navigate;
+  start.onclick = () =>
+    navigate?.(routes[current], () => {
+      select(current);
+      start.focus({ preventScroll: true });
+    });
+  const hint = document.createElement("small");
+  hint.className = "navigation-hint";
+  hint.textContent = navigate
+    ? "Uses your location on this device. Keep this tab visible."
+    : "Live navigation needs a secure browser with location access.";
+  root.replaceChildren(heading, comparison, legend, start, hint, footer);
   select(0);
   return fit;
 }

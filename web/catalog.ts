@@ -42,8 +42,8 @@ export const catalog: Manifest[] = [
     mandatoryGuest: true,
     extends: ["mapping"],
     required: [{ id: "mapping", version: "0.1.0" }],
-    permissions: ["dataset", "location"],
-    capabilities: ["Directions"],
+    permissions: ["dataset", "location", "speech", "wakeLock"],
+    capabilities: ["Directions", "Live navigation (web)"],
     datasets: ["graph"],
   },
   {

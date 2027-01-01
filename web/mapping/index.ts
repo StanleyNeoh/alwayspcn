@@ -5,6 +5,7 @@ import { mountTool } from "./tool";
 import { mountLines } from "./lines";
 import { mountPlaces } from "./places";
 import { classic, streets } from "./styles";
+import { localStyle } from "./tracking";
 import { Map, Marker, ScaleControl, setWorkerUrl } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./map.css";
@@ -83,9 +84,14 @@ export const mapping: WorkspacePlugin<MapContribution> = {
     size.observe(footer);
     function applyStyle() {
       alert.textContent = "";
-      credit.hidden = styles.value === "classic";
+      const tracking = map.getContainer().classList.contains("tracking");
+      credit.hidden = tracking || styles.value === "classic";
       map.setStyle(
-        styles.value === "classic" ? classic : streets(styles.value === "dark"),
+        tracking
+          ? localStyle(styles.value === "dark")
+          : styles.value === "classic"
+            ? classic
+            : streets(styles.value === "dark"),
         { diff: false },
       );
     }
@@ -130,17 +136,26 @@ export const mapping: WorkspacePlugin<MapContribution> = {
     const button = surface.querySelector<HTMLButtonElement>(".locate")!;
     const status = surface.querySelector<HTMLElement>("[role=status]")!;
     let pin: Marker | undefined;
+    let locationRequest = 0;
+    function switchTrackingView() {
+      locationRequest++;
+      pin?.remove();
+      button.disabled = false;
+      status.textContent = "";
+      applyStyle();
+    }
     let active = true;
     button.onclick = async () => {
       if (!locate) {
         status.textContent = "Location unavailable. Try HTTPS or localhost.";
         return;
       }
+      const request = ++locationRequest;
       button.disabled = true;
       status.textContent = "Finding your location…";
       try {
         const { longitude, latitude } = await locate();
-        if (!active) return;
+        if (!active || request !== locationRequest) return;
         const center: [number, number] = [longitude, latitude];
         pin ??= new Marker({
           className: "position",
@@ -152,12 +167,13 @@ export const mapping: WorkspacePlugin<MapContribution> = {
         map.jumpTo({ center, zoom: 15 });
         status.textContent = "";
       } catch (error) {
+        if (!active || request !== locationRequest) return;
         status.textContent =
           error instanceof GeolocationPositionError && error.code === 1
             ? "Allow location in browser settings and try again."
             : "Location unavailable. Try again.";
       } finally {
-        button.disabled = false;
+        if (request === locationRequest) button.disabled = false;
       }
     };
     const { search, update } = searchCatalogues(() =>
@@ -166,7 +182,15 @@ export const mapping: WorkspacePlugin<MapContribution> = {
     const register = mountPlaces(toolbar, map, panel, search);
     const cleanup = subscribe((plugin, button, settings) =>
       "open" in plugin
-        ? mountTool(button, map, panel, plugin, register, search)
+        ? mountTool(
+            button,
+            map,
+            panel,
+            plugin,
+            register,
+            search,
+            switchTrackingView,
+          )
         : "snapshot" in plugin
           ? mountPoints(surface, map, panel, plugin, button, settings)
           : mountLines(

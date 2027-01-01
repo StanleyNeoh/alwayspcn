@@ -6,7 +6,13 @@ export interface Graph {
   schema: "routing.v1";
   // Longitude/latitude pairs and [from, to, metres, access flags, OSM way ID].
   // Bits 0–5 retain access, PCN and dismount. Bits 6+ index pathTypes.
-  compact: { xy: number[]; links: number[]; pathTypes: string[] };
+  compact: {
+    xy: number[];
+    links: number[];
+    pathTypes: string[];
+    /** OSM way names, absent in older downloaded graphs. */
+    names?: Record<number, string>;
+  };
   source: {
     id: "singapore";
     attribution: string;

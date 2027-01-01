@@ -154,6 +154,7 @@ export function mountLines(
     legend.update(showing ? options.filter((g) => choices.get(g.id)) : []);
   }
   function draw() {
+    if (map.getContainer().classList.contains("tracking")) return;
     if (!visible.checked || !current || current.freshness === "expired") return;
     const keys = new Map(options.map((g) => [g.id, g]));
     const features = [];
@@ -298,6 +299,9 @@ export function mountLines(
     draw();
   }
   async function refresh() {
+    // The live view has its own local street source. Neither camera movements
+    // nor periodic refreshes should send its bounds to a layer provider.
+    if (map.getContainer().classList.contains("tracking")) return;
     // Layer visibility is separate from local search. Recheck the catalogue
     // even after a reload with the line display switched off.
     if (!visible.checked && !plugin.initialGroups) return;
@@ -317,7 +321,8 @@ export function mountLines(
         AbortSignal.any([c.signal, AbortSignal.timeout(15000)]),
         selectedGroups,
       );
-      if (c.signal.aborted) return;
+      if (c.signal.aborted || map.getContainer().classList.contains("tracking"))
+        return;
       render(pub);
       if (visible.checked && pending && pub) {
         const feature = pub.data.features.find(
@@ -370,6 +375,7 @@ export function mountLines(
     if (hit) inspect(hit.id, event.lngLat);
   });
   const style = map.on("style.load", () => {
+    if (map.getContainer().classList.contains("tracking")) return;
     before();
     if (current) draw();
     void refresh();

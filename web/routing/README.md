@@ -12,6 +12,16 @@ Both clients use the same [solver](solve.ts). A request has a start, an end, at 
 
 Adjusting the multipliers cannot open a restricted path. There is no real-time closure feed. Verify conditions and signs on the route.
 
+## Live navigation on the web
+
+**Start navigation** follows the selected suggestion. [The navigation controller](navigation.ts) owns a single trip. It reserves the device worker, prepares the same verified graph version and opens a [foreground location watch](live-location.ts) through the routing plugin’s location permission. It pauses the watch and releases the optional screen wake lock while hidden. Arrival, denial, closing the tool and leaving the page stop the watch. The browser can offer muted-by-default [spoken cues](voice.ts) through a local English voice.
+
+[Guidance](guidance.ts) projects each usable fix onto the current leg, favouring continuous progress at crossings. Cumulative distances and walking or cycling time determine the next cue, remaining distance and estimated arrival. The solver supplies ordered stop distances, mode-eligible junctions and optional way names. Turns use the change in bearing on either side of a junction. Position uncertainty over 50 m and fixes 30 seconds old suspend guidance. Arrival requires proximity to the matched stop and uncertainty of at most 30 m.
+
+An off-route distance over the larger of 32 m and 1.4 times reported uncertainty prompts a check. Sustained deviation can trigger a new least-cost route after three seconds. Automatic retries need 25 seconds and 35 m of movement. **Reroute now** lets a user retry sooner. The [worker](plan.worker.ts) keeps the original mode, penalties, remaining stops and destination, and skips alternative searches. The planner still holds the original selected suggestion when navigation ends.
+
+The [tracking view](../mapping/tracking.ts) replaces online tiles, glyphs and viewport queries with [nearby paths](local-streets.ts) from the same graph before following the first fix. Only the preparation step can fetch the public graph. Live map and reroute jobs have no network reader, even after an opt-in server calculation. The mapping plugin restores the planning camera before reconnecting its online sources. No location history is persisted.
+
 ## Device and server
 
 Calculation runs locally by default, in a browser worker on the web. The host supplies a graph reader. `GET /api/graph?compress=gzip` retrieves a JSON envelope with a SHA-256 version and payload. Clients verify the payload, schema, source, licence, expiry and classes. They cache graph data without storing the trip. A subsequent GET can add `known=<digest>`. Status 204 confirms the cached graph is current.

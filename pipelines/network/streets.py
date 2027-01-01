@@ -12,7 +12,7 @@ from .layers import Line, checked, json_text, text
 from .places import Catalogue
 from .sources import OSM, digest
 
-ROUTING_PROCESSOR = "national-path-types-v3"
+ROUTING_PROCESSOR = "national-guidance-v4"
 STREET_PROCESSOR = "streets-fr-v2"
 MAJOR = {"motorway", "trunk", "primary", "secondary", "tertiary"}
 MAJOR |= {road + "_link" for road in MAJOR}
@@ -214,7 +214,7 @@ def planning(path, stamp, accessed, checksum, members):
         schema="routing.v1",
         source=source,
         expires=expires,
-        warning="Planning only. PCN and access inferred from OSM. Check signs and closures before travelling.",
+        warning="PCN and access inferred from OSM. Follow local signs and check for closures.",
     )
     payload = json_text(graph)
     version = digest(payload.encode())

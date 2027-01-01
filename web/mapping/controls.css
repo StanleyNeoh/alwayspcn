@@ -288,6 +288,33 @@
       background: none;
     }
   }
+  .moving-position {
+    width: 19px;
+    height: 19px;
+    border-radius: 50%;
+    background: #0863d1;
+    border: 3px solid white;
+    box-shadow:
+      0 0 0 11px #0863d129,
+      0 2px 7px #19375b66;
+    pointer-events: none;
+    z-index: 1;
+    &.has-heading::before {
+      content: "";
+      position: absolute;
+      top: -16px;
+      left: 50%;
+      transform: translateX(-50%);
+      border: 7px solid transparent;
+      border-top: 0;
+      border-bottom: 10px solid #0863d1;
+      filter: drop-shadow(0 1px 1px white);
+    }
+  }
+  &:has(.map.tracking)
+    :is(.tools .locate, .workspace-toolbar .line-trigger, .point-marker) {
+    display: none;
+  }
   .sketch-point {
     background: #5141d6;
     box-shadow: 0 1px 4px #29274f66;

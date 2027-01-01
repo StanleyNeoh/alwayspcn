@@ -2,6 +2,8 @@ import { createPanel, type Panel } from "./panel";
 import { authorizedServices, type Manifest } from "./plugins";
 export type BrowserServices = {
   location?: Geolocation;
+  speech?: () => SpeechSynthesis | undefined;
+  wakeLock?: () => Promise<WakeLockSentinel> | undefined;
 };
 export interface DatasetPlugin<T, Services = BrowserServices> {
   id: string;
@@ -40,6 +42,8 @@ function activate<T>(plugin: DatasetPlugin<T>, manifest: Manifest) {
       get location() {
         return navigator.geolocation;
       },
+      speech: () => window.speechSynthesis,
+      wakeLock: () => navigator.wakeLock?.request("screen"),
     }),
   );
 }

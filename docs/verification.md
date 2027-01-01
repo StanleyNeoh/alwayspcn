@@ -29,7 +29,13 @@ With the [local server](../README.md#run-locally) running, check a trip from Gar
 uv run web/routing/checks/browser.py http://127.0.0.1:3000/
 ```
 
-The device calculation, cached calculation during a simulated network failure and explicit server calculation must agree. Only the last calculation sends the trip to the server. Use the [independent graph check](../pipelines/national.md#check-a-published-graph) to compare route scores with SciPy and exercise map pins across Singapore.
+The device calculation, cached calculation during a simulated network failure and explicit server calculation must agree. Only the last calculation sends the trip to the server. The check then follows the returned route with simulated positions while offline and verifies that no new requests occur through arrival. Use the [independent graph check](../pipelines/national.md#check-a-published-graph) to compare route scores with SciPy and exercise map pins across Singapore.
+
+### Live navigation
+
+Run `(cd web && uv run routing/browser.py -v -k test_live)` for the navigation cases. These use simulated browser positions and a small Singapore graph. They cover phone and laptop layouts, the selected route, automatic and manual rerouting, remaining stops, permission denial, stale or imprecise fixes, suspension, optional voice, wake locks and cleanup. The tests record requests to detect accidental transmission of live coordinates, including after a server calculation.
+
+Before release, try a familiar short route on a phone and a laptop over HTTPS. Verify that the blue position marker is visible outside the panel, **Overview** and **Recenter** work, and the previous path turns grey. Test an off-route diversion, a stop and the final approach. Check that switching tabs pauses location and that **End navigation** releases it. Compare spoken and visible directions with posted signs. Check approximate location mode separately. Some laptops may be unable to supply a precise fix.
 
 ## Release checks
 
