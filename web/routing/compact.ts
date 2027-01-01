@@ -176,7 +176,9 @@ export function compactNetwork(
   function candidates(rates: number[]) {
     // Only discovery uses the penalty. Rank by the unmodified preference cost.
     const result = [];
-    for (const factor of [1, 1.5, 2, 4]) {
+    // First look for a close alternative within the planner's 20% window.
+    // A large initial penalty can skip useful routes with a shared approach.
+    for (const factor of [1, 1.2, 1.5, 2]) {
       const arcs: number[] = [];
       for (let index = 1; index < stops.length; index++) {
         for (const arc of leg(index, factor, rates)) arcs.push(arc);

@@ -9,7 +9,14 @@ import {
   restorePenalties,
   type Penalties,
 } from "../web/routing/penalties";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   Alert,
   Keyboard,
@@ -37,13 +44,14 @@ import {
 } from "../web/routing/stops";
 import type { routing, Publication } from "./routing";
 import type { Position } from "./platform";
-import { Action, IconButton, Row } from "./ui";
+import { Action, IconButton, LineSample, Row, SheetScroll } from "./ui";
 
 type Calculate = ReturnType<typeof routing>;
 type Stop = { point: Point; label?: string };
 type Results = {
   routes: Awaited<ReturnType<Calculate>>;
   publication?: Publication;
+  mode: Mode;
 };
 type Props = {
   map: Sketch;
@@ -221,6 +229,12 @@ export function Directions({
   const [active, choose] = useState(0);
   const [mode, travel] = useState<Mode>("cycling");
   const [settings, adjust] = useState(false);
+  const scrollTo = useContext(SheetScroll);
+  function toggleSettings() {
+    Keyboard.dismiss();
+    scrollTo(0);
+    adjust(!settings);
+  }
   const [penalties, setPenalties] = useState<Penalties>(defaultPenalties);
   const edited = useRef(false);
   function updatePenalties(next: Penalties) {
@@ -235,7 +249,6 @@ export function Directions({
   const [result, show] = useState<Results>();
   const [index, focus] = useState(0);
   const [detail, more] = useState(false);
-  const [lit, highlight] = useState<"pcn" | "walkBike">();
   const controller = useRef<AbortController | undefined>(undefined);
   const points = useMemo(() => stops.map((s) => s?.point), [stops]);
   const request = useMemo(
@@ -243,13 +256,19 @@ export function Directions({
     [points, mode, penalties],
   );
   const selected =
-    request && result?.routes[index]?.stops.length === stops.length
+    request &&
+    result?.mode === mode &&
+    result.routes[index]?.stops.length === stops.length
       ? result.routes[index]
       : undefined;
-  const info = useMemo(
-    () => (selected ? coverage(selected, mode === "cycling") : undefined),
-    [selected, mode],
+  const options = useMemo(
+    () =>
+      result?.routes.map((route) =>
+        coverage(route, result.mode === "cycling"),
+      ) ?? [],
+    [result],
   );
+  const info = options[index];
 
   useEffect(() => {
     let alive = true;
@@ -311,7 +330,7 @@ export function Directions({
       });
       if (c.signal.aborted) return;
       if (!routes.length) throw Error("No route. Choose a different stop.");
-      show({ routes, publication });
+      show({ routes, publication, mode: request.mode });
     } catch (error) {
       if (!c.signal.aborted)
         report(error instanceof Error ? error.message : "Route unavailable.");
@@ -330,7 +349,6 @@ export function Directions({
     show(undefined);
     more(false);
     focus(0);
-    highlight(undefined);
     map.draw(points);
     // No automatic trip POST, including after permission changes or relaunch.
     if (request && server === false && !interrupted) {
@@ -339,20 +357,10 @@ export function Directions({
     }
   }, [plan, request, server, points, map, interrupted]);
   useEffect(() => {
-    if (selected) map.fit(selected.geometry);
-  }, [map, selected]);
-  useEffect(() => {
-    if (selected)
-      map.draw(
-        selected.stops,
-        selected.geometry,
-        lit === "pcn"
-          ? info?.highlights
-          : lit === "walkBike"
-            ? info?.walkBike
-            : undefined,
-      );
-  }, [selected, map, info, lit]);
+    if (!selected || !info) return;
+    map.draw(selected.stops, info.strokes);
+    map.fit(selected.geometry);
+  }, [selected, map, info]);
 
   async function permission(allowed: boolean) {
     try {
@@ -376,10 +384,7 @@ export function Directions({
           label="Route settings"
           name="sliders"
           selected={settings}
-          run={() => {
-            Keyboard.dismiss();
-            adjust(!settings);
-          }}
+          run={toggleSettings}
         />
       </Row>
       {settings ? (
@@ -418,7 +423,7 @@ export function Directions({
               }}
             />
           </View>
-          <Action selected run={() => adjust(false)}>
+          <Action selected run={toggleSettings}>
             Done
           </Action>
         </>
@@ -507,36 +512,87 @@ export function Directions({
       {pending && <Text accessibilityLiveRegion="polite">Finding routes…</Text>}
       {!settings && result && selected && info && (
         <>
-          {result.routes.map((route, i) => (
-            <Action
-              key={i}
-              selected={i === index}
-              run={() => {
-                focus(i);
-                highlight(undefined);
-              }}
+          <View
+            style={styles.scale}
+            onLayout={(event) => scrollTo(event.nativeEvent.layout.y)}
+          >
+            <Text accessibilityRole="header" style={[styles.name, { flex: 1 }]}>
+              {result.routes.length === 1
+                ? "Suggested route"
+                : "Suggested routes"}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityHint="Open route settings"
+              style={{ minHeight: 44, justifyContent: "center", flexShrink: 1 }}
+              onPress={toggleSettings}
             >
-              {route.minutes} min · {distanceLabel(route.metres)} ·{" "}
-              {coverage(route).label}
-            </Action>
-          ))}
-          {!!info.instruction && (
-            <Action
-              selected={lit === "walkBike"}
-              run={() => highlight(lit === "walkBike" ? undefined : "walkBike")}
-            >
-              {info.instruction}
-            </Action>
-          )}
-          <Row>
-            {info.highlights.length > 0 && (
-              <Action
-                selected={lit === "pcn"}
-                run={() => highlight(lit === "pcn" ? undefined : "pcn")}
+              <Text
+                style={{
+                  color: "#006951",
+                  fontWeight: "600",
+                  textDecorationLine: "underline",
+                }}
               >
-                Highlight PCN
-              </Action>
-            )}
+                Adjust road penalties
+              </Text>
+            </Pressable>
+          </View>
+          <View accessibilityRole="list" accessibilityLabel="Route suggestions">
+            {result.routes.map((route, i) => (
+              <Pressable
+                key={i}
+                accessibilityRole="button"
+                accessibilityLabel={`Route ${i + 1}, ${route.minutes} min, ${distanceLabel(route.metres)}, ${options[i].label}`}
+                accessibilityState={{ selected: i === index }}
+                style={[
+                  styles.route,
+                  i === index && { backgroundColor: "#e0f4ea" },
+                ]}
+                onPress={() => focus(i)}
+              >
+                <Text
+                  style={[
+                    styles.number,
+                    i === index && {
+                      backgroundColor: "#006951",
+                      color: "white",
+                    },
+                  ]}
+                >
+                  {i + 1}
+                </Text>
+                <Text style={[styles.name, { flex: 1 }]}>
+                  {route.minutes} min
+                </Text>
+                <Text style={{ flex: 1 }}>{distanceLabel(route.metres)}</Text>
+                <Text
+                  style={{
+                    color: "#006951",
+                    fontWeight: "600",
+                    flex: 1.4,
+                    textAlign: "right",
+                  }}
+                >
+                  {options[i].label}
+                </Text>
+                <Text style={{ width: 16, color: "#006951" }}>
+                  {i === index ? "✓" : ""}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+          <Row>
+            {info.strokes.map(({ color, dashed, label }) => (
+              <View key={label} style={styles.legendItem}>
+                <LineSample color={color} dashed={dashed} />
+                <Text style={{ fontWeight: "600", color: "#17332e" }}>
+                  {label}
+                </Text>
+              </View>
+            ))}
+          </Row>
+          <Row>
             <Action run={() => more(!detail)}>Route details</Action>
           </Row>
           <Text style={styles.sub}>
@@ -584,6 +640,31 @@ export function Directions({
 }
 
 const styles = StyleSheet.create({
+  route: {
+    minHeight: 46,
+    padding: 7,
+    flexDirection: "row",
+    alignItems: "center",
+    borderTopWidth: 1,
+    borderColor: "#dce6e2",
+    gap: 7,
+  },
+  number: {
+    backgroundColor: "#f1f5f3",
+    color: "#4a645e",
+    width: 24,
+    lineHeight: 24,
+    borderRadius: 12,
+    overflow: "hidden",
+    textAlign: "center",
+    fontWeight: "700",
+  },
+  legendItem: {
+    flexDirection: "row",
+    gap: 7,
+    marginRight: 8,
+    alignItems: "center",
+  },
   itinerary: { flexDirection: "row", alignItems: "center", gap: 4 },
   scale: {
     flexDirection: "row",

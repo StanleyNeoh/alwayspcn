@@ -17,7 +17,12 @@ class GuestMap(unittest.TestCase):
     def setUpClass(cls):
         server = subprocess.Popen(
             ["bun", "server.ts"],
-            env={**os.environ, "PORT": "0"},
+            env={
+                **os.environ,
+                "PORT": "0",
+                "APCN_IOS_APP_URL": "https://example.org/ios?from=map&lang=en",
+                "APCN_ANDROID_APP_URL": "",
+            },
             stdout=subprocess.PIPE,
             text=True,
         )
@@ -187,6 +192,32 @@ class GuestMap(unittest.TestCase):
         expect(self.button("Account")).to_be_focused()
         self.assertEqual([], self.unexpected)
 
+    def test_mobile_apps_are_independent_and_linkable(self):
+        self.page.goto(self.url)
+        expect(self.page.get_by_role("dialog")).to_have_count(0)
+        menu = self.menu()
+        menu.get_by_text("Mobile apps", exact=True).click()
+        download = menu.get_by_role("link", name="Download for iOS")
+        expect(download).to_have_attribute(
+            "href", "https://example.org/ios?from=map&lang=en"
+        )
+        expect(download).to_have_attribute("rel", "noopener noreferrer")
+        expect(menu.get_by_role("link", name="Download for Android")).to_have_count(0)
+        expect(menu.get_by_text("AlwaysPCN for Android")).to_be_visible()
+        expect(menu.get_by_text("Not yet available")).to_be_visible()
+        self.button("Close panel").click()
+        self.page.set_viewport_size({"width": 320, "height": 568})
+        self.page.goto("about:blank")
+        self.page.goto(self.url + "#apps")
+        expect(download).to_be_in_viewport()
+        expect(menu.get_by_text("Not yet available")).to_be_in_viewport()
+        self.button("Close panel").click()
+        expect(self.button("Plan route")).to_be_visible()
+        self.page.goto(self.url)
+        self.page.goto(self.url + "#apps")
+        expect(download).to_be_in_viewport()
+        self.assertEqual([], self.unexpected)
+
     def test_sign_in_preserves_active_map(self):
         self.sign_in_fixture(None)
 
@@ -331,7 +362,14 @@ class GuestMap(unittest.TestCase):
         data["metadata"]["overview"] = True
         self.page.route(self.url + "api/pcn?*", lambda r: r.fulfill(json=data))
         self.page.goto(self.url)
-        self.button("Map layers").click()
+        legend = self.page.locator(".map-legend")
+        expect(legend.locator("li")).to_have_count(3)
+        expect(legend.locator("li").first).to_contain_text("OSM connectors")
+        expect(legend).to_contain_text("Connector loops")
+        expect(legend).to_contain_text("URA existing cycling")
+        expect(legend).not_to_contain_text("Park tracks")
+        self.button("Manage layers").click()
+        expect(legend).to_be_hidden()
         expect(
             self.page.get_by_role("heading", name="Map layers", exact=True)
         ).to_be_visible()
@@ -340,11 +378,14 @@ class GuestMap(unittest.TestCase):
         self.page.get_by_text("Connectors & paths", exact=True).click()
         expect(self.page.get_by_label("Park tracks", exact=True)).to_be_checked()
         osm = self.page.get_by_label("OSM connectors", exact=True)
-        expect(osm).not_to_be_checked()
-        osm.check()
+        expect(osm).to_be_checked()
+        expect(osm).to_have_accessible_description(
+            "OpenStreetMap identifies these paths as park connectors by name, tag or route membership."
+        )
+        osm.uncheck()
         expect(selector).to_have_value("")
         selector.select_option(label="Everyday")
-        expect(osm).not_to_be_checked()
+        expect(osm).to_be_checked()
         self.page.get_by_text("Loops & corridors", exact=True).click()
         expect(self.page.get_by_label("Connector loops", exact=True)).to_be_checked()
         self.page.get_by_text("Plans & access", exact=True).click()
@@ -355,6 +396,11 @@ class GuestMap(unittest.TestCase):
             self.page.get_by_label("URA planned cycling", exact=True)
         ).not_to_be_checked()
         selector.select_option(label="Plans")
+        self.button("Close panel").click()
+        expect(legend.locator("li.dashed")).to_have_count(2)
+        expect(legend).to_contain_text("URA planned cycling")
+        expect(legend).not_to_contain_text("OSM connectors")
+        self.button("Map layers").click()
         expect(
             self.page.get_by_text(
                 "Future, indicative or conflicting lines.", exact=False
@@ -368,6 +414,32 @@ class GuestMap(unittest.TestCase):
         expect(self.page.get_by_label("Major roads", exact=True)).to_be_checked()
         self.page.get_by_label("Major roads", exact=True).uncheck()
         expect(selector).to_have_value("")
+        self.assertEqual([], self.unexpected)
+
+    def test_phone_legend_and_hidden_paths(self):
+        self.page.set_viewport_size({"width": 320, "height": 568})
+        data = self.connector()
+        data["metadata"]["sources"]["tracks"]["counts"] = {
+            "": 1,
+            "osm-pcn": 1,
+            "lta": 1,
+            "park": 1,
+            "loop": 1,
+            "RIR": 1,
+            "RAIL CORRIDOR": 1,
+        }
+        self.page.route(self.url + "api/pcn?*", lambda r: r.fulfill(json=data))
+        self.page.goto(self.url)
+        legend = self.page.locator(".map-legend")
+        expect(legend.locator("ul")).to_be_hidden()
+        legend.get_by_text("Map legend").click()
+        expect(legend.locator("li")).to_have_count(6)
+        expect(legend.get_by_text("Rail Corridor")).to_be_visible()
+        expect(self.button("Manage layers")).to_be_in_viewport()
+        self.button("Manage layers").click()
+        self.page.get_by_label("Show paths").uncheck()
+        self.button("Close panel").click()
+        expect(legend).to_be_hidden()
         self.assertEqual([], self.unexpected)
 
     def test_rainfall(self):

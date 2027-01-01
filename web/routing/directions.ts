@@ -262,7 +262,9 @@ export function directions(
       if (signal.aborted) return;
       feedback.textContent = "";
       cancel.hidden = true;
-      restoreRoute = routeResults(results, map, data, pins, mode);
+      restoreRoute = routeResults(results, map, data, pins, mode, () =>
+        adjust.click(),
+      );
     } catch (error) {
       if (signal.aborted) return;
       retry = true;

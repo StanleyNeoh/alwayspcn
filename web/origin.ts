@@ -1,3 +1,11 @@
+/** Only public HTTPS download links can be included in the guest bundle. */
+export function appDownloadUrl(value?: string) {
+  const url = URL.parse(value ?? "");
+  return url?.protocol === "https:" && !url.username && !url.password
+    ? url.href
+    : "";
+}
+
 // Web and installed clients share the same origin-root API.
 export function applicationOrigin(value: string, allowHttpLoopback = false) {
   const url = new URL(value);

@@ -1,4 +1,4 @@
-import { Menu, Puzzle } from "lucide";
+import { ExternalLink, Menu, Puzzle, Smartphone } from "lucide";
 import { icon } from "./icons";
 import { accountTrigger, onAccountChange, showAccount } from "./account";
 import type { Account } from "./auth";
@@ -7,6 +7,44 @@ import { defaults, type Choices } from "./workspace";
 import { library, Restricted, type Flags } from "./plugins";
 import { catalog, resources } from "./catalog";
 import "./launcher.css";
+
+function mobileApps() {
+  const apps = document.createElement("details");
+  apps.className = "mobile-apps";
+  const heading = document.createElement("summary");
+  heading.append(icon(Smartphone), "Mobile apps");
+  apps.append(heading);
+  for (const [platform, url] of [
+    ["iOS", process.env.APCN_IOS_APP_URL],
+    ["Android", process.env.APCN_ANDROID_APP_URL],
+  ] as const) {
+    const row = document.createElement("div");
+    const name = document.createElement("strong");
+    name.textContent = "AlwaysPCN for " + platform;
+    row.append(name);
+    if (url) {
+      const download = document.createElement("a");
+      download.href = url;
+      download.target = "_blank";
+      download.rel = "noopener noreferrer";
+      download.ariaLabel = "Download for " + platform;
+      download.append("Download", icon(ExternalLink, 15));
+      row.append(download);
+    } else {
+      const status = document.createElement("span");
+      status.textContent = "Not yet available";
+      row.append(status);
+    }
+    apps.append(row);
+  }
+  const hint = document.createElement("p");
+  hint.textContent = "You can also use this map in your phone’s browser.";
+  apps.append(hint);
+  apps.ontoggle = () => {
+    if (apps.open) apps.scrollIntoView({ block: "nearest" });
+  };
+  return apps;
+}
 
 export function launch(workspace: ReturnType<typeof openWorkspace>) {
   const trigger = document.createElement("button");
@@ -23,13 +61,13 @@ export function launch(workspace: ReturnType<typeof openWorkspace>) {
   const label = document.createElement("summary");
   label.append(icon(Puzzle), "Plugins");
   plugins.append(label, content);
-  plugins.open = location.hash === "#plugins";
+  const apps = mobileApps();
   const panel = document.createElement("section");
   panel.className = "settings-menu";
   panel.ariaLabel = "Menu";
   panel.innerHTML = "<h2>Settings</h2>";
   accountTrigger.append("Account");
-  panel.append(workspace.menu, accountTrigger, plugins);
+  panel.append(workspace.menu, accountTrigger, apps, plugins);
   nav.append(trigger);
   workspace.toolbar.prepend(nav);
   let flags: Flags | undefined;
@@ -275,5 +313,17 @@ export function launch(workspace: ReturnType<typeof openWorkspace>) {
     };
   }
   watch();
-  if (location.hash === "#plugins") trigger.click();
+  function openSection() {
+    const section =
+      location.hash === "#apps"
+        ? apps
+        : location.hash === "#plugins"
+          ? plugins
+          : undefined;
+    if (!section) return;
+    section.open = true;
+    if (!panel.isConnected) trigger.click();
+  }
+  window.addEventListener("hashchange", openSection);
+  openSection();
 }

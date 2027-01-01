@@ -54,7 +54,7 @@ def layer_coverage(root):
     manifest = json.loads((root / "current.json").read_bytes())
     records = manifest["sources"]
     # Ordinary paths in Everyday. Plans, streets, closures and diversions
-    # cannot substitute for a path. Compare OSM connectors as an extra target.
+    # cannot substitute for a path.
     paths = {
         "",
         "park",
@@ -64,6 +64,7 @@ def layer_coverage(root):
         "RAIL CORRIDOR",
         "lta",
         "EXISTING",
+        "osm-pcn",
         "osm-cycle",
         "guide-pcn",
         "guide-park",
@@ -76,7 +77,7 @@ def layer_coverage(root):
     for key in ("tracks", "loop", "connectors", "lta", "cycling", "osm", "guide"):
         if key == "guide" and key not in records:
             continue
-        for _, kind, line in rows(root, records[key], paths | {"osm-pcn"}):
+        for _, kind, line in rows(root, records[key], paths):
             groups[kind].append(line)
     reference = paths.intersection(groups)
     return {

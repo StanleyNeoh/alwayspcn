@@ -1,4 +1,4 @@
-import { ChevronDown, Footprints, Waypoints, type IconNode } from "lucide";
+import { Check, ChevronDown, SlidersHorizontal } from "lucide";
 import { icon } from "../icons";
 import type { Point, Sketch } from "../mapping/contract";
 import type { Mode } from "./graph";
@@ -12,13 +12,26 @@ export function routeResults(
   data: Calculation,
   pins: Point[],
   mode: Mode,
+  settings: () => void,
 ) {
   const { routes, graph, cached } = data;
   const { source } = graph;
-  const comparison = document.createElement("div");
+  const heading = document.createElement("div");
+  heading.className = "route-heading";
+  const title = document.createElement("strong");
+  title.textContent =
+    routes.length === 1 ? "Suggested route" : "Suggested routes";
+  const adjust = document.createElement("button");
+  adjust.append(icon(SlidersHorizontal, 16), "Adjust road penalties");
+  adjust.title = "Open route settings";
+  adjust.onclick = settings;
+  heading.append(title, adjust);
+  const comparison = document.createElement("ol");
   comparison.className = "comparison";
-  const selected = document.createElement("div");
-  selected.className = "route-highlights";
+  comparison.ariaLabel = "Route suggestions";
+  const legend = document.createElement("ul");
+  legend.className = "route-legend";
+  legend.ariaLabel = "Selected route legend";
   const details = document.createElement("details");
   const summary = document.createElement("summary");
   summary.append("Route details", icon(ChevronDown, 16));
@@ -54,15 +67,28 @@ export function routeResults(
   details.append(summary, snaps, meta);
   const options = routes.map((route) => coverage(route, mode === "cycling"));
   const buttons = routes.map((route, index) => {
+    const item = document.createElement("li");
     const b = document.createElement("button");
-    const distance = distanceLabel(route.metres);
+    const number = document.createElement("span");
+    number.className = "route-number";
+    number.textContent = String(index + 1);
     const time = document.createElement("strong");
     time.textContent = route.minutes + " min";
+    const distance = document.createElement("span");
+    distance.textContent = distanceLabel(route.metres);
     const percent = document.createElement("span");
+    percent.className = "share";
     percent.textContent = options[index].label;
-    b.append(time, " " + distance + " ", percent);
-    b.title = "Route " + (index + 1);
+    b.append(number, time, distance, percent, icon(Check, 17));
+    b.ariaLabel = [
+      "Route " + (index + 1),
+      time.textContent,
+      distance.textContent,
+      percent.textContent,
+    ].join(", ");
     b.onclick = () => select(index);
+    item.append(b);
+    comparison.append(item);
     return b;
   });
   let current = 0;
@@ -78,43 +104,25 @@ export function routeResults(
       snaps.append(line);
     }
     snaps.append(info.description);
-    selected.replaceChildren();
-    function highlight(
-      shape: IconNode,
-      label: string,
-      name: string,
-      sections: Point[][],
-    ) {
-      if (!sections.length) return;
-      const b = document.createElement("button");
-      b.ariaLabel = label + " · " + name;
-      b.title = name;
-      b.ariaPressed = "false";
-      b.append(icon(shape, 16), label);
-      b.onclick = () => {
-        const on = b.ariaPressed !== "true";
-        for (const item of selected.querySelectorAll("button"))
-          item.ariaPressed = String(item === b && on);
-        map.draw(route.stops, route.geometry, on ? sections : []);
-      };
-      selected.append(b);
+    legend.replaceChildren();
+    for (const { color, label, dashed } of info.strokes) {
+      const key = document.createElement("li");
+      key.style.setProperty("--line", color);
+      key.className = "line-key" + (dashed ? " dashed" : "");
+      key.textContent = label;
+      legend.append(key);
     }
-    if (info.walkBike && info.instruction)
-      highlight(
-        Footprints,
-        info.instruction,
-        "Show walk-bike sections",
-        info.walkBike,
-      );
-    highlight(Waypoints, "PCN", "Highlight PCN", info.highlights);
-    map.draw(route.stops, route.geometry);
-    map.fit(route.geometry);
+    map.draw(route.stops, info.strokes);
+    fit();
   }
-  comparison.append(...buttons);
+  function fit() {
+    map.fit(routes[current].geometry);
+    if (!root.hidden) root.scrollIntoView({ block: "nearest" });
+  }
   const footer = document.createElement("div");
   footer.className = "route-note";
   footer.append(notice, details);
-  root.replaceChildren(comparison, selected, footer);
+  root.replaceChildren(heading, comparison, legend, footer);
   select(0);
-  return () => map.fit(routes[current].geometry);
+  return fit;
 }

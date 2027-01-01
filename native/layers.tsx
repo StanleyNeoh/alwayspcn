@@ -10,10 +10,10 @@ import {
 } from "react-native";
 import { ShapeSource, LineLayer } from "@maplibre/maplibre-react-native";
 import type { LinePlugin, Publication, Key } from "../web/mapping/contract";
-import { Action, Row } from "./ui";
+import { Action, Row, LineSample } from "./ui";
 
 type Settings = Record<string, unknown>;
-function enabled(options: Key[], settings: Settings) {
+export function enabled(options: Key[], settings: Settings) {
   const choices = settings.groups as Record<string, boolean> | undefined;
   return options.filter((g) => choices?.[g.id] ?? g.visible);
 }
@@ -212,17 +212,18 @@ export function LayerOptions({
                         set(next);
                       }}
                     >
-                      <View
-                        style={{
-                          width: 16,
-                          height: 4,
-                          backgroundColor: g.color,
-                        }}
-                      />
-                      <Text style={{ flex: 1 }}>
-                        {g.label}
-                        {g.zoomIn ? " · Zoom in" : ""}
-                      </Text>
+                      <LineSample color={g.color} dashed={g.dashed} />
+                      <View style={{ flex: 1, paddingVertical: 6 }}>
+                        <Text>
+                          {g.label}
+                          {g.zoomIn ? " · Zoom in" : ""}
+                        </Text>
+                        {g.detail && (
+                          <Text style={{ color: "#4a645e", fontSize: 13 }}>
+                            {g.detail}
+                          </Text>
+                        )}
+                      </View>
                       <Text>{active.has(g.id) ? "✓" : ""}</Text>
                     </Pressable>
                   ))}

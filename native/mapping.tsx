@@ -19,7 +19,9 @@ import {
 } from "@maplibre/maplibre-react-native";
 import { streets } from "../web/mapping/styles";
 import { site } from "./device";
-import { Lines, LayerOptions } from "./layers";
+import { Lines, LayerOptions, enabled } from "./layers";
+import { legendEntries } from "../web/mapping/legend";
+import { sketchShape } from "../web/mapping/sketch";
 import { placeSearch } from "../web/mapping/search";
 import { type Place } from "../web/mapping/landmarks";
 import type {
@@ -30,7 +32,7 @@ import type {
 } from "../web/mapping/contract";
 import type { Workspace } from "./platform";
 import { mapLink, placeActions, type Contribution } from "./contract";
-import { Action, Row, Sheet, IconButton } from "./ui";
+import { Action, Row, Sheet, IconButton, LineSample } from "./ui";
 export type { Contribution } from "./contract";
 const style = streets(),
   dark = streets(true);
@@ -166,8 +168,7 @@ export const mapping: Workspace<Contribution> = {
     const [query, search] = useState("");
     const [drawing, draw] = useState<{
       points: Point[];
-      line?: Point[];
-      highlights?: Point[][];
+      shape?: ReturnType<typeof sketchShape>;
     }>({
       points: [],
     });
@@ -178,11 +179,10 @@ export const mapping: Workspace<Contribution> = {
         select(fn) {
           select.current = fn;
         },
-        draw(points, line, highlights) {
+        draw(points, strokes) {
           draw({
             points: points.filter((p): p is Point => !!p),
-            line,
-            highlights,
+            shape: strokes?.length ? sketchShape(strokes) : undefined,
           });
         },
         fit(points) {
@@ -202,6 +202,17 @@ export const mapping: Workspace<Contribution> = {
     const layers = [...contributions].filter(([, c]) => !("Panel" in c));
     const visible = (id: string, p: Contribution) =>
       "snapshot" in p ? hidden[id] === false : preference(id).visible !== false;
+    const legend = legendEntries(
+      layers.flatMap(([id, c]) => {
+        const pub = "load" in c && info[c.id];
+        return pub &&
+          pub.freshness !== "expired" &&
+          visible(id, c) &&
+          preference(id).opacity !== 0
+          ? enabled(pub.groups, preference(id))
+          : [];
+      }),
+    );
     const night = preference("mapping").style === "dark";
     useEffect(() => {
       if (panel !== "Search") choose(undefined);
@@ -253,7 +264,7 @@ export const mapping: Workspace<Contribution> = {
                     plugin={c}
                     bounds={bounds}
                     publish={publish}
-                    preview={!!drawing.line?.length}
+                    preview={!!drawing.shape}
                     planning={!!current && "Panel" in current}
                     settings={preference(id)}
                   />
@@ -277,33 +288,31 @@ export const mapping: Workspace<Contribution> = {
                 />
               </ShapeSource>
             )}
-            {!!drawing.line && (
-              <ShapeSource
-                id="sketch"
-                shape={{ type: "LineString", coordinates: drawing.line }}
-              >
+            {!!drawing.shape && (
+              <ShapeSource id="sketch" shape={drawing.shape}>
                 <LineLayer
                   id="path-halo"
-                  style={{ lineColor: "white", lineWidth: 10 }}
+                  style={{
+                    lineColor: "white",
+                    lineWidth: 11,
+                    lineJoin: "round",
+                    lineCap: "round",
+                  }}
                 />
-                <LineLayer
-                  id="path"
-                  style={{ lineColor: "#5141d6", lineWidth: 6 }}
-                />
-              </ShapeSource>
-            )}
-            {!!drawing.highlights?.length && (
-              <ShapeSource
-                id="highlights"
-                shape={{
-                  type: "MultiLineString",
-                  coordinates: drawing.highlights,
-                }}
-              >
-                <LineLayer
-                  id="emphasis"
-                  style={{ lineColor: "#fadd40", lineWidth: 4 }}
-                />
+                {[false, true].map((dashed) => (
+                  <LineLayer
+                    key={String(dashed)}
+                    id={dashed ? "path-dashed" : "path"}
+                    filter={["==", ["get", "dashed"], dashed]}
+                    style={{
+                      lineColor: ["get", "color"],
+                      lineWidth: dashed ? 8 : 6,
+                      lineJoin: "round",
+                      lineCap: dashed ? "butt" : "round",
+                      ...(dashed ? { lineDasharray: [1.5, 1] } : {}),
+                    }}
+                  />
+                ))}
               </ShapeSource>
             )}
             {drawing.points.length > 0 && (
@@ -353,6 +362,26 @@ export const mapping: Workspace<Contribution> = {
                 run={() => open("Layers")}
               />
             </View>
+            {legend.length > 0 && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => open("Legend")}
+                style={styles.legend}
+              >
+                <View style={{ gap: 3 }}>
+                  {legend.slice(0, 3).map((entry) => (
+                    <LineSample
+                      key={entry.labels[0]}
+                      color={entry.color}
+                      dashed={entry.dashed}
+                    />
+                  ))}
+                </View>
+                <Text style={{ fontWeight: "700", color: "#17332e" }}>
+                  Map legend
+                </Text>
+              </Pressable>
+            )}
             {!!locate && (
               <View style={[styles.fab, { bottom: 16 }]}>
                 <IconButton
@@ -367,6 +396,40 @@ export const mapping: Workspace<Contribution> = {
               </View>
             )}
           </>
+        )}
+        {panel === "Legend" && (
+          <Sheet close={close}>
+            <Text
+              accessibilityRole="header"
+              style={{ fontWeight: "700", fontSize: 18 }}
+            >
+              Map legend
+            </Text>
+            {legend.map(({ color, dashed, labels }) => (
+              <View
+                key={labels[0]}
+                style={{
+                  flexDirection: "row",
+                  gap: 12,
+                  alignItems: "center",
+                  paddingVertical: 4,
+                }}
+              >
+                <LineSample color={color} dashed={dashed} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontWeight: "600", color: "#17332e" }}>
+                    {labels[0]}
+                  </Text>
+                  {labels.slice(1).map((label) => (
+                    <Text key={label} style={{ color: "#4a645e" }}>
+                      {label}
+                    </Text>
+                  ))}
+                </View>
+              </View>
+            ))}
+            <Action run={() => open("Layers")}>Manage layers</Action>
+          </Sheet>
         )}
         {panel === "Search" && (
           <Sheet close={close}>
@@ -503,6 +566,19 @@ const styles = StyleSheet.create({
   },
   search: { flex: 1, minHeight: 44, justifyContent: "center", paddingLeft: 6 },
   searchLabel: { color: "#4a645e", fontSize: 16 },
+  legend: {
+    ...shadow,
+    position: "absolute",
+    bottom: 36,
+    left: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    minHeight: 44,
+    paddingHorizontal: 15,
+    backgroundColor: "white",
+    borderRadius: 24,
+  },
   fab: {
     ...shadow,
     position: "absolute",

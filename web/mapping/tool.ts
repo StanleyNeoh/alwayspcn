@@ -4,7 +4,8 @@ import type { LocalSearch } from "./search";
 import type { mountPlaces } from "./places";
 import { LngLatBounds, Marker, type Map } from "maplibre-gl";
 import type { Panel } from "../panel";
-import type { MapTool, Point } from "./contract";
+import type { MapTool, Point, SketchStroke } from "./contract";
+import { sketchShape } from "./sketch";
 
 export function mountTool(
   trigger: HTMLButtonElement,
@@ -36,8 +37,7 @@ export function mountTool(
     opened = true;
     const id = "sketch-" + tool.id;
     let markers: Marker[] = [];
-    let highlights: Point[][] = [];
-    let line: Point[] = [];
+    let strokes: SketchStroke[] = [];
     let previewing = false;
     function preview(active: boolean) {
       if (previewing === active) return;
@@ -52,59 +52,37 @@ export function mountTool(
     }
     function clear() {
       markers.forEach((marker) => marker.remove());
-      if (map.getLayer(id + "-highlight")) map.removeLayer(id + "-highlight");
+      if (map.getLayer(id + "-dashed")) map.removeLayer(id + "-dashed");
       if (map.getLayer(id)) map.removeLayer(id);
       if (map.getLayer(id + "-halo")) map.removeLayer(id + "-halo");
       if (map.getSource(id)) map.removeSource(id);
     }
     function paint() {
-      if (line.length < 2 || !map.getStyle()?.layers || map.getLayer(id))
+      if (!strokes.length || !map.getStyle()?.layers || map.getLayer(id))
         return;
-      map.addSource(id, {
-        type: "geojson",
-        data: {
-          type: "FeatureCollection",
-          features: [
-            {
-              type: "Feature",
-              properties: { highlight: false },
-              geometry: { type: "LineString", coordinates: line },
-            },
-            {
-              type: "Feature",
-              properties: { highlight: true },
-              geometry: { type: "MultiLineString", coordinates: highlights },
-            },
-          ],
-        },
-      });
+      map.addSource(id, { type: "geojson", data: sketchShape(strokes) });
       map.addLayer({
         id: id + "-halo",
         type: "line",
         source: id,
-        filter: ["==", "highlight", false],
-        paint: { "line-color": "#fff", "line-width": 10 },
+        paint: { "line-color": "#fff", "line-width": 11 },
         layout: { "line-join": "round", "line-cap": "round" },
       });
-      map.addLayer({
-        id,
-        type: "line",
-        source: id,
-        filter: ["==", "highlight", false],
-        paint: {
-          "line-color": "#5141d6",
-          "line-width": 6,
-        },
-        layout: { "line-join": "round" },
-      });
-      if (highlights.length)
+      for (const dashed of [false, true])
         map.addLayer({
-          id: id + "-highlight",
+          id: dashed ? id + "-dashed" : id,
           type: "line",
           source: id,
-          filter: ["==", "highlight", true],
-          paint: { "line-color": "#ffcb38", "line-width": 4 },
-          layout: { "line-cap": "round" },
+          filter: ["==", ["get", "dashed"], dashed],
+          paint: {
+            "line-color": ["get", "color"],
+            "line-width": dashed ? 8 : 6,
+            ...(dashed ? { "line-dasharray": [1.5, 1] } : {}),
+          },
+          layout: {
+            "line-join": "round",
+            "line-cap": dashed ? "butt" : "round",
+          },
         });
     }
     map.on("style.load", paint);
@@ -147,7 +125,7 @@ export function mountTool(
           if (padding.top + padding.bottom >= innerHeight) padding.bottom = 50;
           map.fitBounds(bounds, { padding, animate: false, maxZoom: 18 });
         },
-        draw(points, path = [], marked = []) {
+        draw(points, path = []) {
           clear();
           markers = points.flatMap((point, i) => {
             if (!point) return [];
@@ -165,9 +143,8 @@ export function mountTool(
                 : "Point " + (i + 1);
             return marker;
           });
-          line = path;
-          preview(path.length > 1);
-          highlights = marked;
+          strokes = path;
+          preview(strokes.length > 0);
           // The style.load listener handles initial load and style replacement.
           // Waiting for idle would hide the route while any basemap tile stalls.
           paint();

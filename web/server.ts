@@ -1,6 +1,7 @@
 import { availability, pluginSettings } from "./availability";
 import { authPool, sessions } from "./sessions";
 import { handlers } from "./handlers";
+import { appDownloadUrl } from "./origin";
 import { workspaceStore } from "./workspace-store";
 import { workspaceAPI } from "./workspace-api";
 const store = authPool ? await workspaceStore(authPool) : undefined;
@@ -8,6 +9,14 @@ const workspace = workspaceAPI(sessions, store, availability.flags);
 const build = await Bun.build({
   entrypoints: ["guest.ts", ...new Bun.Glob("*/*.worker.ts").scanSync(".")],
   naming: "[name].[ext]",
+  define: {
+    "process.env.APCN_IOS_APP_URL": JSON.stringify(
+      appDownloadUrl(process.env.APCN_IOS_APP_URL),
+    ),
+    "process.env.APCN_ANDROID_APP_URL": JSON.stringify(
+      appDownloadUrl(process.env.APCN_ANDROID_APP_URL),
+    ),
+  },
   minify: true,
 });
 if (!build.success) throw new AggregateError(build.logs);

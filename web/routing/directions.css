@@ -43,6 +43,16 @@
       }
     }
   }
+  &:has(.route-results:not(:empty):not([hidden])) .modes {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: white;
+    /* Keep scrolling stops behind the fixed row of mode and panel controls. */
+    box-shadow:
+      0 -10px 0 14px white,
+      132px -10px 0 14px white;
+  }
   .itinerary {
     display: flex;
     align-items: center;
@@ -274,68 +284,90 @@
     color: var(--sub);
     font-weight: 650;
   }
-  .comparison {
+  .route-heading {
     display: flex;
-    gap: 7px;
-    margin-top: 12px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin: 8px 0 0;
+    font-size: 14px;
     button {
-      flex: 1;
-      border: 1px solid var(--rule);
-      border-radius: 14px;
-      flex-direction: column;
-      align-items: flex-start;
-      padding: 10px 12px;
+      padding: 0 2px;
+      font-size: 13px;
+      color: var(--forest);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+  }
+  .comparison {
+    padding: 0;
+    margin: 0;
+    list-style: none;
+    border-bottom: 1px solid var(--rule);
+    li {
+      border-top: 1px solid var(--rule);
+    }
+    button {
+      display: grid;
+      width: 100%;
+      grid-template-columns: 24px 1fr 1fr 1.35fr 17px;
+      text-align: left;
+      align-items: center;
+      border-radius: 0;
+      padding: 9px 7px;
       color: var(--sub);
       font-size: 13px;
-      gap: 2px;
       font-weight: 600;
-      overflow-wrap: anywhere;
+      font-variant-numeric: tabular-nums;
+      .route-number {
+        display: grid;
+        place-items: center;
+        height: 24px;
+        background: var(--fill);
+        border-radius: 50%;
+        font-weight: 750;
+      }
       strong {
-        font-size: 17px;
+        font-size: 16px;
         letter-spacing: -0.035em;
         color: var(--ink);
       }
-      span {
+      .share {
+        text-align: right;
         font-size: 12px;
         font-weight: 750;
         color: var(--forest);
       }
-      &[aria-pressed="true"] {
-        border-color: var(--violet);
-        background: #f3f2ff;
-        color: #362e7c;
-        strong {
-          color: #4232be;
-        }
+      svg {
+        visibility: hidden;
       }
-      &:only-child {
-        flex-direction: row;
-        align-items: center;
-        gap: 12px;
-        justify-content: flex-start;
-        span {
-          margin-left: auto;
+      &[aria-pressed="true"] {
+        background: var(--mint);
+        .route-number {
+          background: var(--forest);
+          color: white;
+        }
+        svg {
+          visibility: visible;
         }
       }
     }
   }
-  .route-highlights {
+  .route-legend {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: 4px;
-    justify-content: space-between;
-    margin: 4px -5px;
-    button {
-      font-size: 13px;
-      padding: 0 6px;
-      text-decoration: underline;
-      text-underline-offset: 3px;
-      color: var(--forest);
+    margin: 12px 0;
+    padding: 0;
+    gap: 8px 18px;
+    font-size: 13px;
+    font-weight: 650;
+    li {
+      display: flex;
+      align-items: center;
+      gap: 7px;
     }
-    button[aria-pressed="true"] {
-      background: #fff1ce;
-      color: #594212;
+    li::before {
+      margin-right: 0;
     }
   }
   .route-note {
@@ -390,12 +422,6 @@
       gap: 6px;
       padding: 0 6px;
     }
-    .comparison button {
-      padding: 8px;
-    }
-    .route-highlights button {
-      font-size: 12px;
-    }
   }
   @media (max-width: 490px) {
     .modes {
@@ -446,15 +472,20 @@
     .stop-field input::placeholder {
       font-size: 13px;
     }
+    .route-heading,
+    .route-heading button {
+      font-size: 12px;
+    }
     .comparison button {
-      padding: 7px 4px;
-      align-items: center;
+      padding: 7px 3px;
+      gap: 4px;
     }
     .comparison button strong {
       font-size: 15px;
     }
-    .comparison button span {
-      font-size: 11px;
+    .route-legend {
+      font-size: 12px;
+      column-gap: 12px;
     }
     .route-actions:has(button:not([hidden])) .calculate {
       font-size: 13px;

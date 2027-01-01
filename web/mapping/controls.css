@@ -154,47 +154,116 @@
     }
   }
   .shortcuts .map-tool:focus-visible,
-  .mini-key:focus-visible {
+  .map-legend summary:focus-visible {
     outline-color: #5ea5ff;
   }
-  .mini-key {
+  .map-legend {
     position: absolute;
     left: var(--left);
     bottom: var(--bottom);
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    min-height: 44px;
-    border: 0;
     box-shadow: var(--lift);
-    padding: 0 12px 0 16px;
     border-radius: 24px;
     background: white;
     color: var(--ink);
     font:
-      700 12px Manrope,
+      700 13px/1.4 Manrope,
       sans-serif;
-    cursor: pointer;
-    span {
+    &[open] {
+      width: min(238px, 100% - var(--left) - var(--right) - 58px);
+      border-radius: 18px;
+    }
+    summary,
+    button,
+    li {
       display: flex;
-      gap: 6px;
+      gap: 10px;
       align-items: center;
+      padding: 0 15px;
+    }
+    summary,
+    button {
+      cursor: pointer;
+      min-height: 44px;
+      border-radius: inherit;
+      &:hover {
+        background: var(--soft);
+      }
+    }
+    summary {
+      list-style: none;
+      font-size: 14px;
+      &::-webkit-details-marker {
+        display: none;
+      }
+      svg {
+        margin-left: auto;
+      }
+      span {
+        display: grid;
+        gap: 3px;
+      }
+      i {
+        height: 3px;
+        width: 18px;
+        border-radius: 2px;
+      }
+    }
+    &[open] summary span {
+      display: none;
+    }
+    &:not([open]) summary svg {
+      transform: rotate(180deg);
+    }
+    ul {
+      margin: 0;
+      padding: 0 0 8px;
+      max-height: min(38dvh, 100dvh - var(--top) - var(--bottom) - 176px);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+    li {
+      padding-block: 4px;
+      align-items: flex-start;
+    }
+    li::before {
+      margin-top: 7px;
+    }
+    small {
+      display: block;
+      color: var(--sub);
+      font-size: 12px;
+      font-weight: 550;
+    }
+    button {
+      width: 100%;
+      background: none;
+      color: var(--forest);
+      border: 0;
+      border-top: 1px solid var(--border);
+      border-top-left-radius: 0;
+      border-top-right-radius: 0;
+      border-bottom-left-radius: 18px;
+      border-bottom-right-radius: 18px;
+      font: inherit;
     }
   }
-  .mini-key span::before,
+  .map-legend li::before,
   .line-key::before {
     content: "";
     display: inline-block;
-    height: 0;
-    width: 18px;
+    height: 4px;
+    width: 26px;
     flex-shrink: 0;
-    border-top: 4px solid var(--line);
-    border-radius: 3px;
-    background: none;
+    border-radius: 2px;
+    background: var(--line);
   }
-  .mini-key .dashed::before,
+  .map-legend .dashed::before,
   .line-key.dashed::before {
-    border-top-style: dashed;
+    background: repeating-linear-gradient(
+      to right,
+      var(--line) 0 6px,
+      transparent 6px 10px
+    );
   }
   .map .maplibregl-ctrl-scale {
     font-size: 10px;
@@ -269,6 +338,11 @@
     max-width: min(310px, 100% - 118px);
     padding: 10px 14px;
     font-size: 13px;
+  }
+  &:has(.map-legend[open]:not([hidden])):not(:has(.workspace-panel[open]))
+    > :is([role="alert"], [role="status"]):not(:empty) {
+    top: calc(var(--top) + 68px);
+    bottom: auto;
   }
 
   .workspace-panel[open] {
@@ -358,7 +432,7 @@
     }
   }
   &:has(.workspace-panel[open]) {
-    .mini-key {
+    .map-legend {
       display: none;
     }
     .workspace-toolbar {
@@ -482,6 +556,17 @@
     .line-key::before {
       margin-right: 4px;
     }
+    .line-key span small {
+      display: block;
+      font-size: 12px;
+      line-height: 1.45;
+      font-weight: 550;
+      color: var(--sub);
+      padding: 3px 0 8px;
+    }
+    .line-key:has(span small) {
+      padding-top: 8px;
+    }
     .line-groups h3 {
       margin: 20px 0 6px;
       font-size: 13px;
@@ -532,10 +617,6 @@
     .credit {
       font-size: 10px;
     }
-    .mini-key {
-      font-size: 11px;
-      gap: 10px;
-    }
   }
   @media (max-width: 720px) {
     --card: min(408px, 100vw - var(--right) - var(--left));
@@ -553,15 +634,6 @@
     }
     .shortcuts .line-trigger + .line-trigger {
       top: calc(var(--top) + 122px);
-    }
-    .mini-key {
-      min-height: 40px;
-      padding-inline: 12px;
-      gap: 12px;
-      span:nth-child(n + 3),
-      svg {
-        display: none;
-      }
     }
     .map .maplibregl-ctrl-scale {
       display: none;
@@ -635,14 +707,6 @@
       span {
         display: none;
       }
-    }
-    .mini-key {
-      gap: 8px;
-      padding: 0 8px;
-      font-size: 10px;
-    }
-    .mini-key span::before {
-      width: 14px;
     }
     .map .maplibregl-ctrl-scale {
       display: none;

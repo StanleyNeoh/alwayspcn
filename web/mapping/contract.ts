@@ -19,6 +19,7 @@ export interface Key {
   visible: boolean;
   color: string;
   label: string;
+  detail?: string;
   section?: string;
   dashed?: boolean;
   zoomIn?: boolean;
@@ -60,16 +61,18 @@ export interface LinePlugin {
 }
 
 export type Point = [number, number];
+export interface SketchStroke {
+  color: string;
+  lines: Point[][];
+  /** Dashed strokes are drawn over solid ones. */
+  dashed?: boolean;
+}
 export interface Sketch {
   select(listener: (point: Point) => void): void;
   center(): Point;
   search?: LocalSearch;
   /** Leave a slot empty to preserve numbering for incomplete sketches. */
-  draw(
-    points: (Point | undefined)[],
-    line?: Point[],
-    highlights?: Point[][],
-  ): void;
+  draw(points: (Point | undefined)[], strokes?: SketchStroke[]): void;
   fit(points: Point[]): void;
 }
 export interface MapTool {

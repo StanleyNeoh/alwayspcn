@@ -8,7 +8,7 @@
 2. Pick **From** and **To**. Type a station, road, landmark or `latitude, longitude`. Choose a suggestion or press Enter. You can also tap the map. The active field has a green outline. The crosshair beside **From** requests your location.
 3. Compare the routes under the stops. Tap a result to see it on the map.
 
-Try **Gardens by the Bay** to **East Coast Park**. You can also start from **Search places**, select your destination and choose **Directions**.
+Try **Marina Barrage** to **West Coast Park** to compare three cycling routes on the starter map with the default road penalties. You can also start from **Search places**, select your destination and choose **Directions**.
 
 [From and To on a phone](screenshots/from-to-mobile.png) · [Route choices](screenshots/route-mobile.png)
 
@@ -18,13 +18,17 @@ Select a field to replace it. Use the double arrow to reverse the trip. **Add st
 
 ## Compare routes
 
-Each result shows estimated time, distance and the share of the route identified as a park connector. Select **PCN** to highlight those sections. Unknown sections count toward total distance. A cycling path may be outside the PCN. **Walk your bike** highlights sections marked for dismounting.
+Each numbered row shows estimated time, distance and the share of the route identified as part of the Park Connector Network (PCN). Select a row to see the route and its legend together. The selected row has a check mark.
+
+- **Green** traces known park connectors.
+- **Purple** traces the rest of the route, including paths with unknown PCN status. These sections count toward the total distance.
+- **Orange dashes** mark where cyclists need to get off and push their bikes. The distance is the total across those sections. The colour underneath still shows whether the section is a known connector. Walking routes omit the dismount markers.
 
 The first choice has the lowest weighted cost. Up to two distinct alternatives can appear within 20% of that cost. A route with fewer minutes can appear second. **Route details** includes the distance from each selected pin to its matched point on the network and the underlying graph download.
 
 ### Road penalties
 
-Open the sliders icon in **Plan route**. Each slider multiplies the length of one type of road or path when comparing options. Higher multipliers make that type costlier. Use **Reset** to restore all defaults and **Done** to return to the trip.
+Select **Adjust road penalties** beside the suggestions or the sliders icon in **Plan route**. Each slider multiplies the length of one type of road or path when comparing options. Higher multipliers make that type costlier. Use **Reset** to restore all defaults and **Done** to return to the trip.
 
 | Road or path | Default |
 | --- | ---: |
@@ -41,9 +45,11 @@ Settings stay on the device. All sliders range from 0.10× to 5.00× in steps of
 
 ## Inspect connectors
 
-Open **Layers** or tap the key at the bottom of the map. **Everyday** is the starting view. It shows park connectors, connector loops, reviewed existing sections, the Round Island Route and the Rail Corridor. It also shows LTA cycling paths, OSM cycleways and URA existing cycling. Zoom in to see park tracks. Where the community guide is available, its paths, corridors, reported closures and diversions are included.
+Open **Map legend** at the bottom left to see the colours and line styles for the enabled layers at this zoom. Sources that share a style appear together. Choose **Manage layers** or open **Layers** to change what you see. [See the legend on a phone](screenshots/legend-mobile.png).
 
-Your saved layer choices take priority. Select **Everyday** to return to the defaults. To compare the [overlapping connector sources](../web/pcn/README.md#layer-overlap), expand **Connectors & paths** and turn on **OSM connectors**. Tap a line for its source and details. **Data sources** lists dates, licences and sources. An orange dot on Layers indicates a data issue.
+**Everyday** starts with park connectors, connector loops, reviewed existing sections, the Round Island Route and the Rail Corridor. It also shows LTA cycling paths, OSM cycleways and URA existing cycling. Zoom in to see park tracks. Where the community guide is available, its paths, corridors, reported closures and diversions are included.
+
+**OSM connectors** are paths identified as park connectors in OpenStreetMap by their name, tags or route membership. Both **Everyday** and **Connectors** include them. Saved layer choices take priority. Select **Everyday** to restore the defaults. To compare the [overlapping sources](../web/pcn/README.md#layer-overlap), toggle **OSM connectors** under **Connectors & paths**. Tap a line for its source and details. **Data sources** lists dates, licences and sources. An orange dot on Layers indicates a data issue.
 
 Some layers show future projects, conflicting records and community reports. The optional **Community** layer needs a [local guide import](network-operations.md#community-map). Closures and diversions are dated reports. The routing graph uses separate OpenStreetMap access and connectivity information. It cannot check live closures. Follow current signs and check conditions before travelling.
 
@@ -52,6 +58,10 @@ Some layers show future projects, conflicting records and community reports. The
 Select a line and choose **Segment link** to share the map view and the segment in that release. After the release changes the view can still open, but the segment may need to be selected again. **Search places → More search options → Map link** shares the current view. Select a local result for its **Place link**. These links do not include a planned trip.
 
 Use **Menu** for map style, account and plugin settings. Signed-in users can sync workspace preferences. Trip inputs stay in the open planner and road penalties stay on the device.
+
+## Get the mobile apps
+
+On the web, open **Menu → Mobile apps** or visit [the local apps section](http://127.0.0.1:3000/#apps). Each platform shows **Download** when the site has a link for that release. If you see **Not yet available**, you can still plan trips in your phone’s browser.
 
 ## Privacy and connectivity
 

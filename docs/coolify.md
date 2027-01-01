@@ -27,6 +27,10 @@ The Compose file sets `APCN_REQUIRE_ACCOUNTS=true` so the server checks the five
 
 Select **Deploy**. The app creates its tables at startup. Check that `/api/session` returns HTTP 200 with `"google": true`, then sign in and confirm a workspace change survives a reload. Use one web replica so live plugin settings reach every connected client.
 
+## Mobile downloads
+
+Set the optional `APCN_IOS_APP_URL` and `APCN_ANDROID_APP_URL` runtime variables independently to public HTTPS store listings or download pages. Restart the web service after a change. The server includes these links in the public web bundle at startup, so use permanent public URLs without secrets. A missing, malformed, non-HTTPS or credentialed URL leaves that platform marked **Not yet available**. Open **Menu → Mobile apps** or share `https://map.example.org/#apps` with your own hostname to check the result.
+
 ## Keep the map current
 
 The Compose volume at `/app/.temp/network` stores refreshed datasets across deployments. Leave `APCN_NETWORK_DIR` unset so the app can use the bundled data until the first successful refresh.

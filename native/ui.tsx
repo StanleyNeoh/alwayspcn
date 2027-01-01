@@ -9,7 +9,32 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from "react-native";
-import { useState, type ReactNode } from "react";
+import { createContext, useRef, useState, type ReactNode } from "react";
+
+export function LineSample({
+  color,
+  dashed,
+}: {
+  color: string;
+  dashed?: boolean;
+}) {
+  return (
+    <View style={{ flexDirection: "row", gap: 3, width: 27 }}>
+      {Array.from({ length: dashed ? 3 : 1 }, (_, i) => (
+        <View
+          key={i}
+          style={{
+            flex: 1,
+            height: 4,
+            borderRadius: 2,
+            backgroundColor: color,
+          }}
+        />
+      ))}
+    </View>
+  );
+}
+
 export function IconButton({
   name,
   label,
@@ -92,6 +117,9 @@ export function Row({ children }: { children: ReactNode }) {
     </View>
   );
 }
+/** Let a new section reveal itself inside a short or partially open sheet. */
+export const SheetScroll = createContext<(y: number) => void>(() => {});
+
 export function Sheet({
   children,
   close,
@@ -100,6 +128,7 @@ export function Sheet({
   close: () => void;
 }) {
   const [size, resize] = useState(1);
+  const scroll = useRef<ScrollView>(null);
   const drag = PanResponder.create({
     onMoveShouldSetPanResponder: (_, s) => Math.abs(s.dy) > 8 || s.dx > 10,
     onPanResponderRelease: (_, s) => {
@@ -167,12 +196,17 @@ export function Sheet({
           <IconButton name="x" label="Close" run={close} />
         </View>
         <ScrollView
+          ref={scroll}
           style={{ display: size === 0 ? "none" : "flex" }}
           contentInsetAdjustmentBehavior="automatic"
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ padding: 6, gap: 8 }}
         >
-          {children}
+          <SheetScroll.Provider
+            value={(y) => scroll.current?.scrollTo({ y, animated: false })}
+          >
+            {children}
+          </SheetScroll.Provider>
         </ScrollView>
       </View>
     </KeyboardAvoidingView>

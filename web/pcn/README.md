@@ -8,20 +8,20 @@ Map visibility, government planning status and community reports do not establis
 
 ## Layer overlap
 
-All ten path groups tested in the [29 December 2026 starter](../../data/README.md) contain sections more than 15 m from the other Everyday paths. **Everyday** keeps the complete URA existing cycling layer. **OSM connectors** overlap substantially with connector loops and park tracks, so they are off in **Everyday** and **Connectors**. To see the OSM connector network, enable **Layers → Connectors & paths → OSM connectors**. This changes only the display.
+All ten path groups tested in the [29 December 2026 starter](../../data/README.md) contain sections more than 15 m from the other Everyday paths. **Everyday** keeps the complete URA existing cycling layer. **Everyday** and **Connectors** include **OSM connectors**. These OpenStreetMap paths overlap with connector loops and park tracks but also cover gaps. Toggle them in **Layers → Connectors & paths** to compare the display. Route calculations use the independent routing graph.
 
-Each row compares one group with the other Everyday path groups at full detail. OSM connectors are a comparison target only. Streets, plans, closures and diversions are excluded. **Shared** counts distinct vertices with exactly matching coordinates in another group. The percentages count distinct vertices within the stated distance of any other path line, including between its vertices. The last column measures the length of the original lines outside the combined 15 m buffers.
+Each row compares one group with all the other Everyday path groups at full detail. Streets, plans, closures and diversions are excluded. **Shared** counts distinct vertices with exactly matching coordinates in another group. The percentages count distinct vertices within the stated distance of any other path line, including between its vertices. The last column measures the length of the original lines outside the combined 15 m buffers.
 
 | Group | Distinct vertices | Shared | Within 5 m | Within 15 m | Outside 15 m (km) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Park connectors | 55,338 | 13,808 | 62.5% | 78.3% | 18.15 |
-| Connector loops | 30,784 | 19,098 | 92.1% | 97.0% | 15.39 |
-| Reviewed PCN · existing | 430 | 13 | 97.0% | 97.9% | 0.27 |
-| Park tracks | 234,168 | 7,303 | 21.5% | 34.9% | 387.55 |
-| LTA cycling paths | 29,064 | 266 | 86.5% | 94.7% | 29.70 |
-| URA existing cycling | 38,100 | 309 | 82.2% | 93.8% | 20.71 |
-| OSM cycleways | 28,972 | 0 | 68.3% | 81.0% | 96.88 |
-| Round Island Route | 14,269 | 47 | 33.2% | 51.3% | 72.18 |
+| Park connectors | 55,338 | 13,808 | 93.5% | 98.0% | 9.93 |
+| Connector loops | 30,784 | 19,099 | 95.4% | 99.4% | 3.60 |
+| Reviewed PCN · existing | 430 | 13 | 99.5% | 99.5% | 0.04 |
+| Park tracks | 234,168 | 7,303 | 29.2% | 42.8% | 359.89 |
+| LTA cycling paths | 29,064 | 266 | 86.8% | 94.8% | 29.19 |
+| URA existing cycling | 38,100 | 309 | 82.3% | 93.9% | 20.45 |
+| OSM cycleways | 28,972 | 323 | 68.7% | 81.5% | 92.76 |
+| Round Island Route | 14,269 | 47 | 41.4% | 58.3% | 62.64 |
 | Rail Corridor | 603 | 1 | 77.1% | 84.2% | 4.10 |
 | OSM connectors | 18,543 | 324 | 77.4% | 89.8% | 46.21 |
 

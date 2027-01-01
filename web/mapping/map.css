@@ -398,7 +398,7 @@
 
 .mapping:has(.map-unavailable) {
   .workspace-toolbar {
-    display: none;
+    width: fit-content;
   }
   > .map-unavailable[role="alert"]:not(:empty) {
     position: static;

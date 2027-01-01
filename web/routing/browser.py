@@ -1,16 +1,19 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["playwright==1.66.0"]
+# dependencies = ["playwright==1.66.0", "pillow>=11"]
 # ///
 """End-to-end checks for the compact map, isolated from tile and data providers."""
 
 import hashlib
+import io
 import json
 import os
 import subprocess
+import time
 import unittest
 from urllib.parse import parse_qs, urlsplit
 
+from PIL import Image
 from playwright.sync_api import expect, sync_playwright
 
 
@@ -126,6 +129,9 @@ class SingaporePlanner(unittest.TestCase):
         page.goto(self.url)
         expect(page.get_by_text("Map unavailable", exact=True)).to_be_visible()
         expect(page.get_by_role("button", name="Reload map")).to_be_visible()
+        page.get_by_role("button", name="Menu").click()
+        page.get_by_text("Mobile apps", exact=True).click()
+        expect(page.get_by_text("AlwaysPCN for Android")).to_be_visible()
 
     def test_search_with_hidden_paths_after_restore(self):
         page = self.open(390)
@@ -313,6 +319,34 @@ class SingaporePlanner(unittest.TestCase):
     def test_phone(self):
         self.pick_and_edit(390)
 
+    def test_short_phone(self):
+        self.pick_and_edit(320)
+
+    def expect_route_colors(self, phone, *, connector, walk):
+        # Sample the exposed map, excluding the legend and results sheet.
+        panel = self.page.locator(".workspace-panel").bounding_box()
+        viewport = self.page.viewport_size
+        left = 0 if phone else panel["x"] + panel["width"]
+        clip = {
+            "x": left,
+            "y": 0,
+            "width": viewport["width"] - left,
+            "height": panel["y"] if phone else viewport["height"],
+        }
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            image = Image.open(io.BytesIO(self.page.screenshot(clip=clip))).convert(
+                "RGB"
+            )
+            colors = {color for count, color in image.getcolors(1000000) if count > 4}
+            if ((0, 132, 94) in colors) == connector and (
+                (217, 80, 9) in colors
+            ) == walk:
+                return
+        self.fail(
+            f"Route colors did not match the selected route ({connector=}, {walk=})"
+        )
+
     def pick_and_edit(self, width):
         page = self.open(width)
         click = self.click
@@ -327,7 +361,7 @@ class SingaporePlanner(unittest.TestCase):
         click("Swap")
         expect(self.field("To")).to_have_value(before)
         click("Add stop")
-        page.mouse.click(*((150, 240) if phone else (740, 320)))
+        page.mouse.click(*((width // 2, 150) if phone else (740, 320)))
         click("Remove waypoint 1")
         self.assertFalse(self.requests)
         sent = []
@@ -337,6 +371,8 @@ class SingaporePlanner(unittest.TestCase):
             sent.append(data)
             x, y = data["origin"]
             stops = [[x, y + 0.001], data["destination"]]
+            dx = stops[1][0] - x
+            dy = stops[1][1] - y
             route.fulfill(
                 json={
                     "graph": {
@@ -345,17 +381,45 @@ class SingaporePlanner(unittest.TestCase):
                     },
                     "routes": [
                         {
-                            "geometry": [stops[0], [x + 0.001, y], stops[1]],
+                            "geometry": [
+                                stops[0],
+                                [x + dx / 3, y],
+                                [x + dx * 2 / 3, y + dy],
+                                stops[1],
+                            ],
                             "stops": stops,
                             "score": 412,
                             "metres": 412,
                             "minutes": 3,
                             "omitted": [],
                             "segments": [
-                                {"metres": 152, "attributes": {"dismount": True}},
-                                {"metres": 260, "attributes": {"pcn": True}},
+                                {"metres": 140, "attributes": {"pcn": None}},
+                                {
+                                    "metres": 152,
+                                    "attributes": {"pcn": True, "dismount": True},
+                                },
+                                {"metres": 120, "attributes": {"pcn": True}},
                             ],
-                        }
+                        },
+                        {
+                            "geometry": [stops[0], [x, y + dy], stops[1]],
+                            "stops": stops,
+                            "score": 430,
+                            "metres": 570,
+                            "minutes": 4,
+                            "segments": [
+                                {"metres": 210, "attributes": {"pcn": True}},
+                                {"metres": 360, "attributes": {"pcn": True}},
+                            ],
+                        },
+                        {
+                            "geometry": stops,
+                            "stops": stops,
+                            "score": 478,
+                            "metres": 300,
+                            "minutes": 2,
+                            "segments": [{"metres": 300, "attributes": {"pcn": None}}],
+                        },
                     ],
                 }
             )
@@ -364,7 +428,13 @@ class SingaporePlanner(unittest.TestCase):
         if phone:
             click("Expand")
         click("Calculate on server")
-        expect(page.get_by_text("Walk your bike for 152 m")).to_be_visible()
+        legend = page.get_by_role("list", name="Selected route legend")
+        expect(legend).to_contain_text("Walk your bike · 152 m total")
+        expect(legend).to_contain_text("Park connector")
+        expect(legend).to_contain_text("Other sections")
+        expect(legend.locator("li.dashed")).to_have_count(1)
+        expect(legend).to_be_in_viewport(ratio=1)
+        self.expect_route_colors(phone, connector=True, walk=True)
         self.assertEqual(len(sent), 1)
         self.assertEqual(sent[0]["mode"], "cycling")
         self.assertEqual(
@@ -383,15 +453,30 @@ class SingaporePlanner(unittest.TestCase):
         if phone:
             expect(page.get_by_role("button", name="Expand")).to_be_visible()
         expect(page.get_by_text("Start navigation")).to_have_count(0)
-        walk = page.get_by_role("button", name="Show walk-bike sections")
-        walk.click()
-        page.get_by_role("button", name="Highlight PCN").click()
-        expect(walk).to_have_attribute("aria-pressed", "false")
+        rows = page.get_by_role("list", name="Route suggestions").get_by_role("button")
+        expect(rows).to_have_count(3)
+        expect(rows.first).to_have_attribute("aria-pressed", "true")
+        self.assertLess(rows.first.bounding_box()["y"], rows.nth(1).bounding_box()["y"])
+        rows.nth(1).click()
+        expect(legend).to_have_text("Park connector")
+        self.expect_route_colors(phone, connector=True, walk=False)
+        rows.nth(2).click()
+        expect(legend).to_have_text("Route")
+        self.expect_route_colors(phone, connector=False, walk=False)
+        click("Adjust road penalties")
+        expect(page.get_by_role("slider")).to_have_count(6)
+        click("Done")
+        expect(rows.nth(2)).to_have_attribute("aria-pressed", "true")
+        rows.first.click()
+        expect(legend).to_contain_text("Walk your bike")
+        expect(page.get_by_role("button", name="Highlight PCN")).to_have_count(0)
         page.get_by_text("Route details").click()
         expect(page.get_by_text("111 m from pin")).to_be_visible()
         expect(page.get_by_role("link", name="ODbL")).to_be_visible()
         click("Walking")
         self.assertEqual(len(sent), 1)
+        expect(legend).to_have_count(0)
+        self.expect_route_colors(phone, connector=False, walk=False)
         page.route("**/api/graph*", lambda route: route.fulfill(status=422, json={}))
         click("Calculate on server")
         expect(page.get_by_text("No eligible route.", exact=False)).to_be_visible()

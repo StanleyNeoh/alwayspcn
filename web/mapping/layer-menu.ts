@@ -1,6 +1,7 @@
-import { ChevronRight, ExternalLink } from "lucide";
+import { ChevronDown, ExternalLink, Layers3 } from "lucide";
 import { icon } from "../icons";
 import type { Key, Publication } from "./contract";
+import { legendEntries } from "./legend";
 
 export function link(label: string, url: string) {
   const a = document.createElement("a");
@@ -128,7 +129,16 @@ export function layerMenu(
       reflect();
       redraw();
     };
-    label.append(group.label);
+    const title = document.createElement("span");
+    title.textContent = group.label;
+    label.append(title);
+    if (group.detail) {
+      const detail = document.createElement("small");
+      detail.textContent = group.detail;
+      check.ariaLabel = group.label;
+      check.ariaDescription = group.detail;
+      title.append(detail);
+    }
     if (group.zoomIn) {
       const zoom = document.createElement("small");
       zoom.textContent = "Zoom in";
@@ -142,23 +152,48 @@ export function layerMenu(
   return reflect;
 }
 
-export function miniKey(
-  key: HTMLElement,
-  items: Key[],
-  choices: Map<string, boolean>,
-) {
-  key.replaceChildren();
-  const seen = new Set<string>();
-  for (const item of items) {
-    if (!choices.get(item.id) || item.zoomIn || seen.has(item.color)) continue;
-    const swatch = document.createElement("span");
-    swatch.style.setProperty("--line", item.color);
-    swatch.textContent = item.label;
-    if (item.dashed) swatch.className = "dashed";
-    key.append(swatch);
-    seen.add(item.color);
-    if (seen.size === 3) break;
-  }
-  if (!key.childElementCount) key.append("Map layers");
-  key.append(icon(ChevronRight, 16));
+export function mapLegend(open: () => void) {
+  const element = document.createElement("details");
+  element.className = "map-legend";
+  element.hidden = true;
+  element.open = matchMedia(
+    "(min-width: 721px) and (min-height: 560px)",
+  ).matches;
+  const heading = document.createElement("summary");
+  const samples = document.createElement("span");
+  samples.ariaHidden = "true";
+  heading.append(samples, "Map legend", icon(ChevronDown, 16));
+  const list = document.createElement("ul");
+  const manage = document.createElement("button");
+  manage.append(icon(Layers3, 16), "Manage layers");
+  manage.onclick = open;
+  element.append(heading, list, manage);
+  return {
+    element,
+    update(enabled: Key[]) {
+      const entries = legendEntries(enabled);
+      element.hidden = !entries.length;
+      samples.replaceChildren();
+      list.replaceChildren();
+      entries.forEach(({ color, dashed, labels }, index) => {
+        const row = document.createElement("li");
+        row.style.setProperty("--line", color);
+        row.className = dashed ? "dashed" : "";
+        const label = document.createElement("span");
+        label.textContent = labels[0];
+        for (const name of labels.slice(1)) {
+          const source = document.createElement("small");
+          source.textContent = name;
+          label.append(source);
+        }
+        row.append(label);
+        list.append(row);
+        if (index < 3) {
+          const sample = document.createElement("i");
+          sample.style.background = color;
+          samples.append(sample);
+        }
+      });
+    },
+  };
 }

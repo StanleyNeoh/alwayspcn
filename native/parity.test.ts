@@ -165,7 +165,7 @@ test("offline planning rechecks the cache and clears it on rejection or tamperin
   expect(raw).toBeUndefined();
 });
 
-test("breakdown only highlights known PCN, using full distance", () => {
+test("the map and legend distinguish known PCN and include unknown distance in the total", () => {
   const result = coverage({
     metres: 100,
     geometry: [
@@ -178,16 +178,30 @@ test("breakdown only highlights known PCN, using full distance", () => {
       { attributes: { pcn: null }, metres: 40 },
     ],
   });
-  expect(result).toEqual({
-    label: "60% PCN",
-    description: "60% PCN · 40 m unknown",
-    highlights: [
-      [
-        [103, 1],
-        [103, 2],
+  expect(result.label).toBe("60% PCN");
+  expect(result.description).toBe("60% PCN · 40 m unknown");
+  expect(result.strokes).toEqual([
+    {
+      color: "#5141d6",
+      label: "Other sections",
+      lines: [
+        [
+          [103, 2],
+          [103, 3],
+        ],
       ],
-    ],
-  });
+    },
+    {
+      color: "#00845e",
+      label: "Park connector",
+      lines: [
+        [
+          [103, 1],
+          [103, 2],
+        ],
+      ],
+    },
+  ]);
 });
 
 test("share uses the configured web map fragment with only the chosen view", () => {
@@ -206,7 +220,7 @@ test("a replacement layer gets no location service", () => {
   ).toEqual(services);
 });
 
-test("only cycling highlights sections where riders must walk bikes", () => {
+test("only cycling marks sections where riders must walk bikes", () => {
   const route = {
     metres: 230,
     geometry: [
@@ -219,13 +233,18 @@ test("only cycling highlights sections where riders must walk bikes", () => {
       { attributes: { dismount: true }, metres: 90 },
     ],
   };
-  expect(coverage(route, true).walkBike).toEqual([
-    [
-      [103, 2],
-      [103, 3],
+  expect(coverage(route, true).strokes.find((s) => s.dashed)).toEqual({
+    label: "Walk your bike · 90 m total",
+    color: "#d95009",
+    dashed: true,
+    lines: [
+      [
+        [103, 2],
+        [103, 3],
+      ],
     ],
-  ]);
-  expect(coverage(route, false).instruction).toBeUndefined();
+  });
+  expect(coverage(route, false).strokes.some((s) => s.dashed)).toBeFalse();
 });
 
 test("a cached graph revalidates without re-downloading or sending the trip", async () => {

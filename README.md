@@ -4,7 +4,7 @@ Plan a walk or ride in Singapore. Choose **Plan route**, fill **From** and **To*
 
 [Phone view](docs/screenshots/route-mobile.png) · [Using the planner](docs/product-guide.md) · [Deployment](docs/coolify.md) · [Data and refresh](docs/network-operations.md)
 
-![Cycling from Gardens by the Bay to East Coast Park with two route choices](docs/screenshots/route-desktop.png)
+![Three route suggestions and a colour-coded cycling route from Marina Barrage to West Coast Park](docs/screenshots/route-desktop.png)
 
 ## Run locally
 

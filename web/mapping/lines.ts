@@ -10,7 +10,7 @@ import type { Panel } from "../panel";
 import type { Preferences } from "../shell";
 import type { Key, LinePlugin, Publication } from "./contract";
 import type { Place } from "./landmarks";
-import { layerMenu, link, miniKey, sources } from "./layer-menu";
+import { layerMenu, link, mapLegend, sources } from "./layer-menu";
 import { mapLink } from "./view";
 
 export function mountLines(
@@ -26,11 +26,8 @@ export function mountLines(
   const ids = [id, id + "-dashed"];
   const credit = document.createElement("span");
   surface.querySelector(".credit")!.append(credit);
-  const summary = document.createElement("button");
-  summary.className = "mini-key";
-  summary.hidden = true;
-  summary.title = "Visible map layers";
-  surface.append(summary);
+  const legend = mapLegend(open);
+  surface.append(legend.element);
   const info = document.createElement("section");
   info.ariaLabel = plugin.name;
   info.className = "places layer-panel";
@@ -78,7 +75,7 @@ export function mountLines(
   function open() {
     panel.open(info, trigger, reset);
   }
-  trigger.onclick = summary.onclick = open;
+  trigger.onclick = open;
 
   function before() {
     const labels = map
@@ -101,6 +98,7 @@ export function mountLines(
   map.getContainer().addEventListener("sketch-preview", sketch);
   function changeOpacity() {
     amount.value = opacity.value + "%";
+    updateLegend();
     for (const layer of ids)
       if (map.getLayer(layer))
         map.setPaintProperty(layer, "line-opacity", strength());
@@ -147,6 +145,14 @@ export function mountLines(
     highlight();
   }
 
+  function updateLegend() {
+    const showing =
+      visible.checked &&
+      current &&
+      current.freshness !== "expired" &&
+      opacity.valueAsNumber > 0;
+    legend.update(showing ? options.filter((g) => choices.get(g.id)) : []);
+  }
   function draw() {
     if (!visible.checked || !current || current.freshness === "expired") return;
     const keys = new Map(options.map((g) => [g.id, g]));
@@ -200,8 +206,7 @@ export function mountLines(
       });
     }
     highlight();
-    summary.hidden = !current.sources;
-    if (!summary.hidden) miniKey(summary, options, choices);
+    updateLegend();
   }
 
   function catalog(pub: Publication | null) {
@@ -245,7 +250,7 @@ export function mountLines(
     if (!pub || pub.freshness === "expired") {
       groups.replaceChildren();
       credit.replaceChildren();
-      summary.hidden = true;
+      legend.element.hidden = true;
       menuStamp = sourceStamp = "";
       clear();
       reset();
@@ -402,7 +407,7 @@ export function mountLines(
     style.unsubscribe();
     if (info.isConnected) panel.close();
     credit.remove();
-    summary.remove();
+    legend.element.remove();
     trigger.remove();
     clear();
     clearInterval(timer);

@@ -7,7 +7,7 @@
 Both clients use the same [solver](solve.ts). A request has a start, an end, at most 32 ordered waypoints, a travel mode and six [road penalties](penalties.ts). The planner uses 20% alternative tolerance. The cost of a leg is the sum of eligible metres times the multiplier for each traversed section.
 
 1. Match each stop to the nearest mode-eligible link within 250 m. Split links at matched positions, respecting direction. Consecutive stops cannot match the same point. The approach to a matched stop is excluded from route distance and time.
-2. Calculate the lowest-cost path for each leg. During alternative discovery, temporarily increase the cost of reused sections. Rank candidates by their original cost. Keep at most three routes within tolerance and reject candidates sharing at least 80% of the shorter route with a previous result.
+2. Calculate the lowest-cost path for each leg. Search again with temporary multipliers of 1.2×, 1.5× and 2× on reused sections. The first pass looks for nearby alternatives that share part of the best route. Rank candidates by their original cost. Keep at most three routes within tolerance and reject candidates sharing at least 80% of the shorter route with a previous result.
 3. Use 80 m/min for walking and pushing a bike, and 250 m/min for riding. Connector coverage uses the full route as the denominator. An unmarked section has unknown connector status. The result shows **PCN data unavailable** if every section is unknown.
 
 Adjusting the multipliers cannot open a restricted path. There is no real-time closure feed. Verify conditions and signs on the route.

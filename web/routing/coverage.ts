@@ -1,4 +1,6 @@
-import type { Point } from "../mapping/contract";
+import type { Point, SketchStroke } from "../mapping/contract";
+import { distanceLabel } from "./stops";
+
 export function coverage(
   route: {
     metres: number;
@@ -7,33 +9,55 @@ export function coverage(
   },
   cycling = false,
 ) {
-  const highlights: Point[][] = [];
-  const walkBike: Point[][] = [];
+  const connectors: Point[][] = [];
+  const other: Point[][] = [];
+  const walk: Point[][] = [];
+  let previous: Point[][] | undefined;
+  let dismounting = false;
   let walking = 0;
   let covered = 0,
     unknown = 0;
   route.segments.forEach(({ attributes, metres }, i) => {
-    if (cycling && attributes.dismount === true) {
+    const paths = attributes.pcn === true ? connectors : other;
+    if (attributes.pcn === true) covered += metres;
+    else if (attributes.pcn == null) unknown += metres;
+    // Join adjacent edges so the dash pattern continues through vertices.
+    // A dismount can also be on a park connector, so trace it independently.
+    if (paths !== previous) paths.push([route.geometry[i]]);
+    paths[paths.length - 1].push(route.geometry[i + 1]);
+    previous = paths;
+    const mustWalk = cycling && attributes.dismount === true;
+    if (mustWalk) {
       walking += metres;
-      walkBike.push(route.geometry.slice(i, i + 2));
+      if (!dismounting) walk.push([route.geometry[i]]);
+      walk[walk.length - 1].push(route.geometry[i + 1]);
     }
-    if (attributes.pcn === true) {
-      covered += metres;
-      highlights.push(route.geometry.slice(i, i + 2));
-    } else if (attributes.pcn == null) unknown += metres;
+    dismounting = mustWalk;
   });
   const label =
     unknown === route.metres
       ? "PCN data unavailable"
       : Math.round((covered / route.metres) * 100) + "% PCN";
   const description = label + " · " + Math.round(unknown) + " m unknown";
-  const instruction = walkBike.length
-    ? "Walk your bike for " + Math.ceil(walking) + " m"
-    : "";
-  return {
-    label,
-    description,
-    highlights,
-    ...(instruction ? { walkBike, instruction } : {}),
-  };
+  const strokes: (SketchStroke & { label: string })[] = [];
+  if (other.length)
+    strokes.push({
+      color: "#5141d6",
+      label: connectors.length ? "Other sections" : "Route",
+      lines: other,
+    });
+  if (connectors.length)
+    strokes.push({
+      color: "#00845e",
+      label: "Park connector",
+      lines: connectors,
+    });
+  if (walk.length)
+    strokes.push({
+      color: "#d95009",
+      label: "Walk your bike · " + distanceLabel(Math.ceil(walking)) + " total",
+      lines: walk,
+      dashed: true,
+    });
+  return { label, description, strokes };
 }

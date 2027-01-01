@@ -2,6 +2,8 @@ import type { Key, LayerSource, Publication } from "../mapping/contract";
 
 const connector = "#00845e";
 const cycle = "#176ac5";
+const osmConnector =
+  "OpenStreetMap identifies these paths as park connectors by name, tag or route membership.";
 const reference = {
   label: "PCN and Cycling Paths Singapore",
   url: "https://pcncyclingsingapore.wordpress.com/",
@@ -28,7 +30,10 @@ const keys = [
   group("", "Park connectors", connector, everyday, true),
   group("lta", "Cycling paths", cycle, everyday, true),
   group("park", "Park tracks", "#4d8e32", everyday, true),
-  group("osm-pcn", "OSM connectors", connector, everyday),
+  {
+    ...group("osm-pcn", "OSM connectors", connector, everyday, true),
+    detail: osmConnector,
+  },
   group("osm-cycle", "OSM cycleways", cycle, everyday, true),
   group("loop", "Connector loops", "#0b8194", corridors, true),
   group("RIR", "Round Island Route", "#7952ad", corridors, true),
@@ -37,14 +42,14 @@ const keys = [
   group("roads", "Major roads", "#9f593d", context),
   group("streets", "Local streets", "#5f6575", context),
   group("service", "Service roads", "#837155", context),
-  group("EXISTING", "URA existing cycling", "#007a98", outlook, true),
+  group("EXISTING", "URA existing cycling", "#a03370", outlook, true),
   group("PLANNED", "URA planned cycling", "#ac4476", outlook, false, true),
   group("PCN", "Indicative PCN", "#b46108", outlook, false, true),
   group("planned", "Reviewed PCN · planned", "#bd296c", outlook, false, true),
   group("CONFLICT", "Conflicting status", "#b23826", outlook, false, true),
   group("guide-pcn", "Guide connectors", connector, guide, true),
   group("guide-cycle", "Guide cycling paths", cycle, guide, true),
-  group("guide-park", "Guide park paths", "#518936", guide, true),
+  group("guide-park", "Guide park paths", "#4d8e32", guide, true),
   group("guide-rail", "Guide Rail Corridor", "#a06522", guide, true),
   group("guide-island", "Guide Round Island Route", "#7952ad", guide, true),
   group("guide-east", "Eastern Corridor", "#176c8a", guide, true),
@@ -107,8 +112,9 @@ export function network(
     },
     {
       label: "Connectors",
-      ids: ["", "guide-pcn", "existing", "loop"],
-      detail: "PCN evidence and indicative loop segments.",
+      ids: ["", "osm-pcn", "guide-pcn", "existing", "loop"],
+      detail:
+        "Park connectors, including OpenStreetMap (OSM), and indicative loops.",
     },
     {
       label: "Cycling",
@@ -189,12 +195,16 @@ export function describeNetwork(props: Record<string, string | null>) {
         "LTA Cycling Path Network · Symbolic alignment. Current access unverified." +
         (props.pathType ? " Maintained by " + props.pathType + "." : ""),
     };
+  if (kind === "osm-pcn")
+    return {
+      title: name || "OSM connector",
+      detail: osmConnector + " Check access before riding.",
+    };
   if (
     kind === "roads" ||
     kind === "streets" ||
     kind === "service" ||
-    kind === "osm-cycle" ||
-    kind === "osm-pcn"
+    kind === "osm-cycle"
   )
     return {
       title: name || keys.find((k) => k.id === kind)!.label,

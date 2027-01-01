@@ -1,3 +1,36 @@
+.mobile-apps {
+  > div,
+  a {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+  }
+  > div {
+    justify-content: space-between;
+    font-size: 14px;
+    padding-block: 3px;
+  }
+  a {
+    color: var(--forest);
+    font-weight: 750;
+    text-underline-offset: 3px;
+  }
+  span,
+  p {
+    color: var(--sub);
+    font-size: 13px;
+    font-weight: 550;
+    line-height: 1.5;
+  }
+  span {
+    text-align: right;
+  }
+  p {
+    margin: 0 0 12px;
+  }
+}
+
 .library {
   font:
     600 14px/1.5 Manrope,

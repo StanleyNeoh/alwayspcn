@@ -6,11 +6,12 @@ import { publication, freshness } from "../publication";
 
 const root = resolve(import.meta.dir, "../../data/singapore");
 
-test("Everyday requests paths and corridors, with OSM connectors available on demand", async () => {
+test("Everyday and Connectors include OpenStreetMap park connectors", async () => {
   const bundled = [
     "",
     "lta",
     "park",
+    "osm-pcn",
     "osm-cycle",
     "loop",
     "RIR",
@@ -55,10 +56,12 @@ test("Everyday requests paths and corridors, with OSM connectors available on de
     bundled,
   );
   expect(pub!.groups.find((g) => g.id === "park")?.zoomIn).toBeTrue();
-  expect(pub!.groups.find((g) => g.id === "osm-pcn")?.visible).toBeFalse();
+  expect(layer.describe({ source: "osm-pcn" }).detail).toContain(
+    "OpenStreetMap",
+  );
   const presets = pub!.presets!.options;
   expect(presets.find((p) => p.label === "Everyday")!.ids).toEqual(bundled);
-  expect(presets.find((p) => p.label === "Connectors")!.ids).not.toContain(
+  expect(presets.find((p) => p.label === "Connectors")!.ids).toContain(
     "osm-pcn",
   );
 });
